@@ -11,7 +11,10 @@
     try {
       week = await loadWeek();
     } catch (e) {
-      error = 'Can’t reach the server. If this lasts, the database may be asleep: open the Supabase dashboard and press Restore.';
+      const msg = (e as { message?: string })?.message ?? String(e);
+      error = /fetch|network|load failed/i.test(msg)
+        ? 'Can’t reach the server. If this lasts, the database may be asleep: open the Supabase dashboard and press Restore.'
+        : `Something went wrong loading your week: ${msg}`;
     }
     loaded = true;
   });

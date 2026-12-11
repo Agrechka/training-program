@@ -1,7 +1,7 @@
 -- pgTAP tests for the v1a schema: RLS, constraints, atomic transitions, invite-only hook.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(35);
 
 -- Two users (as postgres). The trigger creates their profiles.
 insert into auth.users (id, email) values
@@ -10,6 +10,11 @@ insert into auth.users (id, email) values
 
 select is((select count(*)::int from public.profiles), 2, 'profiles created on sign-up');
 select is((select visibility from public.profiles limit 1), 'private', 'profiles are private by default');
+
+-- ---- grants (hosted projects grant nothing by default)
+select ok(has_table_privilege('authenticated', 'public.logs', 'insert'), 'signed-in users can write logs (RLS decides rows)');
+select ok(not has_table_privilege('anon', 'public.programs', 'select'), 'anonymous users get no table access');
+select ok(not has_table_privilege('authenticated', 'public.allowed_emails', 'select'), 'clients cannot read the allowlist table');
 
 -- ---- invite-only hook (D13)
 insert into public.allowed_emails (email) values ('alice@example.com');
@@ -24,7 +29,7 @@ set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","r
 
 select throws_ok($$ select public.before_user_created_hook('{}') $$, '42501', null,
   'clients cannot call the auth hook');
-select is((select count(*)::int from public.allowed_emails), 0, 'clients cannot read the allowlist');
+select throws_ok($$ select count(*) from public.allowed_emails $$, '42501', null, 'clients cannot read the allowlist');
 
 select lives_ok($$
   select public.create_program('{
