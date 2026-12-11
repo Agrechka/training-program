@@ -1,0 +1,8 @@
+{
+  "name": "training-program",
+  "private": true,
+  "workspaces": ["coach-core"],
+  "scripts": {
+    "test": "npm run test -w coach-core"
+  }
+}

@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import { suggest, type HistoryLog, type SuggestInput, type Theme, type Values } from '../src/index.ts';
+
+const log = (rpe: number | null, opts: Partial<HistoryLog> & { actual?: Values; target?: Values } = {}): HistoryLog => ({
+  done: true,
+  rpe,
+  actual: {},
+  target: {},
+  thisWeek: true,
+  ...opts,
+});
+
+const hang: Values = { sets: 5, seconds: 10, added_kg: 10, edge_mm: 20 };
+const pullups: Values = { sets: 3, reps: 3, added_kg: 18 };
+const volume: Values = { sets: 3, reps: 8, added_kg: 0 };
+
+function input(over: Partial<SuggestInput>): SuggestInput {
+  return { theme: 'strength', type: 'HANG', coachEnabled: true, lastTarget: hang, history: [], weeksOff: 0, ...over };
+}
+
+describe('suggest: rule order', () => {
+  it('coach off copies the target', () => {
+    const r = suggest(input({ coachEnabled: false, history: [log(5, { target: hang })] }));
+    expect(r).toEqual({ target: hang, reason: 'coach off' });
+  });
+
+  it('TIMED and SESSION hold', () => {
+    for (const type of ['TIMED', 'SESSION'] as const) {
+      const t = { minutes: 20 };
+      const r = suggest(input({ type, lastTarget: t, history: [log(4, { target: t })] }));
+      expect(r).toEqual({ target: t, reason: 'hold' });
+    }
+  });
+
+  it('no log → no data last week', () => {
+    expect(suggest(input({})).reason).toBe('no data last week');
+  });
+
+  it('skipped → skipped last week', () => {
+    const r = suggest(input({ history: [log(null, { done: false, target: hang })] }));
+    expect(r).toEqual({ target: hang, reason: 'skipped last week' });
+  });
+
+  it('done without RPE → no data', () => {
+    expect(suggest(input({ history: [log(null, { target: hang })] })).reason).toBe('no data last week');
+  });
+});
+
+describe('suggest: re-entry after a pause (1b)', () => {
+  it('2 weeks off → −2 kg', () => {
+    const r = suggest(input({ weeksOff: 2 }));
+    expect(r.target).toEqual({ ...hang, added_kg: 8 });
+    expect(r.reason).toBe('re-entry after 2 weeks off');
+  });
+  it('4 weeks off → −2 kg and −1 set', () => {
+    expect(suggest(input({ weeksOff: 4 })).target).toEqual({ ...hang, added_kg: 8, sets: 4 });
+  });
+  it('floors at 0 kg and 1 set', () => {
+    const r = suggest(input({ weeksOff: 5, lastTarget: { sets: 1, seconds: 10, added_kg: 1, edge_mm: 20 } }));
+    expect(r.target).toMatchObject({ sets: 1, added_kg: 0 });
+  });
+  it('1 week off is not re-entry', () => {
+    expect(suggest(input({ weeksOff: 1 })).reason).not.toMatch(/re-entry/);
+  });
+  it('TIMED is not affected', () => {
+    const t = { minutes: 20 };
+    expect(suggest(input({ type: 'TIMED', lastTarget: t, weeksOff: 3 })).reason).toBe('hold');
+  });
+});
+
+type Case = [Theme, 'REPS' | 'HANG', number, Values];
+// [theme, type, rpe, expected change vs base]
+const table: Case[] = [
+  ['strength', 'REPS', 6, { added_kg: 20 }],
+  ['strength', 'REPS', 7, { added_kg: 19 }],
+  ['strength', 'REPS', 8, { added_kg: 19 }],
+  ['strength', 'REPS', 9, { added_kg: 18 }],
+  ['strength', 'REPS', 10, { added_kg: 18 }],
+  ['strength', 'HANG', 5, { added_kg: 12 }],
+  ['strength', 'HANG', 7, { added_kg: 11 }],
+  ['strength', 'HANG', 9, { added_kg: 10 }],
+  ['power', 'HANG', 6, { added_kg: 11 }],
+  ['power', 'HANG', 8, { added_kg: 10 }],
+  ['power', 'HANG', 9, { added_kg: 9 }],
+  ['power', 'HANG', 10, { added_kg: 8 }],
+  ['power', 'REPS', 9, { added_kg: 17 }],
+  ['endurance', 'HANG', 6, { added_kg: 11 }],
+  ['endurance', 'HANG', 8, { added_kg: 10 }],
+  ['endurance', 'HANG', 9, { added_kg: 10 }],
+  ['endurance', 'HANG', 10, { added_kg: 9 }],
+  ['general', 'HANG', 10, { added_kg: 9 }],
+];
+
+describe('suggest: rules table', () => {
+  it.each(table)('%s %s RPE %i', (theme, type, rpe, expected) => {
+    const t = type === 'HANG' ? hang : pullups;
+    const r = suggest(input({ theme, type, lastTarget: t, history: [log(rpe, { target: t })] }));
+    expect(r.target).toEqual({ ...t, ...expected });
+  });
+
+  it.each([
+    ['endurance', 6, { sets: 4 }],
+    ['endurance', 7, { reps: 9 }],
+    ['general', 9, {}],
+    ['general', 10, {}],
+  ] as const)('%s REPS RPE %i progresses volume', (theme, rpe, expected) => {
+    const r = suggest(input({ theme, type: 'REPS', lastTarget: volume, history: [log(rpe, { target: volume })] }));
+    expect(r.target).toEqual({ ...volume, ...expected });
+  });
+
+  it('power easy adds the harder-variant hint', () => {
+    const r = suggest(input({ theme: 'power', history: [log(5, { target: hang })] }));
+    expect(r.reason).toBe('RPE 5: +1 kg (or try a harder variant)');
+  });
+
+  it('reason names RPE and step', () => {
+    expect(suggest(input({ history: [log(7, { target: hang })] })).reason).toBe('RPE 7: +1 kg');
+  });
+});
+
+describe('suggest: backoff', () => {
+  it('missed REPS target (reps) → −2 kg in strength', () => {
+    const r = suggest(input({ type: 'REPS', lastTarget: pullups, history: [log(8, { target: pullups, actual: { reps: 2 } })] }));
+    expect(r.target.added_kg).toBe(16);
+    expect(r.reason).toBe('missed target: −2 kg');
+  });
+  it('missed HANG target (seconds) → −2 kg', () => {
+    const r = suggest(input({ history: [log(8, { target: hang, actual: { seconds: 7 } })] }));
+    expect(r.target.added_kg).toBe(8);
+  });
+  it('missed repeater reps_per_set is a miss', () => {
+    const rep: Values = { sets: 3, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: 5, edge_mm: 20 };
+    const r = suggest(input({ theme: 'endurance', lastTarget: rep, history: [log(8, { target: rep, actual: { reps_per_set: 4 } })] }));
+    expect(r.target.added_kg).toBe(3);
+  });
+  it('extra volume is not a miss', () => {
+    const r = suggest(input({ type: 'REPS', lastTarget: pullups, history: [log(7, { target: pullups, actual: { reps: 5 } })] }));
+    expect(r.target.added_kg).toBe(19);
+  });
+  it('RPE 10 two sessions running → backoff', () => {
+    const r = suggest(input({ history: [log(10, { target: hang }), log(10, { target: hang, thisWeek: false })] }));
+    expect(r.reason).toBe('RPE 10 two sessions running: −2 kg');
+  });
+  it('RPE 10 twice within one week (two sessions, D10) → backoff', () => {
+    const r = suggest(input({ history: [log(10, { target: hang }), log(10, { target: hang })] }));
+    expect(r.target.added_kg).toBe(8);
+  });
+  it('endurance REPS backoff → −1 set, min 1', () => {
+    const one = { ...volume, sets: 1 };
+    const r = suggest(input({ theme: 'general', type: 'REPS', lastTarget: one, history: [log(8, { target: one, actual: { sets: 0 } })] }));
+    expect(r.target.sets).toBe(1);
+  });
+});
+
+describe('suggest: limits', () => {
+  it('strength REPS capped at 5 reps', () => {
+    const t = { sets: 3, reps: 7, added_kg: 10 };
+    expect(suggest(input({ type: 'REPS', lastTarget: t, history: [log(6, { target: t })] })).target.reps).toBe(5);
+  });
+  it('kg never below 0', () => {
+    const t = { ...hang, added_kg: 1 };
+    expect(suggest(input({ history: [log(8, { target: t, actual: { seconds: 2 } })] , lastTarget: t})).target.added_kg).toBe(0);
+  });
+  it('actual weight above target is the new base', () => {
+    const r = suggest(input({ history: [log(7, { target: hang, actual: { added_kg: 14 } })] }));
+    expect(r.target.added_kg).toBe(15);
+  });
+  it('never changes edge, sets or seconds on HANG', () => {
+    const r = suggest(input({ history: [log(5, { target: hang })] }));
+    expect(r.target).toMatchObject({ sets: 5, seconds: 10, edge_mm: 20 });
+  });
+});
+
+describe('suggest: edge changes', () => {
+  const at = (edge: number, rpe: number, thisWeek: boolean, kg = 10): HistoryLog =>
+    log(rpe, { target: hang, actual: { edge_mm: edge, added_kg: kg }, thisWeek });
+
+  it('first ever week progresses normally', () => {
+    expect(suggest(input({ history: [at(20, 6, true)] })).target.added_kg).toBe(12);
+  });
+  it('new edge with no history there → hold the weight used, keep the new edge', () => {
+    const r = suggest(input({ history: [at(18, 6, true, 4), at(20, 6, false)] }));
+    expect(r.target).toMatchObject({ edge_mm: 18, added_kg: 4 });
+    expect(r.reason).toBe('new edge 18 mm: hold to build a baseline');
+  });
+  it('edge changed in the editor (one-tap at new edge) → hold', () => {
+    const t18 = { ...hang, edge_mm: 18, added_kg: 5 };
+    const r = suggest(input({ lastTarget: t18, history: [log(6, { target: t18 }), at(20, 6, false)] }));
+    expect(r.reason).toMatch(/new edge 18/);
+  });
+  it('history at the same edge is used, other edges ignored', () => {
+    // Back on 18 mm with an older 18 mm RPE 10: two RPE 10s at 18 mm → backoff.
+    const r = suggest(input({ history: [at(18, 10, true, 4), at(20, 6, false), at(18, 10, false, 4)] }));
+    expect(r.target).toMatchObject({ edge_mm: 18, added_kg: 2 });
+  });
+  it('RPE 10 at another edge does not count as "twice"', () => {
+    const r = suggest(input({ history: [at(20, 10, true), at(18, 10, false), at(20, 7, false)] }));
+    expect(r.target.added_kg).toBe(10); // strength RPE 10 = hold
+  });
+});
