@@ -36,6 +36,14 @@ export interface Week {
 
 const CACHE_KEY = 'week-cache-v1';
 
+/** The signed-in user's id. Friends' rows are visible too (public profiles), so own-data queries filter on it. */
+export async function me(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error('not signed in');
+  return id;
+}
+
 // ------------------------------------------------------------------ outbox
 export const syncState = $state({ pending: 0, offline: false });
 
@@ -89,7 +97,8 @@ function toLog(r: Record<string, unknown>): Log {
 /** Loads the active program's current week. Falls back to the cached copy when offline. */
 export async function loadWeek(): Promise<Week | null> {
   try {
-    const { data: program, error } = await supabase.from('programs').select('*').eq('status', 'active').maybeSingle();
+    const uid = await me();
+    const { data: program, error } = await supabase.from('programs').select('*').eq('user_id', uid).eq('status', 'active').maybeSingle();
     if (error) throw error;
     if (!program) {
       localStorage.removeItem(CACHE_KEY);
@@ -177,6 +186,7 @@ async function history(week: Week, ex: Exercise): Promise<HistoryLog[]> {
   let q = supabase
     .from('logs')
     .select('*, week_items!inner(program_id, week_no, target_sets, target_reps, target_seconds, target_added_kg, target_edge_mm, target_minutes, target_on_s, target_off_s, target_reps_per_set), exercises!inner(movement_key, grip)')
+    .eq('user_id', await me())
     .eq('exercises.movement_key', ex.movement_key)
     .order('logged_at', { ascending: false })
     .limit(30);
@@ -194,7 +204,7 @@ async function history(week: Week, ex: Exercise): Promise<HistoryLog[]> {
 
 export async function weeksOffJustEnded(): Promise<number> {
   const { data } = await supabase.from('pauses').select('start_date, end_date')
-    .not('end_date', 'is', null).order('end_date', { ascending: false }).limit(1);
+    .eq('user_id', await me()).not('end_date', 'is', null).order('end_date', { ascending: false }).limit(1);
   const p = data?.[0];
   if (!p) return 0;
   const days = (Date.parse(p.end_date) - Date.parse(p.start_date)) / 86_400_000;
@@ -274,7 +284,7 @@ export async function createProgram(p: {
 
 /** Last block's exercises and their latest targets, to prefill the next block. */
 export async function previousExercises(): Promise<NewExercise[]> {
-  const { data: prog } = await supabase.from('programs').select('id').eq('status', 'completed')
+  const { data: prog } = await supabase.from('programs').select('id').eq('user_id', await me()).eq('status', 'completed')
     .order('completed_at', { ascending: false }).limit(1).maybeSingle();
   if (!prog) return [];
   const { data: ex } = await supabase.from('exercises').select('*').eq('program_id', prog.id).order('sort_order');

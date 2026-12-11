@@ -1,0 +1,118 @@
+import type { ExType, Theme, Values } from 'coach-core';
+import { me, supabase } from './data.svelte.ts';
+import { readValues } from './values.ts';
+
+export interface Profile { id: string; display_name: string | null; visibility: 'public' | 'private' }
+
+export async function myProfile(): Promise<Profile> {
+  const { data, error } = await supabase.from('profiles').select('id, display_name, visibility').eq('id', await me()).single();
+  if (error) throw error;
+  return data as Profile;
+}
+
+export async function updateProfile(p: Pick<Profile, 'display_name' | 'visibility'>) {
+  const { error } = await supabase.from('profiles').update(p).eq('id', await me());
+  if (error) throw error;
+}
+
+/** Other people whose profile is public (everyone in the app is invited). */
+export async function people(): Promise<Profile[]> {
+  const { data, error } = await supabase.from('profiles').select('id, display_name, visibility')
+    .neq('id', await me()).order('display_name');
+  if (error) throw error;
+  return (data ?? []) as Profile[];
+}
+
+// ------------------------------------------------------------------ achievements
+export interface Achievement {
+  id: string; user_id: string; date: string; discipline: 'boulder' | 'route'; name: string; grade: string;
+  style: 'flash' | 'onsight' | 'redpoint' | 'repeat'; note: string | null;
+}
+
+export async function addAchievement(a: Omit<Achievement, 'id' | 'user_id'>) {
+  const uid = await me();
+  const { data: prog } = await supabase.from('programs').select('id').eq('user_id', uid).eq('status', 'active').maybeSingle();
+  const { error } = await supabase.from('achievements').insert({ ...a, note: a.note || null, program_id: prog?.id ?? null });
+  if (error) throw error;
+}
+
+export async function achievementsOf(userId: string): Promise<Achievement[]> {
+  const { data, error } = await supabase.from('achievements').select('*').eq('user_id', userId)
+    .order('date', { ascending: false }).limit(50);
+  if (error) throw error;
+  return (data ?? []) as Achievement[];
+}
+
+// ------------------------------------------------------------------ feed
+export interface FeedItem {
+  kind: 'log' | 'achievement'; id: string; user_id: string; display_name: string | null; at: string;
+  title: string; type: ExType | null; rpe: number | null; note: string | null;
+  actual: Values; target: Values; grade: string | null; style: string | null; discipline: string | null;
+}
+
+export async function feed(limit = 60): Promise<FeedItem[]> {
+  const { data, error } = await supabase.from('feed').select('*').order('at', { ascending: false }).limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    ...(r as FeedItem), actual: readValues(r, 'actual_'), target: readValues(r, 'target_'),
+  }));
+}
+
+// ------------------------------------------------------------------ comments
+export interface Comment {
+  id: string; author_id: string; author_name: string; log_id: string | null; achievement_id: string | null;
+  body: string; created_at: string;
+}
+export type Target = { log_id: string } | { achievement_id: string };
+
+export async function commentsFor(logIds: string[], achievementIds: string[]): Promise<Comment[]> {
+  const parts: string[] = [];
+  if (logIds.length) parts.push(`log_id.in.(${logIds.join(',')})`);
+  if (achievementIds.length) parts.push(`achievement_id.in.(${achievementIds.join(',')})`);
+  if (!parts.length) return [];
+  const { data, error } = await supabase.from('comments').select('*').or(parts.join(',')).order('created_at');
+  if (error) throw error;
+  return (data ?? []) as Comment[];
+}
+
+export async function addComment(target: Target, body: string): Promise<Comment> {
+  const { data, error } = await supabase.from('comments').insert({ ...target, body: body.trim() }).select().single();
+  if (error) throw error;
+  return data as Comment;
+}
+
+export async function deleteComment(id: string) {
+  const { error } = await supabase.from('comments').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ------------------------------------------------------------------ a friend's current block
+export interface FriendWeek {
+  program: { id: string; name: string; theme: Theme; goal: string; weeks: number } | null;
+  weekNo: number;
+  items: { id: string; name: string; type: ExType; session_no: number; target: Values;
+           log: { id: string; done: boolean; rpe: number | null; note: string | null; actual: Values } | null }[];
+}
+
+export async function friendWeek(userId: string): Promise<FriendWeek> {
+  const { data: program } = await supabase.from('programs').select('id, name, theme, goal, weeks')
+    .eq('user_id', userId).eq('status', 'active').maybeSingle();
+  if (!program) return { program: null, weekNo: 0, items: [] };
+  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order)').eq('program_id', program.id);
+  const weekNo = Math.max(0, ...(items ?? []).map((i) => i.week_no as number));
+  const cur = (items ?? []).filter((i) => i.week_no === weekNo);
+  const { data: logs } = await supabase.from('logs').select('*').in('week_item_id', cur.map((i) => i.id));
+  return {
+    program: program as FriendWeek['program'],
+    weekNo,
+    items: cur
+      .sort((a, b) => a.exercises.sort_order - b.exercises.sort_order || a.session_no - b.session_no)
+      .map((i) => {
+        const l = (logs ?? []).find((x) => x.week_item_id === i.id);
+        return {
+          id: i.id, name: i.exercises.name, type: i.type, session_no: i.session_no, target: readValues(i, 'target_'),
+          log: l ? { id: l.id, done: l.done, rpe: l.rpe, note: l.note, actual: readValues(l, 'actual_') } : null,
+        };
+      }),
+  };
+}

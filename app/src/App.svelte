@@ -6,6 +6,10 @@
   import WeekScreen from './screens/Week.svelte';
   import Review from './screens/Review.svelte';
   import Editor from './screens/Editor.svelte';
+  import Friends from './screens/Friends.svelte';
+  import Person from './screens/Person.svelte';
+  import Profile from './screens/Profile.svelte';
+  import AchievementForm from './screens/AchievementForm.svelte';
 
   let session = $state<Session | null>(null);
   let ready = $state(false);
@@ -36,6 +40,14 @@
     <Review />
   {:else if route.startsWith('/editor')}
     <Editor />
+  {:else if route === '/friends'}
+    <Friends />
+  {:else if route.startsWith('/person/')}
+    {#key route}<Person id={route.slice('/person/'.length)} />{/key}
+  {:else if route === '/profile'}
+    <Profile />
+  {:else if route === '/achievement'}
+    <AchievementForm />
   {:else}
     <WeekScreen />
   {/if}

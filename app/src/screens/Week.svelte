@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { loadWeek, syncState, outbox, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
+  import Nav from './Nav.svelte';
   import { THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
@@ -25,6 +26,7 @@
   const nameOf = (id: string) => week?.exercises.find((e) => e.id === id);
 </script>
 
+<Nav current="week" />
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if error}
@@ -43,6 +45,7 @@
     <button class="link" onclick={() => (location.hash = '/editor')}>Edit</button>
   </div>
   <p><strong>Goal:</strong> {week.program.goal}</p>
+  <button onclick={() => (location.hash = '/achievement')}>+ Achievement</button>
   <div class="spread muted">
     <span>Week {week.weekNo} of {week.program.weeks}</span>
     <span>{done}/{week.items.length} done</span>
