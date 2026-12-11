@@ -1,8 +1,13 @@
 {
   "name": "training-program",
   "private": true,
-  "workspaces": ["coach-core"],
+  "workspaces": [
+    "coach-core"
+  ],
   "scripts": {
     "test": "npm run test -w coach-core"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
   }
 }
