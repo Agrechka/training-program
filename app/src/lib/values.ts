@@ -1,0 +1,61 @@
+import type { ExType, Values } from 'coach-core';
+
+export const FIELDS = [
+  'sets', 'reps', 'seconds', 'added_kg', 'edge_mm', 'minutes', 'on_s', 'off_s', 'reps_per_set',
+] as const satisfies readonly (keyof Values)[];
+export type Field = (typeof FIELDS)[number];
+
+/** Reads prefixed typed columns (target_*, actual_*, base_*) into a Values object. */
+export function readValues(row: Record<string, unknown>, prefix: 'target_' | 'actual_' | 'base_'): Values {
+  const v: Values = {};
+  for (const f of FIELDS) {
+    const x = row[prefix + f];
+    if (x !== null && x !== undefined) v[f] = Number(x);
+  }
+  return v;
+}
+
+export function writeValues(v: Values, prefix: 'target_' | 'actual_' | 'base_'): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  for (const f of FIELDS) out[prefix + f] = v[f] ?? null;
+  return out;
+}
+
+/** Fields the athlete sees and edits per type. */
+export function fieldsFor(type: ExType, v?: Values): Field[] {
+  switch (type) {
+    case 'REPS':
+      return ['sets', 'reps', 'added_kg'];
+    case 'HANG':
+      return v && v.on_s != null
+        ? ['sets', 'on_s', 'off_s', 'reps_per_set', 'added_kg', 'edge_mm']
+        : ['sets', 'seconds', 'added_kg', 'edge_mm'];
+    case 'TIMED':
+      return ['minutes'];
+    case 'SESSION':
+      return ['minutes'];
+  }
+}
+
+export const LABEL: Record<Field, string> = {
+  sets: 'sets', reps: 'reps', seconds: 'sec', added_kg: 'kg', edge_mm: 'mm',
+  minutes: 'min', on_s: 'on s', off_s: 'off s', reps_per_set: 'hangs/set',
+};
+
+/** "5×10s +12kg @20mm", "3×3 +18kg", "7/3s ×6 ×3 +5kg @20mm", "20 min". */
+export function formatTarget(type: ExType, v: Values): string {
+  const kg = v.added_kg ? ` +${v.added_kg}kg` : '';
+  switch (type) {
+    case 'REPS':
+      return `${v.sets ?? '?'}×${v.reps ?? '?'}${kg}`;
+    case 'HANG': {
+      const edge = v.edge_mm ? ` @${v.edge_mm}mm` : '';
+      if (v.on_s != null) return `${v.on_s}/${v.off_s}s ×${v.reps_per_set} ×${v.sets}${kg}${edge}`;
+      return `${v.sets ?? '?'}×${v.seconds ?? '?'}s${kg}${edge}`;
+    }
+    case 'TIMED':
+      return v.minutes ? `${v.minutes} min` : v.seconds ? `${v.seconds} s` : '';
+    case 'SESSION':
+      return v.minutes ? `${v.minutes} min` : 'session';
+  }
+}

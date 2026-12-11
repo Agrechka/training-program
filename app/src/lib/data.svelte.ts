@@ -1,0 +1,288 @@
+import { createClient } from '@supabase/supabase-js';
+import { suggest, weekStats, type ExType, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
+import { Outbox, idbStore, type PendingLog } from './outbox.ts';
+import { readValues, writeValues } from './values.ts';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+export const supabase = createClient(url, key, { auth: { persistSession: true, detectSessionInUrl: false } });
+
+// ------------------------------------------------------------------ types
+export interface Program {
+  id: string; name: string; theme: Theme; goal: string; weeks: number; start_date: string; status: string;
+}
+export interface Exercise {
+  id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
+  grip: string | null; coach_enabled: boolean; sessions_per_week: number; sort_order: number;
+}
+export interface Item {
+  id: string; exercise_id: string; week_no: number; session_no: number; type: ExType;
+  target: Values; reason: string | null;
+}
+export interface Log {
+  week_item_id: string; done: boolean; rpe: number | null; actual: Values;
+  note: string | null; flexibility: number | null; pending?: boolean;
+}
+export interface Week {
+  program: Program;
+  exercises: Exercise[];
+  weekNo: number;
+  items: Item[];
+  logs: Record<string, Log>;
+  /** Notes from last week's logs, by exercise (shown on the card). */
+  lastNotes: Record<string, string>;
+  fromCache?: boolean;
+}
+
+const CACHE_KEY = 'week-cache-v1';
+
+// ------------------------------------------------------------------ outbox
+export const syncState = $state({ pending: 0, offline: false });
+
+export const outbox = new Outbox(
+  idbStore(),
+  async (p: PendingLog) => {
+    if (p.clear) {
+      const { error } = await supabase.from('logs').delete().eq('week_item_id', p.week_item_id);
+      if (error) throw error;
+      return;
+    }
+    const { error } = await supabase.from('logs').upsert(
+      {
+        week_item_id: p.week_item_id,
+        done: p.done,
+        rpe: p.rpe,
+        note: p.note,
+        flexibility: p.flexibility,
+        ...p.actual,
+        logged_at: new Date(p.queued_at).toISOString(),
+      },
+      { onConflict: 'week_item_id' },
+    );
+    if (error) throw error;
+  },
+  (n) => { syncState.pending = n; },
+);
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => { syncState.offline = false; void outbox.flush(); });
+  window.addEventListener('offline', () => { syncState.offline = true; });
+  setInterval(() => void outbox.flush(), 30_000);
+}
+
+// ------------------------------------------------------------------ reads
+function toItem(r: Record<string, unknown>): Item {
+  return {
+    id: r.id as string, exercise_id: r.exercise_id as string, week_no: r.week_no as number,
+    session_no: r.session_no as number, type: r.type as ExType, target: readValues(r, 'target_'),
+    reason: (r.reason as string) ?? null,
+  };
+}
+function toLog(r: Record<string, unknown>): Log {
+  return {
+    week_item_id: r.week_item_id as string, done: r.done as boolean, rpe: (r.rpe as number) ?? null,
+    actual: readValues(r, 'actual_'), note: (r.note as string) ?? null,
+    flexibility: (r.flexibility as number) ?? null,
+  };
+}
+
+/** Loads the active program's current week. Falls back to the cached copy when offline. */
+export async function loadWeek(): Promise<Week | null> {
+  try {
+    const { data: program, error } = await supabase.from('programs').select('*').eq('status', 'active').maybeSingle();
+    if (error) throw error;
+    if (!program) {
+      localStorage.removeItem(CACHE_KEY);
+      return null;
+    }
+    const [{ data: exercises, error: e1 }, { data: allItems, error: e2 }] = await Promise.all([
+      supabase.from('exercises').select('*').eq('program_id', program.id).order('sort_order'),
+      supabase.from('week_items').select('*').eq('program_id', program.id),
+    ]);
+    if (e1 || e2) throw e1 ?? e2;
+    const weekNo = Math.max(...(allItems ?? []).map((i) => i.week_no as number));
+    const items = (allItems ?? []).filter((i) => i.week_no === weekNo).map(toItem);
+    const lastIds = (allItems ?? []).filter((i) => i.week_no === weekNo - 1).map((i) => i.id as string);
+    const { data: logs, error: e3 } = await supabase
+      .from('logs').select('*').in('week_item_id', [...items.map((i) => i.id), ...lastIds]);
+    if (e3) throw e3;
+    const logMap: Record<string, Log> = {};
+    const lastNotes: Record<string, string> = {};
+    for (const l of logs ?? []) {
+      if (lastIds.includes(l.week_item_id)) {
+        if (l.note) lastNotes[l.exercise_id] = l.note;
+      } else logMap[l.week_item_id] = toLog(l);
+    }
+    const week: Week = { program, exercises: (exercises ?? []) as Exercise[], weekNo, items, logs: logMap, lastNotes };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(week));
+    syncState.offline = false;
+    return await overlayPending(week);
+  } catch (err) {
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (!cached) throw err;
+    syncState.offline = true;
+    return overlayPending({ ...(JSON.parse(cached) as Week), fromCache: true });
+  }
+}
+
+/** Shows queued (unsynced) logs on top of server data. */
+async function overlayPending(week: Week): Promise<Week> {
+  const pending = await outbox.pending();
+  syncState.pending = pending.length;
+  for (const p of pending) {
+    if (!week.items.some((i) => i.id === p.week_item_id)) continue;
+    if (p.clear) delete week.logs[p.week_item_id];
+    else week.logs[p.week_item_id] = {
+      week_item_id: p.week_item_id, done: p.done, rpe: p.rpe, note: p.note, flexibility: p.flexibility,
+      actual: readValues(p.actual, 'actual_'), pending: true,
+    };
+  }
+  return week;
+}
+
+// ------------------------------------------------------------------ writes
+export async function saveLog(week: Week, log: Log) {
+  week.logs[log.week_item_id] = { ...log, pending: true };
+  localStorage.setItem(CACHE_KEY, JSON.stringify(week));
+  await outbox.enqueue({
+    week_item_id: log.week_item_id, done: log.done, rpe: log.rpe, note: log.note,
+    flexibility: log.flexibility, actual: writeValues(log.actual, 'actual_'),
+  });
+}
+
+export async function clearLog(week: Week, weekItemId: string) {
+  delete week.logs[weekItemId];
+  localStorage.setItem(CACHE_KEY, JSON.stringify(week));
+  await outbox.enqueue({ week_item_id: weekItemId, done: false, rpe: null, note: null, flexibility: null, actual: {}, clear: true });
+}
+
+export async function updateTarget(itemIds: string[], target: Values) {
+  const { error } = await supabase.from('week_items').update(writeValues(target, 'target_')).in('id', itemIds);
+  if (error) throw error;
+}
+
+// ------------------------------------------------------------------ review
+export interface ProposalRow {
+  exercise_id: string;
+  name: string;
+  type: ExType;
+  current: Values;
+  target: Values;
+  reason: string;
+  baseline: Suggestion;
+}
+
+/** History of a movement (same grip) across blocks, newest first, for suggest(). */
+async function history(week: Week, ex: Exercise): Promise<HistoryLog[]> {
+  let q = supabase
+    .from('logs')
+    .select('*, week_items!inner(program_id, week_no, target_sets, target_reps, target_seconds, target_added_kg, target_edge_mm, target_minutes, target_on_s, target_off_s, target_reps_per_set), exercises!inner(movement_key, grip)')
+    .eq('exercises.movement_key', ex.movement_key)
+    .order('logged_at', { ascending: false })
+    .limit(30);
+  q = ex.grip ? q.eq('exercises.grip', ex.grip) : q.is('exercises.grip', null);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []).map((r) => {
+    const wi = r.week_items as Record<string, unknown>;
+    return {
+      done: r.done, rpe: r.rpe, actual: readValues(r, 'actual_'), target: readValues(wi, 'target_'),
+      thisWeek: wi.program_id === week.program.id && wi.week_no === week.weekNo,
+    };
+  });
+}
+
+export async function weeksOffJustEnded(): Promise<number> {
+  const { data } = await supabase.from('pauses').select('start_date, end_date')
+    .not('end_date', 'is', null).order('end_date', { ascending: false }).limit(1);
+  const p = data?.[0];
+  if (!p) return 0;
+  const days = (Date.parse(p.end_date) - Date.parse(p.start_date)) / 86_400_000;
+  const sinceEnd = (Date.now() - Date.parse(p.end_date)) / 86_400_000;
+  return sinceEnd <= 7 ? Math.floor(days / 7) : 0;
+}
+
+/** Opens (or reopens) this week's review: stats + rules proposal, saved as a draft. */
+export async function openReview(week: Week) {
+  const { data: existing } = await supabase.from('week_reviews').select('*')
+    .eq('program_id', week.program.id).eq('week_no', week.weekNo).maybeSingle();
+
+  const weeksOff = await weeksOffJustEnded();
+  const rows: ProposalRow[] = [];
+  for (const ex of week.exercises) {
+    const current = week.items.find((i) => i.exercise_id === ex.id && i.session_no === 1)?.target ?? {};
+    const baseline = suggest({
+      theme: week.program.theme, type: ex.type, coachEnabled: ex.coach_enabled, lastTarget: current,
+      history: await history(week, ex), weeksOff,
+    });
+    rows.push({ exercise_id: ex.id, name: ex.name, type: ex.type, current, target: baseline.target, reason: baseline.reason, baseline });
+  }
+
+  const stats = weekStats(
+    week.items.map((i) => ({ exercise_id: i.exercise_id, name: week.exercises.find((e) => e.id === i.exercise_id)?.name ?? '' })),
+    Object.values(week.logs).map((l) => ({
+      exercise_id: week.items.find((i) => i.id === l.week_item_id)!.exercise_id, done: l.done, rpe: l.rpe, note: l.note,
+    })),
+  );
+
+  let review = existing;
+  if (!review) {
+    const { data, error } = await supabase.from('week_reviews')
+      .insert({ program_id: week.program.id, week_no: week.weekNo, stats, proposal: rows })
+      .select().single();
+    if (error) throw error;
+    review = data;
+  } else if (review.status === 'draft') {
+    // Keep the athlete's edits (OV-10); refresh the rules proposal and stats.
+    await supabase.from('week_reviews').update({ stats, proposal: rows }).eq('id', review.id);
+  }
+  const edited = (review.edited ?? null) as ProposalRow[] | null;
+  return { review, stats, rows: edited ?? rows, isLast: week.weekNo >= week.program.weeks };
+}
+
+export async function saveDraftEdits(reviewId: string, rows: ProposalRow[]) {
+  await supabase.from('week_reviews').update({ edited: rows }).eq('id', reviewId);
+}
+
+export async function startNextWeek(reviewId: string, rows: ProposalRow[]) {
+  const { data, error } = await supabase.rpc('start_next_week', {
+    review_id: reviewId,
+    rows: rows.map((r) => ({ exercise_id: r.exercise_id, target: r.target, reason: r.reason })),
+  });
+  if (error) throw error;
+  return data as number;
+}
+
+export async function finishBlock(programId: string) {
+  const { error } = await supabase.rpc('finish_block', { program: programId });
+  if (error) throw error;
+  localStorage.removeItem(CACHE_KEY);
+}
+
+// ------------------------------------------------------------------ editor
+export interface NewExercise {
+  name: string; movement_key: string; type: ExType; discipline?: string | null; grip?: string | null;
+  coach_enabled: boolean; sessions_per_week: number; target: Values;
+}
+export async function createProgram(p: {
+  name: string; theme: Theme; goal: string; weeks: number; start_date: string; exercises: NewExercise[];
+}) {
+  const { data, error } = await supabase.rpc('create_program', { p });
+  if (error) throw error;
+  return data as string;
+}
+
+/** Last block's exercises and their latest targets, to prefill the next block. */
+export async function previousExercises(): Promise<NewExercise[]> {
+  const { data: prog } = await supabase.from('programs').select('id').eq('status', 'completed')
+    .order('completed_at', { ascending: false }).limit(1).maybeSingle();
+  if (!prog) return [];
+  const { data: ex } = await supabase.from('exercises').select('*').eq('program_id', prog.id).order('sort_order');
+  const { data: items } = await supabase.from('week_items').select('*').eq('program_id', prog.id).eq('session_no', 1)
+    .order('week_no', { ascending: false });
+  return (ex ?? []).map((e) => ({
+    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+    coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
+    target: readValues((items ?? []).find((i) => i.exercise_id === e.id) ?? e, items?.length ? 'target_' : 'base_'),
+  }));
+}

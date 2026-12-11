@@ -2,12 +2,18 @@
   "name": "training-program",
   "private": true,
   "workspaces": [
-    "coach-core"
+    "coach-core",
+    "app"
   ],
   "scripts": {
-    "test": "npm run test -w coach-core"
+    "test": "npm run test -w coach-core && npm run test -w app",
+    "test:db": "supabase test db",
+    "test:e2e": "playwright test",
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "supabase": "^3.6.0"
   }
 }
