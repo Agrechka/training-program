@@ -13,7 +13,9 @@
     error = '';
     const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase() });
     busy = false;
-    if (err) error = err.message;
+    if (err) error = /after \d+ seconds|rate limit/i.test(err.message)
+      ? 'A code was sent less than a minute ago. Check your inbox (and spam), then tap “I already have a code”.'
+      : err.message;
     else sent = true;
   }
 
@@ -33,11 +35,14 @@
     <label for="email">Email</label>
     <input id="email" type="email" autocomplete="email" bind:value={email} required />
     <p class="muted">We'll email you a 6-digit code. This app is invite-only.</p>
-    <button class="primary" disabled={busy || !email}>Send code</button>
+    <div class="row">
+      <button class="primary" disabled={busy || !email}>Send code</button>
+      <button type="button" class="link" disabled={!email} onclick={() => { sent = true; error = ''; }}>I already have a code</button>
+    </div>
   </form>
 {:else}
   <form onsubmit={verify}>
-    <p class="muted">Code sent to {email}.</p>
+    <p class="muted">Enter the code we emailed to {email}. Check spam if it hasn’t arrived.</p>
     <label for="code">6-digit code</label>
     <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" bind:value={code} required />
     <div class="row" style="margin-top:10px">
