@@ -37,9 +37,14 @@ export const TABLE: Record<Theme, { REPS: Row; HANG: Row }> = {
     REPS: { easy: kg(1), moderate: hold, hard: kg(-1), max: kg(-2), backoff: kg(-2) },
     HANG: { easy: kg(1), moderate: hold, hard: kg(-1), max: kg(-2), backoff: kg(-2) },
   },
-  endurance: {
+  power_endurance: {
     REPS: { easy: sets(1), moderate: reps(1), hard: hold, max: hold, backoff: sets(-1) },
     HANG: { easy: kg(1), moderate: hold, hard: hold, max: kg(-1), backoff: kg(-2) },
+  },
+  // Performance: keep intensity, never add load or volume; back off when it's too hard.
+  performance: {
+    REPS: { easy: hold, moderate: hold, hard: hold, max: kg(-1), backoff: kg(-2) },
+    HANG: { easy: hold, moderate: hold, hard: hold, max: kg(-1), backoff: kg(-2) },
   },
   general: {
     REPS: { easy: sets(1), moderate: reps(1), hard: hold, max: hold, backoff: sets(-1) },

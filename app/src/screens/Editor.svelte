@@ -135,7 +135,8 @@
     <option value="general">General fitness</option>
     <option value="strength">Strength</option>
     <option value="power">Power</option>
-    <option value="endurance">Endurance</option>
+    <option value="power_endurance">Power endurance</option>
+    <option value="performance">Performance</option>
   </select>
   <label for="goal">Goal of the block (required)</label>
   <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Hang +15 kg on 20 mm for 10 s and send my 7C project"></textarea>

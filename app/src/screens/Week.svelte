@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { loadWeek, syncState, outbox, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
+  import { THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
   let loaded = $state(false);
@@ -36,7 +37,7 @@
 {:else}
   <div class="spread">
     <div>
-      <span class="tag">{week.program.theme.toUpperCase()}</span>
+      <span class="tag">{THEME_LABEL[week.program.theme].toUpperCase()}</span>
       <h1>{week.program.name}</h1>
     </div>
     <button class="link" onclick={() => (location.hash = '/editor')}>Edit</button>

@@ -84,11 +84,17 @@ const table: Case[] = [
   ['power', 'HANG', 9, { added_kg: 9 }],
   ['power', 'HANG', 10, { added_kg: 8 }],
   ['power', 'REPS', 9, { added_kg: 17 }],
-  ['endurance', 'HANG', 6, { added_kg: 11 }],
-  ['endurance', 'HANG', 8, { added_kg: 10 }],
-  ['endurance', 'HANG', 9, { added_kg: 10 }],
-  ['endurance', 'HANG', 10, { added_kg: 9 }],
+  ['power_endurance', 'HANG', 6, { added_kg: 11 }],
+  ['power_endurance', 'HANG', 8, { added_kg: 10 }],
+  ['power_endurance', 'HANG', 9, { added_kg: 10 }],
+  ['power_endurance', 'HANG', 10, { added_kg: 9 }],
   ['general', 'HANG', 10, { added_kg: 9 }],
+  ['performance', 'HANG', 5, {}],
+  ['performance', 'HANG', 8, {}],
+  ['performance', 'HANG', 9, {}],
+  ['performance', 'HANG', 10, { added_kg: 9 }],
+  ['performance', 'REPS', 6, {}],
+  ['performance', 'REPS', 10, { added_kg: 17 }],
 ];
 
 describe('suggest: rules table', () => {
@@ -99,8 +105,8 @@ describe('suggest: rules table', () => {
   });
 
   it.each([
-    ['endurance', 6, { sets: 4 }],
-    ['endurance', 7, { reps: 9 }],
+    ['power_endurance', 6, { sets: 4 }],
+    ['power_endurance', 7, { reps: 9 }],
     ['general', 9, {}],
     ['general', 10, {}],
   ] as const)('%s REPS RPE %i progresses volume', (theme, rpe, expected) => {
@@ -118,6 +124,18 @@ describe('suggest: rules table', () => {
   });
 });
 
+describe('suggest: performance', () => {
+  it('never adds volume to REPS, even when easy', () => {
+    const r = suggest(input({ theme: 'performance', type: 'REPS', lastTarget: volume, history: [log(4, { target: volume })] }));
+    expect(r.target).toEqual(volume);
+    expect(r.reason).toBe('RPE 4: hold');
+  });
+  it('missed target backs off', () => {
+    const r = suggest(input({ theme: 'performance', history: [log(8, { target: hang, actual: { seconds: 6 } })] }));
+    expect(r.target.added_kg).toBe(8);
+  });
+});
+
 describe('suggest: backoff', () => {
   it('missed REPS target (reps) → −2 kg in strength', () => {
     const r = suggest(input({ type: 'REPS', lastTarget: pullups, history: [log(8, { target: pullups, actual: { reps: 2 } })] }));
@@ -130,7 +148,7 @@ describe('suggest: backoff', () => {
   });
   it('missed repeater reps_per_set is a miss', () => {
     const rep: Values = { sets: 3, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: 5, edge_mm: 20 };
-    const r = suggest(input({ theme: 'endurance', lastTarget: rep, history: [log(8, { target: rep, actual: { reps_per_set: 4 } })] }));
+    const r = suggest(input({ theme: 'power_endurance', lastTarget: rep, history: [log(8, { target: rep, actual: { reps_per_set: 4 } })] }));
     expect(r.target.added_kg).toBe(3);
   });
   it('extra volume is not a miss', () => {
@@ -145,7 +163,7 @@ describe('suggest: backoff', () => {
     const r = suggest(input({ history: [log(10, { target: hang }), log(10, { target: hang })] }));
     expect(r.target.added_kg).toBe(8);
   });
-  it('endurance REPS backoff → −1 set, min 1', () => {
+  it('power endurance REPS backoff → −1 set, min 1', () => {
     const one = { ...volume, sets: 1 };
     const r = suggest(input({ theme: 'general', type: 'REPS', lastTarget: one, history: [log(8, { target: one, actual: { sets: 0 } })] }));
     expect(r.target.sets).toBe(1);

@@ -1,7 +1,15 @@
 // Shared types for the coach. Dependency-free so the app and the
 // Supabase Edge Function (Deno) can both import this module.
 
-export type Theme = 'general' | 'strength' | 'power' | 'endurance';
+export type Theme = 'general' | 'strength' | 'power' | 'power_endurance' | 'performance';
+
+export const THEME_LABEL: Record<Theme, string> = {
+  general: 'General fitness',
+  strength: 'Strength',
+  power: 'Power',
+  power_endurance: 'Power endurance',
+  performance: 'Performance',
+};
 export type ExType = 'TIMED' | 'REPS' | 'HANG' | 'SESSION';
 export type Grip = 'half_crimp' | 'open_hand' | 'full_crimp' | 'pinch' | 'other';
 

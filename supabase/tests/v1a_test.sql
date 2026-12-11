@@ -1,7 +1,7 @@
 -- pgTAP tests for the v1a schema: RLS, constraints, atomic transitions, invite-only hook.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(37);
 
 -- Two users (as postgres). The trigger creates their profiles.
 insert into auth.users (id, email) values
@@ -52,6 +52,11 @@ select throws_ok($$ select public.create_program('{"name":"x","theme":"power","g
 select is((select count(*)::int from public.programs), 1, 'failed create_program leaves nothing behind');
 select throws_ok($$ select public.create_program('{"name":"x","theme":"power","goal":"g","weeks":4}') $$,
   '23505', null, 'only one active program per user');
+
+-- ---- themes
+select lives_ok($$ update public.programs set theme = 'performance' $$, 'performance is a valid theme');
+select throws_ok($$ update public.programs set theme = 'endurance' $$, '23514', null, 'old endurance theme is gone (renamed to power_endurance)');
+update public.programs set theme = 'strength';
 
 -- ---- constraints (D7, D11)
 select throws_ok($$ update public.week_items set target_added_kg = -2 where type = 'HANG' $$,

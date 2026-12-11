@@ -24,7 +24,7 @@ describe('validate', () => {
   });
 
   it('D12: clamps sets and reps', () => {
-    const ctx = { theme: 'endurance' as const, type: 'REPS' as const, coachEnabled: true };
+    const ctx = { theme: 'power_endurance' as const, type: 'REPS' as const, coachEnabled: true };
     const base = { target: { sets: 3, reps: 9, added_kg: 0 }, reason: '' };
     const r = validate(ctx, { target: { sets: 6, reps: 12 } }, base);
     expect(r.target).toMatchObject({ sets: 4, reps: 10 });
