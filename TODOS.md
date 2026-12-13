@@ -12,14 +12,13 @@ Last updated: 2026-12-13
 
 In this order. Nothing here is built unless marked ✅.
 
-### 1. Privacy policy and consent
-- A policy page in the app, readable before signing up: what is stored, why, where, for how long, who else handles it (Supabase, Brevo for login emails, GitHub Pages), people's rights, and how to contact the owner.
-- A consent step at sign-up, with the date and the version of the policy saved. Existing users are asked at their next visit, and again when the policy changes in a way that matters.
-- Separate, explicit consent for health information, because notes can mention injuries (strict rules in Europe).
-- A minimum age.
-- Say how long backups are kept, and delete people who asked to be erased from them too.
+### 1. A short privacy page
+Decided by the owner on 2026-12-13: no consent step and no separate health consent, because the app doesn't ask for medical information.
+- One short page, linked from the login screen and Profile: who makes the app, what is stored and why, who can see it, who else handles it (Supabase, Brevo for login emails, GitHub Pages), how to download or delete it, how long backups are kept, and a contact address. A first draft was discussed in chat. Check every sentence against the app before it goes in.
+- A small line under the note field: "No need to share medical details".
+- Delete people who asked to be erased from the backups too.
 - ✅ Download my data. ✅ Delete my account.
-- **Owner:** have someone qualified check the text. Decide the contact address and the minimum age. Discuss the wording in chat before it goes in the app.
+- **Owner:** choose the contact address and how long backups are kept. Before opening to the public, have someone qualified check the page, the choice to skip consent, and whether a minimum age is needed.
 
 ### 2. From invited people to anyone
 Today `before_user_created_hook` refuses any email that isn't in `allowed_emails`.
