@@ -14,7 +14,7 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   const names = () => page.locator('.card strong').allInnerTexts();
   await expect.poll(names).toContain('Half-crimp max dead hangs');
   const first = await names();
-  expect(first).toEqual(expect.arrayContaining(['Open-hand max dead hangs', 'Limit bouldering', 'Sport climbing session', 'Weighted pull-ups']));
+  expect(first).toEqual(expect.arrayContaining(['Open-hand max dead hangs', 'Limit bouldering', 'Limit sport climbing', 'Weighted pull-ups']));
   const limit = page.locator('.card', { hasText: 'Limit bouldering' });
   await expect(limit).toContainText('A few very hard problems, with long rests.');
   await limit.scrollIntoViewIfNeeded();
@@ -38,12 +38,12 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   expect((await names()).length).toBeGreaterThan(busyWeek.length);
   await slider.fill('3');
   await expect.poll(climbs).toBe(3);
-  await page.getByRole('button', { name: 'Remove Board session' }).click();
+  await page.getByRole('button', { name: 'Remove Limit sport climbing' }).click();
   await slider.fill('4');
-  await expect.poll(names).toContain('Volume bouldering');
-  expect(await names()).not.toContain('Board session'); // what I removed stays out
+  await expect.poll(names).not.toContain('Open-hand max dead hangs'); // fewer hangs with more climbing
+  expect(await names()).not.toContain('Limit sport climbing'); // what I removed stays out
   await slider.fill('3');
-  await expect.poll(names).not.toContain('Volume bouldering');
+  await expect.poll(names).toContain('Open-hand max dead hangs');
   first.splice(0, first.length, ...(await names()));
 
   // My own weight and my own addition survive a shuffle; the random picks change.
@@ -66,7 +66,7 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('Week 1 of 4')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-week.png' });
-  await page.locator('.card', { hasText: 'Limit bouldering' }).locator('button.body').click();
+  await page.locator('.card', { hasText: 'Limit bouldering' }).first().locator('button.body').click();
   await expect(page.getByText(/RPE 9 · 3–4 problems/)).toBeVisible();
 
   // End it early: the next phase is ready, with my weight. Earlier phases are closed.

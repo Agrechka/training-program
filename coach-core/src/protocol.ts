@@ -36,14 +36,17 @@ const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock
 
 const SHOULDERS = ['inverted-row', 'scapular-pull-up'];
 
-const V = 'volume-bouldering', L = 'limit-bouldering', B = 'board-session', X4 = 'bouldering-4x4', P = 'boulder-project';
+const V = 'volume-bouldering', L = 'limit-bouldering', H = 'limit-routes', X4 = 'bouldering-4x4', P = 'boulder-project';
 const E = 'sport-session', B2B = 'back-to-back-routes', R = 'route-project';
 
 interface Phase {
   weeks: number;
   /** How to arrange the week. */
   how: string;
-  /** Most important first: climbing n times a week takes the first n. At most 3 are hard. */
+  /**
+   * Most important first: climbing n times a week takes the first n. Easy climbing is only for General
+   * fitness; every other session is hard, so finger work drops out from 4 times a week (see `upTo`).
+   */
   climbing: Record<Climbing, [string, string, string, string, string]>;
   before: Slot[];
   after: Slot[];
@@ -63,9 +66,9 @@ export const PHASES: Record<Theme, Phase> = {
   },
   strength: {
     weeks: 4,
-    how: 'Hangs first, when fresh. Two days between finger sessions. Rest fully between sets.',
-    before: [slot(5, 'half-crimp-hang'), slot(4, 'open-hand-hang')],
-    climbing: { bouldering: [L, V, B, V, V], sport: [L, E, R, E, V], both: [L, E, B, V, E] },
+    how: 'Hangs first, when fresh, on a climbing day. Keep full rest days between hard days. Stop when your power drops.',
+    before: [slot(4, 'half-crimp-hang'), slot(3, 'open-hand-hang')],
+    climbing: { bouldering: [L, L, L, L, L], sport: [H, L, H, L, H], both: [L, H, L, H, L] },
     after: [
       slot(5, 'weighted-pull-up'), slot(3, ONE_ARM), slot(4, PUSH), slot(3, LEGS), slot(4, CORE),
       slot(2, SHOULDERS), slot(2, LEGS), slot(2, CORE), slot(5, 'mobility', 2),
@@ -75,7 +78,7 @@ export const PHASES: Record<Theme, Phase> = {
     weeks: 4,
     how: 'Fast and fresh: stop when you slow down. Never campus the day after hard climbing.',
     before: [slot(4, CAMPUS), slot(3, HANGS, 1, { sets: 2 })],
-    climbing: { bouldering: [L, L, V, B, V], sport: [R, L, E, L, E], both: [L, E, L, R, V] },
+    climbing: { bouldering: [L, L, L, L, L], sport: [H, L, H, L, H], both: [L, H, L, H, L] },
     after: [
       slot(5, 'explosive-pull-up'), slot(4, PUSH), slot(4, CORE), slot(2, 'weighted-pull-up', 1, { sets: 3 }),
       slot(2, LEGS), slot(5, 'mobility', 2),
@@ -85,7 +88,7 @@ export const PHASES: Record<Theme, Phase> = {
     weeks: 4,
     how: 'At least two days between the pumpy sessions. One hard session keeps your power.',
     before: [slot(4, 'repeaters')],
-    climbing: { bouldering: [X4, L, X4, V, V], sport: [B2B, L, B2B, E, E], both: [X4, B2B, L, E, V] },
+    climbing: { bouldering: [X4, L, X4, L, L], sport: [B2B, H, B2B, H, H], both: [X4, B2B, L, H, L] },
     after: [
       slot(5, 'weighted-pull-up', 1, { sets: 2 }), slot(4, CORE), slot(3, PUSH), slot(2, LEGS), slot(2, SHOULDERS),
       slot(5, 'mobility', 2),
@@ -95,7 +98,7 @@ export const PHASES: Record<Theme, Phase> = {
     weeks: 3,
     how: 'Your projects come first. Everything else is short, and dropped if you feel tired.',
     before: [slot(4, HANGS, 1, { sets: 1 })],
-    climbing: { bouldering: [P, P, V, V, V], sport: [R, R, E, E, E], both: [P, R, E, V, E] },
+    climbing: { bouldering: [P, P, L, P, L], sport: [R, R, H, R, H], both: [P, R, L, H, P] },
     after: [slot(4, ['weighted-pull-up', 'explosive-pull-up'], 1, { sets: 2 }), slot(2, CORE), slot(2, PUSH), slot(5, 'mobility', 2)],
   },
 };

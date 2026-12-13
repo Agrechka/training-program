@@ -115,6 +115,13 @@ export const CATALOG: CatalogExercise[] = [
       'RPE 9 · 3–4 problems, 4–6 tries each\nRest 3–5 min between tries.\n\nVery hard moves at your limit, on different angles and holds. Stop as soon as your power drops.',
   },
   {
+    id: 'limit-routes', short: 'A few overhanging routes at your limit, long rests.',
+    name: 'Limit sport climbing', movement_key: 'limit-sport-climbing', type: 'SESSION', grip: null, discipline: 'rope',
+    focus: ['power', 'strength', 'power_endurance'], icon: 'rope-climbing', color: 'red', rpe: 9, target: {}, coach: false,
+    description:
+      'RPE 9 · 2–3 routes, 4–5 hard tries in total\nRest at least 20 min between tries.\n\nOverhanging routes at your redpoint level or just above, with hard moves. Fall off? Rest on the rope and work the move. Stop when your tries get worse.',
+  },
+  {
     id: 'volume-bouldering', short: 'Many easier problems, climbed cleanly.',
     name: 'Volume bouldering', movement_key: 'volume-bouldering', type: 'SESSION', grip: null, discipline: 'bouldering',
     focus: ['general', 'endurance'], icon: 'bouldering', color: 'green', rpe: 6, target: {}, coach: false,

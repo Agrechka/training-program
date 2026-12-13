@@ -60,8 +60,8 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(card('Heavy weighted pull-ups')).toContainText('+22kg'); // typed numbers stay
   await page.getByRole('button', { name: 'Save this week' }).click();
 
-  // 12 − limit + 1 mobility + campus + wrist curls
-  await expect(page.getByText('1/14 done')).toBeVisible();
+  // 12 − 3 limit + 1 mobility + campus + wrist curls
+  await expect(page.getByText('1/12 done')).toBeVisible();
   await expect(card('Limit bouldering')).toHaveCount(0);
   await expect(card('Mobility')).toHaveCount(3);
   await expect(card('Heavy weighted pull-ups')).toContainText('+22kg');
@@ -74,13 +74,13 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of 4')).toBeVisible();
-  await expect(page.getByText('0/14 done')).toBeVisible();
+  await expect(page.getByText('0/12 done')).toBeVisible();
 
   // Removing in week 2 keeps week 1 and its log.
   await page.getByRole('button', { name: 'Edit week' }).click();
   await page.getByRole('button', { name: /^Remove Open-hand/ }).click();
   await page.getByRole('button', { name: 'Save this week' }).click();
-  await expect(page.getByText('0/13 done')).toBeVisible();
+  await expect(page.getByText('0/11 done')).toBeVisible();
   expect(mine(`select count(*) from public.logs where user_id = $ME`)).toBe('1');
   expect(errors).toEqual([]);
 });

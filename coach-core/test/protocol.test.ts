@@ -14,10 +14,8 @@ describe('protocols', () => {
         week.filter(f).reduce((n, e) => n + e.sessions_per_week, 0);
       const ids = week.map((e) => e.exercise.id);
       expect(new Set(ids).size).toBe(ids.length);
-      // Finger load: at most 2 fingerboard/campus sessions, 2 max-hang, 3 hard climbing sessions, 2 limit.
+      // Finger load: at most 2 fingerboard/campus sessions.
       expect(count((e) => e.exercise.type === 'HANG' || e.exercise.id.startsWith('campus'))).toBeLessThanOrEqual(2);
-      expect(count((e) => e.exercise.type === 'SESSION' && e.exercise.rpe >= 8)).toBeLessThanOrEqual(3);
-      expect(count((e) => e.exercise.id === 'limit-bouldering')).toBeLessThanOrEqual(2);
       // Hard climbing and finger work together: at most 5, often on the same day.
       expect(count((e) => e.exercise.type === 'HANG' || e.exercise.id.startsWith('campus') || (e.exercise.type === 'SESSION' && e.exercise.rpe >= 8))).toBeLessThanOrEqual(5);
       // Exactly the climbing asked for, and the whole week stays doable.
@@ -36,6 +34,14 @@ describe('protocols', () => {
     }
   });
 
+  it('easy climbing is only in general fitness; strength and power are limit climbing', () => {
+    for (const t of PHASE_ORDER) for (const c of styles) for (const { exercise: e } of buildProtocol(t, c, { sessions: 5 })) {
+      if (e.type !== 'SESSION') continue;
+      if (t === 'general') expect(e.rpe).toBeLessThan(8);
+      else expect(e.rpe).toBeGreaterThanOrEqual(8);
+      if (t === 'strength' || t === 'power') expect(['limit-bouldering', 'limit-routes']).toContain(e.id);
+    }
+  });
   it('bouldering has no rope sessions', () => {
     for (const t of PHASE_ORDER) for (const e of draws(t, 'bouldering', 5).flat()) expect(e.exercise.discipline).not.toBe('rope');
   });
