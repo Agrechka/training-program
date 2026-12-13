@@ -11,6 +11,8 @@ export interface PendingLog {
   actual: Record<string, number | null>; // actual_* columns
   /** true = delete the log ("clear") instead of upserting. */
   clear?: boolean;
+  /** When it was done. Missing in logs queued by an older version: then it's queued_at. */
+  logged_at?: string;
   queued_at: number;
 }
 

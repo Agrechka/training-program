@@ -4,6 +4,7 @@
     buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, laterPhases, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
     type ExType, type Theme, type Values,
   } from 'coach-core';
+  import { dayOf } from '../lib/dates.ts';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import { createProgram, currentCycle, deleteBlock, finishBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
@@ -23,7 +24,7 @@
   let cycle = $state<Cycle | null>(null);
   let theme = $state<Theme>('general');
   let weeks = $state(4);
-  let startDate = $state(new Date().toISOString().slice(0, 10));
+  let startDate = $state(dayOf(new Date()));
   let exercises = $state<NewExercise[]>([]);
   let library = $state<LibraryExercise[]>([]);
   let own = $state(false); // without the protocol

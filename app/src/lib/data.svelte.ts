@@ -33,7 +33,7 @@ export interface Item {
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export interface Log {
   week_item_id: string; done: boolean; rpe: number | null; actual: Values;
-  note: string | null; flexibility: number | null; pending?: boolean;
+  note: string | null; flexibility: number | null; logged_at: string; pending?: boolean;
 }
 export interface Week {
   program: Program;
@@ -75,7 +75,7 @@ export const outbox = new Outbox(
         note: p.note,
         flexibility: p.flexibility,
         ...p.actual,
-        logged_at: new Date(p.queued_at).toISOString(),
+        logged_at: p.logged_at ?? new Date(p.queued_at).toISOString(),
       },
       { onConflict: 'week_item_id' },
     );
@@ -103,7 +103,7 @@ function toLog(r: Record<string, unknown>): Log {
   return {
     week_item_id: r.week_item_id as string, done: r.done as boolean, rpe: (r.rpe as number) ?? null,
     actual: readValues(r, 'actual_'), note: (r.note as string) ?? null,
-    flexibility: (r.flexibility as number) ?? null,
+    flexibility: (r.flexibility as number) ?? null, logged_at: r.logged_at as string,
   };
 }
 
@@ -158,7 +158,7 @@ async function overlayPending(week: Week): Promise<Week> {
     if (p.clear) delete week.logs[p.week_item_id];
     else week.logs[p.week_item_id] = {
       week_item_id: p.week_item_id, done: p.done, rpe: p.rpe, note: p.note, flexibility: p.flexibility,
-      actual: readValues(p.actual, 'actual_'), pending: true,
+      actual: readValues(p.actual, 'actual_'), logged_at: p.logged_at ?? new Date(p.queued_at).toISOString(), pending: true,
     };
   }
   return week;
@@ -170,7 +170,7 @@ export async function saveLog(week: Week, log: Log) {
   localStorage.setItem(CACHE_KEY, JSON.stringify(week));
   await outbox.enqueue({
     week_item_id: log.week_item_id, done: log.done, rpe: log.rpe, note: log.note,
-    flexibility: log.flexibility, actual: writeValues(log.actual, 'actual_'),
+    flexibility: log.flexibility, logged_at: log.logged_at, actual: writeValues(log.actual, 'actual_'),
   });
 }
 

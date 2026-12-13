@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { dayOf } from '../lib/dates.ts';
   import { addAchievement } from '../lib/social.ts';
 
-  let date = $state(new Date().toISOString().slice(0, 10));
+  let date = $state(dayOf(new Date()));
   let discipline = $state<'boulder' | 'route'>('boulder');
   let name = $state('');
   let grade = $state('');
@@ -40,7 +41,7 @@
   <input id="aname" bind:value={name} required placeholder="e.g. The Mandala" />
   <div class="row">
     <span style="flex:1"><label for="grade">Grade</label><input id="grade" bind:value={grade} required placeholder="7C" /></span>
-    <span style="flex:1"><label for="date">Date</label><input id="date" type="date" bind:value={date} /></span>
+    <span style="flex:1"><label for="date">Date</label><input id="date" type="date" max={dayOf(new Date())} required bind:value={date} /></span>
   </div>
   <label for="anote">Note</label>
   <textarea id="anote" rows="2" bind:value={note} placeholder="Third session, finally stuck the crux"></textarea>

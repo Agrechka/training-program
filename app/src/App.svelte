@@ -9,6 +9,8 @@
   import Friends from './screens/Friends.svelte';
   import Person from './screens/Person.svelte';
   import Plan from './screens/Plan.svelte';
+  import Logbook from './screens/Logbook.svelte';
+  import PastBlock from './screens/PastBlock.svelte';
   import Program from './screens/Program.svelte';
   import Profile from './screens/Profile.svelte';
   import Exercises from './screens/Exercises.svelte';
@@ -52,6 +54,11 @@
     <Plan />
   {:else if route === '/program'}
     <Program />
+  {:else if route.startsWith('/logbook/block/')}
+    {@const [id, week] = route.slice('/logbook/block/'.length).split('/')}
+    {#key route}<PastBlock {id} week={Number(week) || undefined} />{/key}
+  {:else if route.startsWith('/logbook')}
+    {#key route}<Logbook tab={route === '/logbook/programs' ? 'programs' : 'calendar'} />{/key}
   {:else if route === '/friends'}
     <Friends />
   {:else if route.startsWith('/person/')}

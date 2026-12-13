@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Values } from 'coach-core';
   import { DAYS, saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
+  import { dayOf, loggedAt } from '../lib/dates.ts';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
@@ -20,6 +21,8 @@
   let rpe = $state<number | null>(null);
   let note = $state('');
   let flexibility = $state<number | null>(null);
+  const today = () => dayOf(new Date());
+  let day = $state(today());
 
   function expand() {
     open = !open;
@@ -29,6 +32,7 @@
       rpe = log?.rpe ?? null;
       note = log?.note ?? '';
       flexibility = log?.flexibility ?? null;
+      day = log ? dayOf(log.logged_at) : today();
     }
   }
 
@@ -39,11 +43,11 @@
   }
   function save() {
     if (rpe == null) return;
-    void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility });
+    void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
     open = false;
   }
   function skip() {
-    void saveLog(week, { week_item_id: item.id, done: false, rpe: null, actual: {}, note: note.trim() || null, flexibility: null });
+    void saveLog(week, { week_item_id: item.id, done: false, rpe: null, actual: {}, note: note.trim() || null, flexibility: null, logged_at: loggedAt(day || today(), log?.logged_at) });
     open = false;
   }
   function clear() {
@@ -105,6 +109,8 @@
             {/each}
           </div>
         {/if}
+        <label for={`${item.id}-day`}>Day</label>
+        <input id={`${item.id}-day`} type="date" max={today()} bind:value={day} />
         <label for={`${item.id}-note`}>{isSession ? 'Session note' : 'Note'}</label>
         <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
         <div class="row actions"><button class="primary" disabled={rpe == null} onclick={save}>Save</button></div>
