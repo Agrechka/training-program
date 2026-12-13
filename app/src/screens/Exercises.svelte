@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
   import { copyExercise, inMyList, isRecommended, isSame, keepRecommended, myExercises, recommendedOf, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -7,7 +7,7 @@
   import Icon from './Icon.svelte';
   import Nav from './Nav.svelte';
 
-  let { tab }: { tab: 'mine' | 'search' } = $props();
+  let { tab }: { tab: 'mine' | 'app' | 'community' } = $props();
   let mine = $state<LibraryExercise[] | null>(null);
   let found = $state<FoundExercise[] | null>(null);
   let q = $state('');
@@ -15,9 +15,12 @@
   let busy = $state(false);
   let error = $state('');
 
-  onMount(() => void attempt(async () => {
-    await Promise.all([loadMine(), tab === 'search' ? search() : null]);
-  }));
+  onMount(() => void attempt(loadMine));
+  // The search stays when switching tabs.
+  $effect(() => {
+    opened = '';
+    if (tab === 'community') untrack(() => void attempt(search));
+  });
 
   async function attempt(f: () => Promise<unknown>) {
     error = '';
@@ -39,6 +42,7 @@
     if (n === run) found = r; // ignore answers to older queries
   }
   function typed() {
+    if (tab !== 'community') return;
     clearTimeout(timer);
     timer = setTimeout(() => void attempt(search), 250);
   }
@@ -50,7 +54,7 @@
     busy = true;
     await attempt(async () => {
       await f();
-      await Promise.all([loadMine(), tab === 'search' ? search() : null]);
+      await Promise.all([loadMine(), tab === 'community' ? search() : null]);
     });
     busy = false;
   }
@@ -87,7 +91,8 @@
 <Nav current="exercises" />
 <div class="tabs">
   <button class:on={tab === 'mine'} onclick={() => (location.hash = '/exercises')}>My exercises</button>
-  <button class:on={tab === 'search'} onclick={() => (location.hash = '/exercises/search')}>Search exercises</button>
+  <button class:on={tab === 'app'} onclick={() => (location.hash = '/exercises/app')}>GetStrong</button>
+  <button class:on={tab === 'community'} onclick={() => (location.hash = '/exercises/community')}>Community</button>
 </div>
 
 {#if tab === 'mine'}
@@ -101,7 +106,7 @@
     </div>
   {/each}
   {#if kept.length}
-    <h2>Saved from recommended</h2>
+    <h2>Saved from GetStrong</h2>
     {#each kept as e (e.id)}
       {@render result(e.id, e, e.focus.map((f) => FOCUS_LABEL[f]).join(' · '), true, null, () => {})}
     {/each}
@@ -109,30 +114,31 @@
   {#if mine}
     {#if !mine.length}
       <h1>Nothing here yet</h1>
-      <p class="muted">Create your own exercises, or keep the ones you like from Search exercises.</p>
+      <p class="muted">Create your own exercises, or keep the ones you like from GetStrong and Community.</p>
     {/if}
     <div class="actions">
       <button class="wide" onclick={() => (location.hash = '/exercise/new')}>+ New exercise</button>
-      <button class="wide" onclick={() => (location.hash = '/exercises/search')}>Find exercises to add</button>
+      <button class="wide" onclick={() => (location.hash = '/exercises/app')}>Find exercises to add</button>
     </div>
   {:else if !error}
     <p class="muted">Loading…</p>
   {/if}
 {:else}
-  <div class="search"><Icon name="search" size={20} /><input type="search" placeholder="Pull-ups, fingers, legs…" bind:value={q} oninput={typed} aria-label="Search exercises" /></div>
-  {#if recommended.length}
-    <h2>Recommended</h2>
+  <div class="search"><Icon name="search" size={20} /><input type="search" placeholder={tab === 'app' ? 'Pull-ups, fingers, legs…' : 'Exercise or climber'} bind:value={q} oninput={typed} aria-label="Search exercises" /></div>
+  {#if tab === 'app'}
     {#each recommended as e (e.id)}
       {@render result(e.id, e, e.focus.map((f) => FOCUS_LABEL[f]).join(' · '), have(e), null, () => change(() => keepRecommended(e, true)))}
+    {:else}
+      <p class="muted">Nothing found. Try Community.</p>
     {/each}
-  {/if}
-  {#if found?.length}
-    <h2>From climbers</h2>
+  {:else if found}
     {#each found as e (e.id)}
       {@render result(e.id, e, `${subtitle(e)} · ${e.owner_name}`, e.mine, e.image_path, () => change(() => copyExercise(e)))}
+    {:else}
+      <p class="muted">{q.trim() ? 'Nothing found.' : 'Nothing here yet. Exercises made by your friends and by climbers with a public profile appear here.'}</p>
     {/each}
-  {:else if found && !recommended.length}
-    <p class="muted">Nothing found.</p>
+  {:else if !error}
+    <p class="muted">Loading…</p>
   {/if}
 {/if}
 {#if error}<p class="error">{error}</p>{/if}

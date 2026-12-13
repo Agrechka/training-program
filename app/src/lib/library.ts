@@ -85,7 +85,7 @@ export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip
 /** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
 export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null): Promise<LibraryExercise> {
   // Recommended exercises stay as they are: mine needs its own name.
-  if (CATALOG.some((c) => slug(c.name) === slug(d.name))) throw new Error(`“${d.name.trim()}” is a recommended exercise. Give yours another name.`);
+  if (CATALOG.some((c) => slug(c.name) === slug(d.name))) throw new Error(`“${d.name.trim()}” is already a GetStrong exercise. Give yours another name.`);
   const image_path = image ? await upload(image) : image;
   const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, color: d.color, focus: d.focus, ...(image_path !== undefined && { image_path }) };
   const { data, error } = old

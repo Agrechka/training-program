@@ -31,7 +31,7 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 | Mix | `climbing = 'both'` |
 | The account suggested to new people as a first friend | table `founder` (set by hand, see `supabase/README.md`) |
 
-**Exercises:** recommended ones (`catalog.ts`) are the same for everyone and can't be edited. "My exercises" holds what someone made or copied, and the recommended ones they chose to keep (`saved`). Blocks also create rows in `exercise_library`; `inMyList()` leaves those out.
+**Exercises:** recommended ones (`catalog.ts`, the GetStrong tab) are the same for everyone and can't be edited. "My exercises" holds what someone made or copied, and the recommended ones they chose to keep (`saved`). Blocks also create rows in `exercise_library`; `inMyList()` leaves those out. Community shows what friends and public climbers made, without the recommended ones.
 
 Blocks can repeat a phase or go forward, never back. The same exercise = same `movement_key` + `type` + `grip`.
 

@@ -45,7 +45,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
 
   // Bob adds a recommended exercise.
   await bob.getByRole('button', { name: 'Exercises' }).click();
-  await bob.getByRole('button', { name: 'Search exercises' }).click();
+  await bob.getByRole('button', { name: 'GetStrong' }).click();
   const preset = bob.locator('.card', { hasText: 'Open-hand max dead hangs' });
   await preset.locator('button.body').click();
   await expect(preset.getByText(/RPE 8 · 3 sets of 3 hangs/)).toBeVisible();
@@ -55,8 +55,14 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
 
   // He finds Alice's, copies it, and keeps it after she goes private.
   await bob.getByLabel('Search exercises').fill(`pause ${t}`);
+  await expect(bob.getByText('Nothing found. Try Community.')).toBeVisible();
+  await bob.getByRole('button', { name: 'Community' }).click(); // keeps the search
   await expect(bob.locator('.card')).toHaveCount(1);
   await expect(bob.locator('.card', { hasText: 'Rope climbing' }).getByLabel('In my exercises')).toBeVisible();
+  await bob.getByLabel('Search exercises').fill(`libby ${t}`); // by climber: what she made, not what her block came with
+  await expect(bob.locator('.card', { hasText: `Dragon flag ${t}` })).toBeVisible();
+  await expect(bob.locator('.card', { hasText: 'Weighted pull-ups' })).toHaveCount(0);
+  await shot(bob, 'community');
   await bob.getByLabel('Search exercises').fill(`dragonflag ${t}`);
   await expect(bob.locator('.card')).toHaveCount(1);
   const hit = bob.locator('.card', { hasText: `Dragon flag ${t}` });
@@ -134,7 +140,7 @@ test('my exercises start empty, and recommended ones are kept or turned into my 
   await pulls.getByRole('button', { name: 'Add Weighted pull-ups to my exercises' }).click();
   await expect(pulls.getByLabel('In my exercises')).toBeVisible();
   await page.getByRole('button', { name: 'My exercises', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Saved from recommended' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved from GetStrong' })).toBeVisible();
   await pulls.locator('button.body').click();
   await expect(pulls.getByText(/RPE 9/)).toBeVisible();
   await expect(page.getByText('typo')).toHaveCount(0);
@@ -144,7 +150,7 @@ test('my exercises start empty, and recommended ones are kept or turned into my 
   await expect(page.getByLabel('Name')).toHaveValue('My weighted pull-ups');
   await page.getByLabel('Name').fill('weighted Pull-ups');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('is a recommended exercise')).toBeVisible();
+  await expect(page.getByText('is already a GetStrong exercise')).toBeVisible();
   await page.getByLabel('Name').fill('Asymmetric pull-ups');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Made by me' })).toBeVisible();

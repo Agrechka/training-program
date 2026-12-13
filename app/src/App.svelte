@@ -46,7 +46,7 @@
   {:else if route.startsWith('/editor')}
     {#key route}<Editor phase={route.split('/')[2]} />{/key}
   {:else if route.startsWith('/exercises')}
-    {#key route}<Exercises tab={route === '/exercises/search' ? 'search' : 'mine'} />{/key}
+    <Exercises tab={route === '/exercises/app' ? 'app' : route === '/exercises/community' ? 'community' : 'mine'} />
   {:else if route.startsWith('/exercise/')}
     {#key route}<ExerciseForm id={route.slice('/exercise/'.length)} />{/key}
   {:else if route === '/program'}

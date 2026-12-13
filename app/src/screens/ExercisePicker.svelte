@@ -52,13 +52,13 @@
 <div class="sheet" role="dialog" aria-modal="true" aria-label="Add an exercise"><div class="inner">
   <div class="top">
     <div class="search"><Icon name="search" size={20} /><input type="search" bind:this={input} bind:value={q} oninput={typed}
-      placeholder="Search exercises" aria-label="Search exercises" /></div>
+      placeholder="Exercise or climber" aria-label="Search exercises" /></div>
     <button class="link" onclick={onclose}>Cancel</button>
   </div>
   <div class="list">
     {#if own.length}<h2>My exercises</h2>{#each own as e (e.id)}{@render hit({ from: 'mine', e }, subtitle(e))}{/each}{/if}
-    {#if recommended.length}<h2>Recommended</h2>{#each recommended as e (e.id)}{@render hit({ from: 'catalog', e }, subtitle(e))}{/each}{/if}
-    {#if others.length}<h2>From climbers</h2>{#each others as e (e.id)}{@render hit({ from: 'climber', e }, `${subtitle(e)} · ${e.owner_name}`)}{/each}{/if}
+    {#if recommended.length}<h2>GetStrong</h2>{#each recommended as e (e.id)}{@render hit({ from: 'catalog', e }, subtitle(e))}{/each}{/if}
+    {#if others.length}<h2>Community</h2>{#each others as e (e.id)}{@render hit({ from: 'climber', e }, `${subtitle(e)} · ${e.owner_name}`)}{/each}{/if}
     {#if !own.length && !recommended.length && !others.length}<p class="muted">Nothing found.</p>{/if}
     {#if error}<p class="muted">{error}</p>{/if}
   </div>
