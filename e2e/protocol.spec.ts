@@ -1,0 +1,74 @@
+import { expect, test } from '@playwright/test';
+import { signUp, signUpWithBlock, sql } from './helpers.ts';
+
+test('start a protocol, shuffle it, and go on to the next phase', async ({ page }) => {
+  const email = `proto+${Date.now()}@example.com`;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUp(page, email);
+  await page.getByRole('button', { name: 'Create a block' }).click();
+  await expect(page.getByRole('button', { name: 'Sport climbing' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/p-start.png' });
+  await page.getByRole('button', { name: 'Both' }).click();
+  await page.getByRole('button', { name: 'Strength', exact: true }).click();
+
+  const names = () => page.locator('.card strong').allInnerTexts();
+  await expect.poll(names).toContain('Half-crimp max dead hangs');
+  const first = await names();
+  expect(first).toEqual(expect.arrayContaining(['Open-hand max dead hangs', 'Limit bouldering', 'Easy continuous climbing', 'Weighted pull-ups']));
+  await page.screenshot({ path: 'test-results/p-strength.png' });
+
+  // My own weight and my own addition survive a shuffle; the random picks change.
+  const pull = page.locator('.card').nth(first.indexOf('Weighted pull-ups'));
+  await pull.locator('button.body').click();
+  await pull.getByLabel('kg').fill('20');
+  await page.getByRole('button', { name: '+ New' }).click();
+  await page.locator('.card').last().getByLabel('Name').fill('Finger rolls');
+  await page.getByRole('button', { name: 'Shuffle' }).click();
+  await expect.poll(async () => JSON.stringify(await names())).not.toBe(JSON.stringify([...first, 'Finger rolls']));
+  const second = await names();
+  expect(second).toContain('Finger rolls');
+  expect(second).toHaveLength(first.length + 1);
+  await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('4×3 +20kg');
+
+  await page.getByLabel('Goal of the block').fill('Hang +20 kg');
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByText('Week 1 of 4')).toBeVisible();
+  await page.screenshot({ path: 'test-results/p-week.png' });
+  await page.locator('.card', { hasText: 'Limit bouldering' }).locator('button.body').click();
+  await expect(page.getByText(/RPE 9 · 3–4 problems/)).toBeVisible();
+
+  // End it early: the next phase is ready, with the same choice and my weight.
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await page.getByRole('button', { name: 'End this block and start a new one' }).click();
+  await page.getByRole('button', { name: 'End block' }).click();
+  await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(names).toContain('Campus ladders');
+  expect(await names()).not.toContain('Finger rolls');
+  await page.getByRole('button', { name: 'Power endurance' }).click();
+  await expect.poll(names).toContain('Bouldering 4×4s');
+  const pe = await names();
+  expect(pe).toContain('Back-to-back routes');
+  expect(pe).not.toContain('Campus ladders');
+  await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('2×3 +20kg');
+  expect(sql(`select p.climbing || ':' || p.status from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}'`)).toBe('both:completed');
+  expect(errors).toEqual([]);
+});
+
+test('an account with an older block can switch to a protocol and keeps its own names and weights', async ({ page }) => {
+  const email = `switch+${Date.now()}@example.com`;
+  await signUpWithBlock(page, email, 'Old goal');
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await page.getByRole('button', { name: 'End this block and start a new one' }).click();
+  await page.getByRole('button', { name: 'End block' }).click();
+  await page.getByRole('button', { name: 'Bouldering' }).click();
+  await page.getByRole('button', { name: 'Strength', exact: true }).click();
+  const hang = page.locator('.card').first();
+  await expect(hang).toContainText('Max hangs');
+  await expect(hang).toContainText('3×3×7s +10kg @20mm · 1× a week');
+  await page.getByLabel('Goal of the block').fill('New goal');
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByText('Week 1 of 4')).toBeVisible();
+  await page.locator('.card', { hasText: 'Max hangs' }).locator('button.body').click();
+  await expect(page.getByText(/RPE 8 · 3 sets of 3 hangs/)).toBeVisible();
+});

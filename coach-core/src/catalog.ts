@@ -13,6 +13,8 @@ export const FOCUS_LABEL: Record<Focus, string> = {
 };
 
 export interface CatalogExercise {
+  /** Used by the protocols. */
+  id: string;
   name: string;
   movement_key: string;
   type: ExType;
@@ -35,19 +37,157 @@ const hangText = (grip: string) =>
 
 export const CATALOG: CatalogExercise[] = [
   {
-    name: 'Half-crimp max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'half_crimp', discipline: null,
+    id: 'half-crimp-hang', name: 'Half-crimp max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'half_crimp', discipline: null,
     focus: ['fingers', 'strength'], icon: 'half-crimp', color: 'blue', rpe: 8, target: maxHang, coach: true,
     description: hangText('Middle finger joints at about 90°, thumb off, shoulders engaged.'),
   },
   {
-    name: 'Open-hand max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'open_hand', discipline: null,
+    id: 'open-hand-hang', name: 'Open-hand max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'open_hand', discipline: null,
     focus: ['fingers', 'strength'], icon: 'open-hand', color: 'green', rpe: 8, target: maxHang, coach: true,
     description: hangText('Fingers open and relaxed over the edge, thumb off, shoulders engaged.'),
   },
   {
-    name: 'Assisted 1-arm pull-ups', movement_key: 'assisted-one-arm-pull-up', type: 'REPS', grip: null, discipline: null,
+    id: 'assisted-one-arm', name: 'Assisted 1-arm pull-ups', movement_key: 'assisted-one-arm-pull-up', type: 'REPS', grip: null, discipline: null,
     focus: ['pull', 'strength'], icon: 'band-pull-up', color: 'yellow', rpe: 8, target: { sets: 3, reps: 3 }, coach: false,
     description:
       'RPE 8 · 3 sets of 3 reps per arm\nRest 3 min between sets.\n\nOne hand on the bar, the other holding a rubber band looped over it. Start from an engaged shoulder and lower slowly.\n\nToo easy? Hold the band lower or use a thinner one.\nToo hard? Use a thicker band.',
   },
+  {
+    id: 'weighted-pull-up', name: 'Weighted pull-ups', movement_key: 'weighted-pullup', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'weighted-pull-up', color: 'yellow', rpe: 9, target: { sets: 4, reps: 3, added_kg: 0 }, coach: true,
+    description:
+      'RPE 9 · 4 sets of 3 reps\nRest 3 min between sets.\n\nFull hang to chin over the bar, without swinging. Add weight until the third rep is hard but clean.',
+  },
+  {
+    id: 'offset-pull-up', name: 'Offset pull-ups', movement_key: 'offset-pull-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'one-arm-pull-up', color: 'blue', rpe: 8, target: { sets: 3, reps: 4 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 4 reps per side\nRest 2 min between sides.\n\nOne hand on the bar, the other lower on a towel or strap. The high arm does the work.\n\nToo easy? Put the low hand lower.',
+  },
+  {
+    id: 'one-arm-negative', name: 'Assisted 1-arm negatives', movement_key: 'assisted-one-arm-negative', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'one-arm-pull-up', color: 'red', rpe: 8, target: { sets: 2, reps: 2 }, coach: false,
+    description:
+      'RPE 8 · 2 sets of 2 reps per arm\nRest 3 min between sets.\n\nStart at the top and lower slowly on one arm, with a band or pulley helping. Keep the shoulder engaged all the way down. Stop if an elbow hurts.\n\nToo easy? Use less help.',
+  },
+  {
+    id: 'lock-off', name: 'Lock-offs at 90°', movement_key: 'lock-off-90', type: 'TIMED', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'one-arm-pull-up', color: 'green', rpe: 8, target: { sets: 4, seconds: 10 }, coach: false,
+    description:
+      'RPE 8 · 4 sets of 10 s\nRest 3 min between sets.\n\nHold with the elbow at 90°, chest close to the bar. Two arms with weight, or one arm with a band: 10 s per arm.\n\nToo easy? More weight or less help.',
+  },
+  {
+    id: 'explosive-pull-up', name: 'Explosive pull-ups', movement_key: 'explosive-pull-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'power'], icon: 'pull-up', color: 'red', rpe: 7, target: { sets: 3, reps: 3 }, coach: false,
+    description:
+      'RPE 7 · 3 sets of 3 reps\nRest 3 min between sets.\n\nPull as fast and as high as you can. Stop the set as soon as you slow down.',
+  },
+  {
+    id: 'campus-ladder', name: 'Campus ladders', movement_key: 'campus-ladder', type: 'REPS', grip: null, discipline: null,
+    focus: ['power', 'fingers'], icon: 'campus', color: 'red', rpe: 8, target: { sets: 4, reps: 1 }, coach: false,
+    description:
+      'RPE 8 · 4 sets of 1 ladder\nRest 3–5 min between sets.\n\nClimb the rungs hand over hand without feet, fast and controlled. Alternate the leading hand. Land with bent elbows and engaged shoulders.\n\nOnly when fresh, with healthy fingers and elbows. Stop when you slow down.\nToo easy? Skip rungs.',
+  },
+  {
+    id: 'repeaters', name: '7/3 repeaters', movement_key: 'repeaters', type: 'HANG', grip: 'half_crimp', discipline: null,
+    focus: ['fingers', 'power_endurance'], icon: 'fingerboard', color: 'yellow', rpe: 8, target: { sets: 3, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: 0, edge_mm: 20 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 6 hangs · 7 s each\nRest 3 s between hangs, 3 min between sets.\n\nHalf crimp. Choose a load you can hold with good form to the last hang.\n\nToo easy? Add weight. Too hard? Use a bigger edge.',
+  },
+  {
+    id: 'limit-bouldering', name: 'Limit bouldering', movement_key: 'limit-bouldering', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['power', 'strength'], icon: 'bouldering', color: 'red', rpe: 9, target: {}, coach: false,
+    description:
+      'RPE 9 · 3–4 problems, 4–6 tries each\nRest 3–5 min between tries.\n\nVery hard moves at your limit, on different angles and holds. Stop as soon as your power drops.',
+  },
+  {
+    id: 'volume-bouldering', name: 'Volume bouldering', movement_key: 'volume-bouldering', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['general', 'endurance'], icon: 'bouldering', color: 'green', rpe: 6, target: {}, coach: false,
+    description:
+      'RPE 6 · 15–20 problems\nRest 1–2 min between problems.\n\n3–4 grades below your max, all styles. Climb each one well: quiet feet, no readjusting.',
+  },
+  {
+    id: 'bouldering-4x4', name: 'Bouldering 4×4s', movement_key: 'bouldering-4x4', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['power_endurance'], icon: 'bouldering', color: 'yellow', rpe: 8, target: {}, coach: false,
+    description:
+      'RPE 8 · 4 sets of 4 problems\nClimb 4 problems back to back, then rest 4 min.\n\nSteep problems 2–4 grades below your max, that you won\'t fall off when fresh.\n\nFalling in set 3? Choose easier ones.',
+  },
+  {
+    id: 'boulder-project', name: 'Boulder project', movement_key: 'boulder-project', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['power'], icon: 'mountain', color: 'blue', rpe: 9, target: {}, coach: false,
+    description:
+      'RPE 9 · 1–2 projects, real attempts only\nRest at least 5 min between tries.\n\nWarm up well and arrive fresh. Stop when you stop improving.',
+  },
+  {
+    id: 'easy-mileage', name: 'Easy continuous climbing', movement_key: 'easy-continuous-climbing', type: 'SESSION', grip: null, discipline: 'rope',
+    focus: ['endurance'], icon: 'rope-climbing', color: 'green', rpe: 5, target: {}, coach: false,
+    description:
+      'RPE 5 · 2–3 rounds of 20–30 min without stopping\nRest as long as you climbed.\n\nAt least 2 grades below your onsight level. A light pump you can always recover from. On the rope, an auto-belay or traversing.',
+  },
+  {
+    id: 'back-to-back-routes', name: 'Back-to-back routes', movement_key: 'back-to-back-routes', type: 'SESSION', grip: null, discipline: 'rope',
+    focus: ['power_endurance', 'endurance'], icon: 'rope-climbing', color: 'yellow', rpe: 8, target: {}, coach: false,
+    description:
+      'RPE 8 · 4 rounds of 2 routes\nClimb 2 routes back to back, then rest 10 min.\n\n2–3 grades below your redpoint level. The second route should be a fight, without falling.',
+  },
+  {
+    id: 'route-project', name: 'Redpoint session', movement_key: 'route-project', type: 'SESSION', grip: null, discipline: 'rope',
+    focus: ['power_endurance'], icon: 'mountain', color: 'red', rpe: 9, target: {}, coach: false,
+    description:
+      'RPE 9 · 3–4 real attempts\nRest at least 20 min between attempts.\n\nWork the moves first, then go from the ground. Stop when your attempts get worse.',
+  },
+  {
+    id: 'leg-raise', name: 'Hanging leg raises', movement_key: 'hanging-leg-raise', type: 'REPS', grip: null, discipline: null,
+    focus: ['core'], icon: 'leg-raise', color: 'blue', rpe: 8, target: { sets: 3, reps: 10 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 10 reps\nRest 2 min between sets.\n\nLift without swinging, lower slowly.\n\nToo easy? Straight legs, then toes to the bar. Too hard? Bend the knees.',
+  },
+  {
+    id: 'front-lever', name: 'Front lever holds', movement_key: 'front-lever', type: 'TIMED', grip: null, discipline: null,
+    focus: ['core', 'pull'], icon: 'front-lever', color: 'yellow', rpe: 8, target: { sets: 4, seconds: 8 }, coach: false,
+    description:
+      'RPE 8 · 4 sets of 8 s\nRest 2–3 min between sets.\n\nUse the hardest shape you can hold flat: tuck, one leg, straddle, full. Arms straight.',
+  },
+  {
+    id: 'pistol-squat', name: 'Pistol squats', movement_key: 'pistol-squat', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'strength'], icon: 'pistol-squat', color: 'green', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps per leg\nRest 3 min between sets.\n\nFor high steps and rock-overs. Heel down, knee in line with the foot.\n\nToo hard? Hold a support or squat to a box.',
+  },
+  {
+    id: 'single-leg-deadlift', name: 'Single-leg deadlifts', movement_key: 'single-leg-deadlift', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'strength'], icon: 'barbell', color: 'blue', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps per leg\nRest 2 min between sets.\n\nHinge at the hip, back flat, knee slightly bent. Hold a weight on the side of the lifted leg.',
+  },
+  {
+    id: 'hamstring-curl', name: 'Hamstring curls', movement_key: 'hamstring-curl', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs'], icon: 'exercise-ball', color: 'red', rpe: 8, target: { sets: 3, reps: 8 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 8 reps\nRest 2 min between sets.\n\nFor heel hooks. On your back, hips up, heels on a Swiss ball or sliders: pull the heels in, then straighten slowly.\n\nToo easy? One leg at a time.',
+  },
+  {
+    id: 'ring-dip', name: 'Ring dips', movement_key: 'ring-dip', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'strength'], icon: 'dip', color: 'green', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps\nRest 2 min between sets.\n\nBalances all the pulling. Shoulders down, rings close to the body.\n\nToo hard? Use parallel bars or a band.',
+  },
+  {
+    id: 'mobility', name: 'Mobility', movement_key: 'stretching', type: 'TIMED', grip: null, discipline: null,
+    focus: ['mobility'], icon: 'stretching', color: 'green', rpe: 3, target: { minutes: 15 }, coach: false,
+    description:
+      'RPE 3 · 15 min\n\nHips and hamstrings in climbing positions: high steps, frog, splits. Finish each one with a few active lifts at the end of your range.',
+  },
+  {
+    id: 'easy-run', name: 'Easy run', movement_key: 'running', type: 'TIMED', grip: null, discipline: null,
+    focus: ['cardio', 'general'], icon: 'run', color: 'red', rpe: 4, target: { minutes: 30 }, coach: false,
+    description:
+      'RPE 4 · 30 min\n\nEasy enough to talk. Cycling or a fast uphill walk works too.',
+  },
 ];
+
+export const catalogById = (id: string): CatalogExercise => {
+  const e = CATALOG.find((x) => x.id === id);
+  if (!e) throw new Error(`unknown exercise ${id}`);
+  return e;
+};

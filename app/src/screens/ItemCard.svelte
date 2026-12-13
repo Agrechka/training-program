@@ -90,7 +90,7 @@
             </span>
           {/each}
         </div>
-        {#if exercise.type === 'TIMED'}
+        {#if exercise.type === 'TIMED' && item.target.seconds == null}
           <label for={`${item.id}-flex`}>Flexibility (1 stiff, 5 loose)</label>
           <div class="chips five" id={`${item.id}-flex`}>
             {#each [1, 2, 3, 4, 5] as f}

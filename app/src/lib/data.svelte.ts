@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { suggest, weekStats, type ExType, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
+import { suggest, weekStats, type Climbing, type ExType, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
 import { readValues, writeValues } from './values.ts';
 
@@ -277,10 +277,20 @@ export interface NewExercise {
 }
 export async function createProgram(p: {
   name: string; theme: Theme; goal: string; weeks: number; start_date: string; exercises: NewExercise[];
-}) {
+}, climbing: Climbing | null = null) {
   const { data, error } = await supabase.rpc('create_program', { p });
   if (error) throw error;
+  // Only prefills the next block's choice, so a failure here is harmless.
+  if (climbing) await supabase.from('programs').update({ climbing }).eq('id', data);
   return data as string;
+}
+
+/** The last finished block: what it was for. */
+export async function lastBlock(): Promise<{ theme: Theme; climbing: Climbing | null } | null> {
+  const { data, error } = await supabase.from('programs').select('theme, climbing').eq('user_id', await me()).eq('status', 'completed')
+    .order('completed_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data as { theme: Theme; climbing: Climbing | null } | null;
 }
 
 /** Last block's exercises and their latest targets, to prefill the next block. */

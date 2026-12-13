@@ -1,23 +1,5 @@
-import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
-
-const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-const MAIL = 'http://127.0.0.1:54324';
-const sql = (q: string) => execFileSync('psql', [DB, '-qtAc', q], { encoding: 'utf8' }).trim();
-
-async function latestCode(email: string): Promise<string> {
-  for (let i = 0; i < 20; i++) {
-    const list = await (await fetch(`${MAIL}/api/v1/search?query=to:${encodeURIComponent(email)}`)).json();
-    const id = list.messages?.[0]?.ID;
-    if (id) {
-      const msg = await (await fetch(`${MAIL}/api/v1/message/${id}`)).json();
-      const m = /(\d{6})/.exec(msg.Text ?? msg.HTML ?? '');
-      if (m) return m[1];
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error('no login code received');
-}
+import { latestCode, MAIL, signUpWithBlock, sql, startFixedBlock } from './helpers.ts';
 
 test('invite-only login, block setup, logging, finish week, start week 2', async ({ page }) => {
   const email = `athlete+${Date.now()}@example.com`;
@@ -36,10 +18,8 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
 
-  // Create the block (starter exercises) with a goal.
-  await page.getByRole('button', { name: 'Create a block' }).click();
-  await page.getByLabel('Goal of the block').fill('Send my 7C project');
-  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByRole('button', { name: 'Create a block' })).toBeVisible();
+  await startFixedBlock(page, email, 'Send my 7C project');
   await expect(page.getByRole('heading', { name: 'Send my 7C project' })).toBeVisible();
   await expect(page.getByText('Week 1 of 5')).toBeVisible();
 
@@ -86,15 +66,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
 
 test('offline taps sync when the connection returns', async ({ page, context }) => {
   const email = `offline+${Date.now()}@example.com`;
-  sql(`insert into public.allowed_emails (email) values ('${email}')`);
-  await page.goto('/');
-  await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await page.getByLabel('6-digit code').fill(await latestCode(email));
-  await page.getByRole('button', { name: 'Log in' }).click();
-  await page.getByRole('button', { name: 'Create a block' }).click();
-  await page.getByLabel('Goal of the block').fill('Endurance base');
-  await page.getByRole('button', { name: 'Start block' }).click();
+  await signUpWithBlock(page, email, 'Endurance base');
   await expect(page.getByText('Week 1 of 5')).toBeVisible();
 
   await context.setOffline(true);

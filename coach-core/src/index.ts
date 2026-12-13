@@ -5,3 +5,4 @@ export * from './validate.ts';
 export * from './timeline.ts';
 export * from './stats.ts';
 export * from './catalog.ts';
+export * from './protocol.ts';

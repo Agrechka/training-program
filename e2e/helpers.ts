@@ -19,16 +19,36 @@ export async function latestCode(email: string): Promise<string> {
   throw new Error('no login code received');
 }
 
-/** Invites, logs in, and creates a block with the starter exercises. */
-export async function signUpWithBlock(page: Page, email: string, goal: string) {
+const STARTER = [
+  { name: 'Max hangs', movement_key: 'max-hang', type: 'HANG', grip: 'half_crimp', sessions_per_week: 2, target: { sets: 5, seconds: 10, added_kg: 10, edge_mm: 20 } },
+  { name: 'Weighted pull-ups', movement_key: 'weighted-pullup', type: 'REPS', target: { sets: 3, reps: 3, added_kg: 18 } },
+  { name: 'Bouldering', movement_key: 'bouldering', type: 'SESSION', discipline: 'bouldering', sessions_per_week: 2 },
+  { name: 'Rope climbing', movement_key: 'rope', type: 'SESSION', discipline: 'rope' },
+  { name: 'Running', movement_key: 'running', type: 'TIMED', coach_enabled: false, sessions_per_week: 2, target: { minutes: 30 } },
+  { name: 'Stretching', movement_key: 'stretching', type: 'TIMED', sessions_per_week: 3, target: { minutes: 15 } },
+];
+
+/** Invites and logs in, up to the screen without a block. */
+export async function signUp(page: Page, email: string) {
   sql(`insert into public.allowed_emails (email) values ('${email}')`);
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
-  await page.getByRole('button', { name: 'Create a block' }).click();
-  await page.getByLabel('Goal of the block').fill(goal);
-  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByRole('button', { name: 'Create a block' })).toBeVisible();
+}
+
+/** Gives the account a fixed strength block (protocols are partly random) and opens it. */
+export async function startFixedBlock(page: Page, email: string, goal: string) {
+  const p = JSON.stringify({ name: 'Strength block', theme: 'strength', goal, weeks: 5, exercises: STARTER });
+  sql(`select set_config('request.jwt.claims', json_build_object('sub', id, 'role', 'authenticated')::text, false) from auth.users where email = '${email}';
+       select public.create_program('${p}'::jsonb)`);
+  await page.reload();
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
+}
+
+export async function signUpWithBlock(page: Page, email: string, goal: string) {
+  await signUp(page, email);
+  await startFixedBlock(page, email, goal);
 }

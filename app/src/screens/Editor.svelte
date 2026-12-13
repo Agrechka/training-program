@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { CATALOG, type ExType, type Theme, type Values } from 'coach-core';
+  import {
+    buildProtocol, CATALOG, CLIMBING_LABEL, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
+    type Climbing, type ExType, type Theme, type Values,
+  } from 'coach-core';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, loadWeek, previousExercises, updateTarget, type NewExercise, type Week } from '../lib/data.svelte.ts';
-  import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, type LibraryExercise } from '../lib/library.ts';
+  import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, updateTarget, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, protocolExercises, type LibraryExercise } from '../lib/library.ts';
   import { slug } from '../lib/slug.ts';
-  import { fieldsFor, LABEL } from '../lib/values.ts';
+  import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
   let week = $state<Week | null>(null);
   let loaded = $state(false);
@@ -14,24 +17,22 @@
 
   // New block
   let name = $state('');
-  let theme = $state<Theme>('strength');
+  let theme = $state<Theme>('general');
   let goal = $state('');
-  let weeks = $state(5);
+  let weeks = $state(4);
   let startDate = $state(new Date().toISOString().slice(0, 10));
   let exercises = $state<NewExercise[]>([]);
   let library = $state<LibraryExercise[]>([]);
+  // First question; 'own' is a block without a protocol.
+  let climbing = $state<Climbing | 'own' | null>(null);
+  let previous = $state<NewExercise[]>([]);
+  // Exercises the protocol put there: replaced on shuffle. What I added myself stays.
+  let drawn: string[] = [];
+  let confirming = $state(false);
+  let opened = $state<NewExercise | null>(null);
 
   // Editing the current week: one target per exercise (applies to all its sessions)
   let edits = $state<Record<string, Values>>({});
-
-  const STARTER: NewExercise[] = [
-    { name: 'Max hangs', movement_key: 'max-hang', type: 'HANG', grip: 'half_crimp', coach_enabled: true, sessions_per_week: 2, target: { sets: 5, seconds: 10, added_kg: 10, edge_mm: 20 } },
-    { name: 'Weighted pull-ups', movement_key: 'weighted-pullup', type: 'REPS', coach_enabled: true, sessions_per_week: 1, target: { sets: 3, reps: 3, added_kg: 18 } },
-    { name: 'Bouldering', movement_key: 'bouldering', type: 'SESSION', discipline: 'bouldering', coach_enabled: true, sessions_per_week: 2, target: {} },
-    { name: 'Rope climbing', movement_key: 'rope', type: 'SESSION', discipline: 'rope', coach_enabled: true, sessions_per_week: 1, target: {} },
-    { name: 'Running', movement_key: 'running', type: 'TIMED', coach_enabled: false, sessions_per_week: 2, target: { minutes: 30 } },
-    { name: 'Stretching', movement_key: 'stretching', type: 'TIMED', coach_enabled: true, sessions_per_week: 3, target: { minutes: 15 } },
-  ];
 
   onMount(async () => {
     try {
@@ -42,9 +43,12 @@
           if (it) edits[ex.id] = { ...it.target };
         }
       } else {
-        const [prev, lib] = await Promise.all([previousExercises(), myExercises()]);
+        const [prev, lib, last] = await Promise.all([previousExercises(), myExercises(), lastBlock()]);
         library = lib;
-        exercises = prev.length ? prev : structuredClone(STARTER);
+        previous = prev;
+        if (last) theme = nextPhase(last.theme);
+        // After a protocol block, go straight to the next phase.
+        if (last?.climbing) await choose(last.climbing);
       }
     } catch (e) {
       error = (e as Error).message;
@@ -52,14 +56,63 @@
     loaded = true;
   });
 
-  /** A typed name that matches one of my exercises (or a starter) is that exercise, not a new one. */
+  const idOf = (e: { movement_key: string; type: string; grip?: string | null }) => [e.movement_key, e.type, e.grip ?? ''].join('|');
+  const catalogOf = (e: NewExercise) => CATALOG.find((c) => idOf(c) === idOf(e));
+
+  async function choose(c: Climbing) {
+    climbing = c;
+    await fill();
+  }
+  function own(list: NewExercise[]) {
+    climbing = 'own';
+    exercises = list;
+  }
+
+  /** Fills in the protocol for this phase. Exercises that stay keep the weight and edge typed here. */
+  async function fill() {
+    if (!climbing || climbing === 'own') return;
+    busy = true;
+    error = '';
+    weeks = PHASES[theme].weeks;
+    try {
+      const here = $state.snapshot(exercises) as NewExercise[];
+      const avoid = [...previous, ...here].flatMap((e) => catalogOf(e)?.id ?? []);
+      const next = await protocolExercises(buildProtocol(theme, climbing, avoid), $state.snapshot(library) as LibraryExercise[]);
+      for (const n of next) {
+        const same = here.find((e) => idOf(e) === idOf(n));
+        for (const f of ['added_kg', 'edge_mm'] as const) if (n.target[f] != null && same?.target[f] != null) n.target[f] = same.target[f];
+      }
+      const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((n) => idOf(n) === idOf(e)));
+      drawn = next.map(idOf);
+      exercises = [...next, ...added];
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    busy = false;
+  }
+
+  async function endBlock() {
+    if (!week) return;
+    busy = true;
+    error = '';
+    try {
+      await finishBlock(week.program.id);
+      location.reload(); // the same screen, now for the next block
+    } catch (e) {
+      error = (e as Error).message;
+      busy = false;
+    }
+  }
+
+  /** A typed name that matches one of my exercises (or a recommended one) is that exercise, not a new one. */
   function keyFor(ex: NewExercise): string {
-    const same = [...library, ...STARTER].find((e) => e.type === ex.type && slug(e.name) === slug(ex.name));
+    const same = [...library, ...CATALOG].find((e) => e.type === ex.type && slug(e.name) === slug(ex.name));
     return same?.movement_key ?? slug(ex.name);
   }
 
   function addExercise() {
     exercises.push({ name: '', movement_key: '', type: 'REPS', coach_enabled: true, sessions_per_week: 1, target: { sets: 3, reps: 5, added_kg: 0 } });
+    opened = exercises[exercises.length - 1];
   }
 
   async function addFromLibrary(select: HTMLSelectElement) {
@@ -68,10 +121,14 @@
     error = '';
     busy = true;
     try {
-      const preset = CATALOG[Number(value.replace('catalog:', ''))];
-      const e = value.startsWith('catalog:') ? await addFromCatalog(preset) : library.find((x) => x.id === value);
+      if (value.startsWith('catalog:')) {
+        const c = CATALOG[Number(value.slice('catalog:'.length))];
+        // It joins my exercises when the block starts.
+        exercises.push(...await protocolExercises([{ exercise: c, sessions_per_week: 1, target: c.target }], []));
+        return;
+      }
+      const e = library.find((x) => x.id === value);
       if (!e) return;
-      if (!library.some((x) => x.id === e.id)) library.push(e);
       exercises.push(await asBlockExercise($state.snapshot(e), defaultTarget(e.type)));
     } catch (err) {
       error = (err as Error).message;
@@ -98,6 +155,12 @@
       : { sets: t.sets, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: t.added_kg, edge_mm: t.edge_mm };
   }
 
+  const STYLE = {
+    bouldering: { icon: 'bouldering', color: 'red' },
+    sport: { icon: 'rope-climbing', color: 'blue' },
+    both: { icon: 'mountain', color: 'yellow' },
+  } as const;
+
   const num = (v: string) => (v === '' ? null : Number(v));
 
   async function create() {
@@ -106,11 +169,15 @@
     if (exercises.some((e) => !e.name.trim())) return void (error = 'Every exercise needs a name.');
     busy = true;
     try {
+      const rows = $state.snapshot(exercises) as NewExercise[];
+      // Recommended exercises bring their description and icon into my exercises.
+      const mine = $state.snapshot(library) as LibraryExercise[];
+      await Promise.all([...new Set(rows.flatMap((e) => catalogOf(e) ?? []))].map((c) => addFromCatalog(c, mine)));
       await createProgram({
-        name: name.trim() || `${theme[0].toUpperCase()}${theme.slice(1)} block`,
+        name: name.trim() || `${THEME_LABEL[theme]} block`,
         theme, goal: goal.trim(), weeks, start_date: startDate,
-        exercises: $state.snapshot(exercises).map((e) => ({ ...e, movement_key: e.movement_key || keyFor(e) })),
-      });
+        exercises: rows.map((e) => ({ ...e, movement_key: e.movement_key || keyFor(e) })),
+      }, climbing === 'own' ? null : climbing);
       location.hash = '/';
     } catch (e) {
       error = (e as Error).message;
@@ -158,17 +225,36 @@
       </div>
     {/if}
   {/each}
+  {#if confirming}
+    <div class="card">
+      <p>End this block now? Your logs stay.</p>
+      <div class="row">
+        <button disabled={busy} onclick={endBlock}>End block</button>
+        <button class="link" onclick={() => (confirming = false)}>Cancel</button>
+      </div>
+    </div>
+  {:else}
+    <button class="link" onclick={() => (confirming = true)}>End this block and start a new one</button>
+  {/if}
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={saveWeek}>Save this week</button></div></div>
 {:else}
   <h1>New block</h1>
-  <label for="theme">Theme</label>
-  <select id="theme" bind:value={theme}>
-    <option value="general">General fitness</option>
-    <option value="strength">Strength</option>
-    <option value="power">Power</option>
-    <option value="power_endurance">Power endurance</option>
-    <option value="performance">Performance</option>
-  </select>
+  {#if !climbing}
+    <p class="muted">What are you training for?</p>
+    {#each Object.entries(CLIMBING_LABEL) as [c, label]}
+      <button class="pick" disabled={busy} onclick={() => choose(c as Climbing)}>
+        <ExerciseIcon of={STYLE[c as Climbing]} size={56} /><strong>{label}</strong>
+      </button>
+    {/each}
+    {#if previous.length}<button class="link" onclick={() => own(previous)}>Copy my last block</button>{/if}
+    <button class="link" onclick={() => own([])}>Empty block</button>
+  {:else}
+  <div class="row" role="group" aria-label="Phase" style="gap:6px">
+    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy} onclick={() => { theme = t; void fill(); }}>{THEME_LABEL[t]}</button>{/each}
+  </div>
+  {#if climbing !== 'own'}
+    <p class="muted">{PHASES[theme].how}</p>
+  {/if}
   <label for="goal">Goal of the block</label>
   <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Send my 7C project"></textarea>
   <div class="row">
@@ -178,14 +264,26 @@
   <label for="start">Start date</label>
   <input id="start" type="date" bind:value={startDate} />
 
-  <h2>Exercises</h2>
+  <div class="spread">
+    <h2>Exercises</h2>
+    {#if climbing !== 'own'}
+      <span><button class="link" onclick={() => (climbing = null)}>{CLIMBING_LABEL[climbing]}</button>
+      <button disabled={busy} onclick={fill}>Shuffle</button></span>
+    {/if}
+  </div>
   {#each exercises as ex, i}
     <div class="card">
-      <div class="row">
-        <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null })) ?? ex} size={44} />
-        <input style="flex:1;width:0" placeholder="Exercise name" bind:value={ex.name} aria-label="Exercise name" />
-        <button class="link" onclick={() => exercises.splice(i, 1)} aria-label="Remove">✕</button>
+      <div class="head">
+        <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
+          <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
+          <span class="text"><strong>{ex.name || 'New exercise'}</strong>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].join(' · ')}</span></span>
+        </button>
+        <button class="icon" onclick={() => exercises.splice(i, 1)} aria-label={`Remove ${ex.name}`}>✕</button>
       </div>
+      {#if opened === ex}
+      <label for={`n-${i}-name`}>Name</label>
+      <input id={`n-${i}-name`} style="margin-bottom:8px" bind:value={ex.name} />
       <div class="row">
         <select value={ex.type} onchange={(e) => setType(ex, (e.currentTarget as HTMLSelectElement).value as ExType)} aria-label="Type">
           <option value="HANG">Hang</option>
@@ -207,7 +305,7 @@
             <option value="pinch">Pinch</option>
             <option value="other">Other</option>
           </select>
-          <button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'Max hangs' : 'Repeaters'}</button>
+          <button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>
         {/if}
       </div>
       <div class="row">
@@ -224,6 +322,7 @@
         </span>
       </div>
       <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Auto-progress</label>
+      {/if}
     </div>
   {/each}
   <div class="row">
@@ -242,5 +341,17 @@
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={create}>Start block</button></div></div>
+  {/if}
 {/if}
 {#if error && week}<p class="error">{error}</p>{/if}
+
+<style>
+  .head { display: flex; align-items: center; }
+  .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; border-radius: 12px; }
+  .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  .text { min-width: 0; display: flex; flex-direction: column; }
+  .text strong { font-weight: 500; overflow-wrap: anywhere; }
+  .pick { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px; margin: 12px 0; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; font-size: 17px; }
+  .pill { padding: 6px 12px; min-height: 38px; font-size: 13px; font-weight: 400; border-radius: 19px; }
+  .pill.on { background: var(--text); color: #fff; }
+</style>

@@ -77,11 +77,13 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   sql(`update public.programs set status = 'completed', completed_at = now() where user_id = (select id from auth.users where email = 'bob-lib+${t}@example.com')`);
   await bob.goto('/#/editor');
   await bob.reload();
+  await bob.getByRole('button', { name: 'Copy my last block' }).click();
   const choose = bob.getByLabel('Choose an exercise');
   await choose.selectOption({ label: `Dragon flag ${t} (Reps)` });
   await choose.selectOption({ label: 'Assisted 1-arm pull-ups' });
+  await expect(bob.locator('.card').last()).toContainText('Assisted 1-arm pull-ups');
   await choose.selectOption({ label: 'Open-hand max dead hangs (Hang · open hand)' });
-  await expect(bob.getByLabel('Exercise name').last()).toHaveValue('Open-hand max dead hangs');
+  await expect(bob.locator('.card').last()).toContainText('Open-hand max dead hangs');
   await shot(bob, 'editor');
   await bob.getByLabel('Goal of the block').fill('Core');
   await bob.getByRole('button', { name: 'Start block' }).click();

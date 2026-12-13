@@ -1,4 +1,4 @@
-import { CATALOG, FOCUS_LABEL, type CatalogExercise, type ExType, type Focus, type Values } from 'coach-core';
+import { CATALOG, FOCUS_LABEL, type CatalogExercise, type ExType, type Focus, type ProtocolExercise, type Values } from 'coach-core';
 import { me, supabase, type NewExercise } from './data.svelte.ts';
 import { slug } from './slug.ts';
 import { readValues } from './values.ts';
@@ -93,8 +93,8 @@ export async function copyExercise(e: FoundExercise) {
  * Adds a recommended exercise to mine. If I already have it (from a block), only fills in what I left
  * empty: my own name, description and icon win.
  */
-export async function addFromCatalog(e: CatalogExercise): Promise<LibraryExercise> {
-  const old = (await myExercises()).find((m) => isSame(m, e));
+export async function addFromCatalog(e: CatalogExercise, mine?: LibraryExercise[]): Promise<LibraryExercise> {
+  const old = (mine ?? await myExercises()).find((m) => isSame(m, e));
   const { data, error } = old
     ? await supabase.from('exercise_library').update({
         description: old.description ?? e.description,
@@ -109,22 +109,49 @@ export async function addFromCatalog(e: CatalogExercise): Promise<LibraryExercis
   return data as LibraryExercise;
 }
 
-/** My library entry as a block exercise, starting from the last target I had for it. */
-export async function asBlockExercise(e: LibraryExercise, fallback: Values): Promise<NewExercise> {
+/** The last block settings I had for each of these library entries, by entry id. */
+export async function lastSettings(ids: string[]): Promise<Map<string, { coach_enabled: boolean; sessions_per_week: number; target: Values }>> {
+  const out = new Map<string, { coach_enabled: boolean; sessions_per_week: number; target: Values }>();
+  if (!ids.length) return out;
   const { data, error } = await supabase.from('exercises')
-    .select('coach_enabled, sessions_per_week, programs!inner(created_at), week_items(*)').eq('library_id', e.id);
+    .select('library_id, coach_enabled, sessions_per_week, programs!inner(created_at), week_items(*)').in('library_id', ids);
   if (error) throw error;
   const rows = (data ?? []) as unknown as {
-    coach_enabled: boolean; sessions_per_week: number; programs: { created_at: string }; week_items: Record<string, unknown>[];
+    library_id: string; coach_enabled: boolean; sessions_per_week: number;
+    programs: { created_at: string }; week_items: Record<string, unknown>[];
   }[];
+  for (const r of rows.sort((a, b) => b.programs.created_at.localeCompare(a.programs.created_at))) {
+    const item = r.week_items.sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
+    if (item && !out.has(r.library_id)) out.set(r.library_id, { ...r, target: readValues(item, 'target_') });
+  }
+  return out;
+}
+
+/** My library entry as a block exercise, starting from the last target I had for it. */
+export async function asBlockExercise(e: LibraryExercise, fallback: Values): Promise<NewExercise> {
   const preset = CATALOG.find((c) => isSame(c, e));
-  const last = rows.sort((a, b) => b.programs.created_at.localeCompare(a.programs.created_at))[0];
-  const item = last?.week_items.sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
+  const last = (await lastSettings([e.id])).get(e.id);
   return {
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
     coach_enabled: last?.coach_enabled ?? preset?.coach ?? true, sessions_per_week: last?.sessions_per_week ?? 1,
-    target: item ? readValues(item, 'target_') : { ...(preset?.target ?? fallback) },
+    target: last?.target ?? { ...(preset?.target ?? fallback) },
   };
+}
+
+/** A ready-made block: the protocol's sets and reps, with my own last weight and edge, and my own names. */
+export async function protocolExercises(p: ProtocolExercise[], mine: LibraryExercise[]): Promise<NewExercise[]> {
+  const own = p.map(({ exercise }) => mine.find((m) => isSame(m, exercise)));
+  const last = await lastSettings(own.flatMap((m) => (m ? [m.id] : [])));
+  return p.map(({ exercise: e, sessions_per_week, target }, i) => {
+    const before = last.get(own[i]?.id ?? '')?.target;
+    const t: Values = { ...target };
+    if (t.added_kg != null && before?.added_kg != null) t.added_kg = before.added_kg;
+    if (t.edge_mm != null && before?.edge_mm != null) t.edge_mm = before.edge_mm;
+    return {
+      name: own[i]?.name ?? e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+      coach_enabled: e.coach, sessions_per_week, target: t,
+    };
+  });
 }
 
 // ------------------------------------------------------------------ images

@@ -5,6 +5,7 @@ describe('catalog', () => {
   it('has one entry per exercise identity', () => {
     const ids = CATALOG.map((e) => [e.movement_key, e.type, e.grip].join('|'));
     expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(CATALOG.map((e) => e.id)).size).toBe(CATALOG.length);
   });
   it.each(CATALOG)('$name is complete and its text matches its target', (e) => {
     expect(e.movement_key).toMatch(/^[a-z0-9-]+$/);
@@ -13,7 +14,8 @@ describe('catalog', () => {
     expect(e.focus.length).toBeGreaterThan(0);
     expect(e.description.length).toBeLessThanOrEqual(2000);
     expect(e.description).toContain(`RPE ${e.rpe}`);
-    if (e.target.sets) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.reps_per_set ?? e.target.reps}`);
+    if (e.target.sets && e.target.seconds) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.seconds} s`);
+    else if (e.target.sets) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.reps_per_set ?? e.target.reps}`);
     if (e.target.on_s) expect(e.description).toContain(`${e.target.on_s} s each`);
     if (e.target.off_s) expect(e.description).toContain(`Rest ${e.target.off_s} s`);
   });

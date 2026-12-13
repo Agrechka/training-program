@@ -31,7 +31,7 @@ export function fieldsFor(type: ExType, v?: Values): Field[] {
         ? ['sets', 'on_s', 'off_s', 'reps_per_set', 'added_kg', 'edge_mm']
         : ['sets', 'seconds', 'added_kg', 'edge_mm'];
     case 'TIMED':
-      return ['minutes'];
+      return v && v.seconds != null ? ['sets', 'seconds'] : ['minutes'];
     case 'SESSION':
       return ['minutes'];
   }
@@ -56,7 +56,7 @@ export function formatTarget(type: ExType, v: Values): string {
       return `${v.sets ?? '?'}×${v.seconds ?? '?'}s${kg}${edge}`;
     }
     case 'TIMED':
-      return v.minutes ? `${v.minutes} min` : v.seconds ? `${v.seconds} s` : '';
+      return v.minutes ? `${v.minutes} min` : v.seconds ? `${v.sets ? `${v.sets}×` : ''}${v.seconds}s` : '';
     case 'SESSION':
       return v.minutes ? `${v.minutes} min` : 'session';
   }
