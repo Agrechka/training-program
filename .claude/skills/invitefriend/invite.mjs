@@ -53,7 +53,7 @@ if (check) {
    You'll get a 6-digit code. Check your spam if you don't see it.
 4. In Profile, add your name so friends can find you.
 
-We'll be friends in the app automatically, and only your friends can see your training.`;
+Your training is private: only friends you choose can see it. In Friends you can add me, and I'd love that!`;
   if (!local) {
     try {
       execFileSync('pbcopy', { input: message, env: { ...process.env, LANG: 'en_US.UTF-8' } });

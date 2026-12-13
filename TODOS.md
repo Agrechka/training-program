@@ -18,7 +18,6 @@ In this order. Nothing here is built unless marked ✅.
 - Separate, explicit consent for health information, because notes can mention injuries (strict rules in Europe).
 - A minimum age.
 - Say how long backups are kept, and delete people who asked to be erased from them too.
-- Say that the owner starts as a friend and can see private training, for as long as that is true (see 2).
 - ✅ Download my data. ✅ Delete my account.
 - **Owner:** have someone qualified check the text. Decide the contact address and the minimum age. Discuss the wording in chat before it goes in the app.
 
@@ -26,7 +25,7 @@ In this order. Nothing here is built unless marked ✅.
 Today `before_user_created_hook` refuses any email that isn't in `allowed_emails`.
 - Replace the list with open sign-up, or first a waiting list that lets in small groups.
 - Protect sign-up from bots: captcha, and limits on codes per person and per hour.
-- Make the owner a **suggested** friend instead of an automatic one: with strangers, seeing everyone's private training isn't appropriate.
+- ✅ The owner is a suggested friend, no longer an automatic one.
 - Change the texts that mention invitations: the sign-up refusal, "Delete my account", and `/invitefriend`.
 - Login emails: check the daily limit of the Brevo plan, and send from an own domain so they don't land in spam.
 - Move Supabase to the paid plan, for daily backups and no pausing. Worth doing as soon as others rely on the app.

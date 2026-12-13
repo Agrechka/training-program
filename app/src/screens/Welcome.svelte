@@ -1,12 +1,15 @@
 <script lang="ts">
-  // Told once: the founder starts as a friend, so they see this person's training.
+  // Shown once to new people.
   import { onMount } from 'svelte';
   import { me, supabase } from '../lib/data.svelte.ts';
+  import { suggestedFriend } from '../lib/friends.svelte.ts';
 
   let show = $state(false);
   onMount(async () => {
-    const { data } = await supabase.rpc('needs_welcome');
-    show = data === true;
+    try {
+      const { data } = await supabase.from('profiles').select('welcomed').eq('id', await me()).single();
+      show = data?.welcomed === false && !!(await suggestedFriend());
+    } catch { /* offline: next time */ }
   });
   async function close() {
     show = false;
@@ -17,9 +20,9 @@
 {#if show}
   <aside aria-label="Welcome">
     <strong>Welcome to GetStrong</strong>
-    <p>Asya, who made this app, is your first friend and can see your training. You can remove her anytime.</p>
-    <div class="row"><button class="primary" onclick={close}>OK</button>
-      <button class="link" onclick={async () => { await close(); location.hash = '/friends/list'; }}>See my friends</button></div>
+    <p>Your training is private: only friends can see it. Asya, who made this app, would love to be your first friend.</p>
+    <div class="row"><button class="primary" onclick={async () => { await close(); location.hash = '/friends/list'; }}>Find friends</button>
+      <button class="link" onclick={close}>Not now</button></div>
   </aside>
 {/if}
 

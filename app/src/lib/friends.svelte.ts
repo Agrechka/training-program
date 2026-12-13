@@ -26,6 +26,8 @@ export async function myPeople(): Promise<Person[]> {
   requests.count = list.filter((p) => p.relation === 'asks_me').length;
   return list;
 }
+/** Who made the app, unless we're friends, one of us asked or blocked the other, or it's me. */
+export const suggestedFriend = async () => (await call<Person[]>('suggested_friend'))[0] ?? null;
 /** Null when they don't exist, or blocked me. */
 export const person = async (uid: string) => (await call<(Person & { visible: boolean })[]>('person', { uid }))[0] ?? null;
 

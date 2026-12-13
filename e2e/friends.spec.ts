@@ -92,16 +92,26 @@ test('find, ask, accept; public without being friends; block and unblock', async
   expect(errors).toEqual([]);
 });
 
-test('new people are told once who their first friend is', async ({ page }) => {
+test('who made the app is suggested to new people, not added', async ({ page }) => {
   const t = Date.now();
   const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'founder+${t}@example.com') returning id`);
-  sql(`update public.profiles set display_name = 'Founder ${t}' where id = '${id}'; insert into public.founder values ('${id}')`);
+  sql(`update public.profiles set display_name = 'Founder ${t}' where id = '${id}'; delete from public.founder; insert into public.founder values ('${id}')`);
   try {
     await signUp(page, `new+${t}@example.com`);
-    await expect(page.getByText('Asya, who made this app, is your first friend and can see your training.')).toBeVisible();
+    await expect(page.getByText('would love to be your first friend')).toBeVisible();
     await page.screenshot({ path: 'test-results/f-welcome.png' });
-    await page.getByRole('button', { name: 'See my friends' }).click();
-    await expect(page.getByRole('button', { name: `Founder ${t}` })).toBeVisible();
+    await page.getByRole('button', { name: 'Find friends' }).click();
+    await expect(page.getByText('No friends yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Suggested' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/f-suggested.png' });
+    await page.getByRole('button', { name: 'Add your name in Profile' }).click();
+    await page.getByLabel('My name').fill(`New ${t}`);
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved')).toBeVisible();
+    await page.goto('/#/friends/list');
+    await page.getByRole('button', { name: `Add Founder ${t} as a friend` }).click();
+    await expect(page.getByRole('heading', { name: 'Requests sent' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Suggested' })).toHaveCount(0);
     await page.goto('/#/');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();

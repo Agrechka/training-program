@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { myPeople, searchPeople, type Person, type Relation } from '../lib/friends.svelte.ts';
+  import { myPeople, searchPeople, suggestedFriend, type Person, type Relation } from '../lib/friends.svelte.ts';
   import { myProfile } from '../lib/social.ts';
   import FriendButtons from './FriendButtons.svelte';
   import Icon from './Icon.svelte';
 
   let mine = $state<Person[] | null>(null);
+  let suggested = $state<Person | null>(null);
   let nameless = $state(false);
   let q = $state('');
   let found = $state<Person[] | null>(null);
@@ -15,6 +16,8 @@
   async function load() {
     try {
       mine = await myPeople();
+      // Only for people who are starting out.
+      suggested = mine.some((p) => p.relation === 'friend' || p.relation === 'asked') ? null : await suggestedFriend();
       error = '';
     } catch (e) {
       error = (e as Error).message;
@@ -58,6 +61,7 @@
   {#if of('asks_me').length}<h2>Friend requests</h2>{#each of('asks_me') as p (p.id)}{@render row(p)}{/each}{/if}
   <h2>My friends</h2>
   {#each of('friend') as p (p.id)}{@render row(p)}{:else}<p class="muted">No friends yet. Search for someone and ask them.</p>{/each}
+  {#if suggested}<h2>Suggested</h2>{@render row(suggested)}<p class="muted">Asya made this app.</p>{/if}
   {#if of('asked').length}<h2>Requests sent</h2>{#each of('asked') as p (p.id)}{@render row(p)}{/each}{/if}
   {#if of('blocked').length}<h2>Blocked</h2>{#each of('blocked') as p (p.id)}{@render row(p)}{/each}{/if}
 {:else if !error}

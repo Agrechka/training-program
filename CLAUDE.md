@@ -29,7 +29,7 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 | Block (General fitness, Strength, Power, Power endurance, Performance) | table `programs` |
 | An exercise on a given week | `week_items` |
 | Mix | `climbing = 'both'` |
-| The account that starts as everyone's friend | table `founder` (set by hand, see `supabase/README.md`) |
+| The account suggested to new people as a first friend | table `founder` (set by hand, see `supabase/README.md`) |
 
 Blocks can repeat a phase or go forward, never back. The same exercise = same `movement_key` + `type` + `grip`.
 

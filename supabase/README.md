@@ -6,9 +6,9 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
 
-## Everyone's first friend
+## The suggested first friend
 
-New accounts start as friends with the account in the `founder` table. Set it once, by hand, in the SQL editor (don't put the email in this repository):
+New people are offered the account in the `founder` table as a first friend. They choose. Set it once, by hand, in the SQL editor (don't put the email in this repository):
 
 ```sql
 insert into public.founder select id from auth.users where email = '<the email>';
