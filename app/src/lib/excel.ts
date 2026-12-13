@@ -5,6 +5,7 @@ import { CATALOG, THEME_LABEL } from 'coach-core';
 import type { Cell, Row, Sheet } from 'write-excel-file/browser';
 import { DAYS, outbox } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
+import { saveFile } from './file.ts';
 import { isSame, kindOf } from './library.ts';
 import { block, type Entry, type PastBlock, type PastProgram } from './logbook.ts';
 
@@ -88,9 +89,5 @@ export async function exportProgram(p: PastProgram) {
   await outbox.flush(); // so "Done" is up to date
   const [{ default: write }, ...blocks] = await Promise.all([import('write-excel-file/browser'), ...p.blocks.map((b) => block(b.id))]);
   const file = await write(programSheets(p, blocks.filter((b) => b !== null))).toBlob();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = `${p.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Training program'} ${dayOf(new Date())}.xlsx`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  saveFile(file, `${p.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Training program'} ${dayOf(new Date())}.xlsx`);
 }

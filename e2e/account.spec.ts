@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
+import { befriend, signUpWithBlock, sql } from './helpers.ts';
+
+test('download my data, then delete my account', async ({ browser }) => {
+  const t = Date.now();
+  const email = `gone+${t}@example.com`, friend = `stays+${t}@example.com`;
+  const page = await (await browser.newContext()).newPage();
+  const other = await (await browser.newContext()).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUpWithBlock(page, email, 'My secret goal');
+  await signUpWithBlock(other, friend, 'Goal of the friend');
+  const uid = sql(`select id from auth.users where email = '${email}'`);
+  sql(`update public.profiles set display_name = 'Gone ${t}' where id = '${uid}'`);
+  befriend(email, friend);
+
+  await page.locator('.card', { hasText: 'Max hangs' }).first().locator('button.body').click();
+  await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
+  await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+  await page.goto('/#/exercises');
+  await page.getByRole('button', { name: /New exercise|Create/ }).first().click();
+  await page.getByLabel('Name').fill(`Photo move ${t}`);
+  await page.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.card', { hasText: `Photo move ${t}` })).toBeVisible();
+  const photoCount = () => sql(`select count(*) from storage.objects where bucket_id = 'exercise-images' and name like '${uid}/%'`);
+  expect(photoCount()).toBe('1');
+
+  await page.goto('/#/profile');
+  const wait = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download my data' }).click();
+  const file = await wait;
+  expect(file.suggestedFilename()).toMatch(/^GetStrong data .*\.zip$/);
+  await file.saveAs('test-results/data.zip');
+  const zip = unzipSync(readFileSync('test-results/data.zip'));
+  expect(Object.keys(zip).filter((n) => /^photos\/.+\.jpg$/.test(n))).toHaveLength(1);
+  const data = JSON.parse(strFromU8(zip['data.json']));
+  expect(data.account.email).toBe(email);
+  expect(data.training_programs[0].goal).toBe('My secret goal');
+  expect(data.logs).toHaveLength(1);
+  expect(strFromU8(unzipSync(zip['Training log.xlsx'])['xl/sharedStrings.xml'])).toContain('Max hangs');
+
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await expect(page.getByRole('button', { name: 'Delete everything' })).toBeDisabled();
+  await page.getByLabel('Type DELETE to confirm').fill('delete');
+  await page.screenshot({ path: 'test-results/a-delete.png', fullPage: true });
+  await page.getByRole('button', { name: 'Delete everything' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  expect(sql(`select (select count(*) from auth.users where id = '${uid}') + (select count(*) from public.profiles where id = '${uid}') + (select count(*) from public.allowed_emails where email = '${email}')`)).toBe('0');
+  expect(photoCount()).toBe('0');
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  // The friend keeps their own training, without them.
+  await other.goto('/#/friends/list');
+  await expect(other.getByRole('heading', { name: 'My friends' })).toBeVisible();
+  await expect(other.getByText(`Gone ${t}`)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

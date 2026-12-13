@@ -59,6 +59,12 @@ export class Outbox {
     void this.flush();
   }
 
+  /** Forgets everything queued: its account is gone. */
+  async clear() {
+    for (const p of await this.store.all()) await this.store.remove(p.week_item_id);
+    this.onChange(0);
+  }
+
   async pending() {
     return this.store.all();
   }

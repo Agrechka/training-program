@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { supabase } from '../lib/data.svelte.ts';
   import { myProfile, updateProfile, achievementsOf, commentsFor, type Comment, type Profile, type Achievement } from '../lib/social.ts';
+  import Account from './Account.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import Comments from './Comments.svelte';
   import Nav from './Nav.svelte';
@@ -38,11 +38,6 @@
         : code === '23514' ? 'Use at least one letter or number, and 40 characters at most.' : (e as Error).message;
     }
   }
-
-  async function logout() {
-    localStorage.clear();
-    await supabase.auth.signOut();
-  }
 </script>
 
 <Nav current="profile" />
@@ -75,8 +70,7 @@
     <p class="muted">No sends logged yet.</p>
   {/each}
 
-  <h2>Account</h2>
-  <button onclick={logout}>Log out</button>
+  <Account />
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
 

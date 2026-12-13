@@ -3,7 +3,7 @@ import { me, supabase, type NewExercise } from './data.svelte.ts';
 import { slug } from './slug.ts';
 import { readValues } from './values.ts';
 
-const BUCKET = 'exercise-images';
+export const BUCKET = 'exercise-images';
 
 export interface LibraryExercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null; grip: string | null;
