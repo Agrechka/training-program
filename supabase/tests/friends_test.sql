@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(52);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -107,6 +107,21 @@ select is((select string_agg(title, ',') from public.feed), 'Carol send', 'and s
 select is(public.remove_friend(pg_temp.carol()), 'none', 'anyone can remove the founder');
 set local role anon;
 select throws_ok($$ select * from public.search_people('zalice') $$, '42501', null, 'signed-out visitors can''t search');
+
+-- ---- Unique names, and the welcome
+reset role;
+select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
+select throws_ok($$ update public.profiles set display_name = ' zALICE.q' where id = auth.uid() $$, '23505', null, 'a name can be used once, however it is written');
+select throws_ok($$ update public.profiles set display_name = '…' where id = auth.uid() $$, '23514', null, 'and needs a letter or number');
+select lives_ok($$ update public.profiles set display_name = 'Znew Q' where id = auth.uid() $$, 'a free name is fine');
+select is(public.needs_welcome(), false, 'no welcome about the founder once removed');
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+select is(public.needs_welcome(), true, 'the founder''s friends are told');
+update public.profiles set welcomed = true where id = auth.uid();
+select is(public.needs_welcome(), false, 'once');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+update public.profiles set display_name = 'Zalice Renamed' where id = auth.uid();
+select is((select author_name from public.comments where body = 'Go Carol'), 'Zalice Renamed', 'comments follow a new name');
 
 select * from finish();
 rollback;

@@ -4,6 +4,7 @@
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
   import BlockGuide from './BlockGuide.svelte';
+  import Welcome from './Welcome.svelte';
   import Plan from './Plan.svelte';
   import CycleCard from './CycleCard.svelte';
   import { commentsFor, type Comment } from '../lib/social.ts';
@@ -46,6 +47,7 @@
 </script>
 
 {#if !planning}<Nav current="week" />{/if}
+<Welcome />
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if error}

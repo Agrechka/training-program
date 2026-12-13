@@ -33,7 +33,9 @@
       await updateProfile({ display_name: name.trim() || null, visibility: isPublic ? 'public' : 'private' });
       saved = 'Saved';
     } catch (e) {
-      error = (e as Error).message;
+      const code = (e as { code?: string }).code;
+      error = code === '23505' ? 'This name is taken. Try another one.'
+        : code === '23514' ? 'Use at least one letter or number, and 40 characters at most.' : (e as Error).message;
     }
   }
 

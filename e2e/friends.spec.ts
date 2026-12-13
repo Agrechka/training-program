@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUpWithBlock } from './helpers.ts';
+import { signUp, signUpWithBlock, sql } from './helpers.ts';
 
 test('find, ask, accept; public without being friends; block and unblock', async ({ browser }) => {
   const t = Date.now();
@@ -23,6 +23,9 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await bob.getByRole('button', { name: `Add Ann ${t} as a friend` }).click();
   await expect(bob.getByText(/Add your name in your profile first/)).toBeVisible();
   await bob.goto('/#/profile');
+  await bob.getByLabel('My name').fill(`ann.${t}`);
+  await bob.getByRole('button', { name: 'Save' }).click();
+  await expect(bob.getByText('This name is taken.')).toBeVisible();
   await bob.getByLabel('My name').fill(`Ben ${t}`);
   await bob.getByRole('button', { name: 'Save' }).click();
   await expect(bob.getByText('Saved')).toBeVisible();
@@ -87,4 +90,23 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await bob.goto('/#/friends');
   await expect(bob.getByText('No activity yet.')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('new people are told once who their first friend is', async ({ page }) => {
+  const t = Date.now();
+  const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'founder+${t}@example.com') returning id`);
+  sql(`update public.profiles set display_name = 'Founder ${t}' where id = '${id}'; insert into public.founder values ('${id}')`);
+  try {
+    await signUp(page, `new+${t}@example.com`);
+    await expect(page.getByText('Asya, who made this app, is your first friend and can see your training.')).toBeVisible();
+    await page.screenshot({ path: 'test-results/f-welcome.png' });
+    await page.getByRole('button', { name: 'See my friends' }).click();
+    await expect(page.getByRole('button', { name: `Founder ${t}` })).toBeVisible();
+    await page.goto('/#/');
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
+    await expect(page.getByLabel('Welcome')).toHaveCount(0);
+  } finally {
+    sql(`delete from public.founder where user_id = '${id}'`);
+  }
 });
