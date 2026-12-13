@@ -44,6 +44,12 @@ type Identity = Pick<LibraryExercise, 'movement_key' | 'type' | 'grip'>;
 export const isSame = (a: Identity, b: Identity) =>
   a.movement_key === b.movement_key && a.type === b.type && a.grip === b.grip;
 
+/** A recommended exercise without a description or photo of its owner's: already in the recommended list. */
+export function isPlainCopy(e: LibraryExercise): boolean {
+  const c = CATALOG.find((x) => isSame(x, e));
+  return !!c && !e.image_path && (!e.description || e.description === c.description);
+}
+
 const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path, icon, color, focus';
 
 export async function myExercises(): Promise<LibraryExercise[]> {

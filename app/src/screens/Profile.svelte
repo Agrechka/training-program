@@ -65,7 +65,7 @@
     {#if saved}<span class="muted">{saved}</span>{/if}
   </div>
 
-  <h2>My achievements</h2>
+  <div class="spread"><h2>My achievements</h2><button class="link" onclick={() => (location.hash = '/achievement')}>+ Add</button></div>
   {#each achievements as a (a.id)}
     <div class="card">
       <div class="row" style="flex-wrap:nowrap;gap:12px"><ExerciseIcon trophy />

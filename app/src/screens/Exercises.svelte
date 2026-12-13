@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
-  import { addFromCatalog, copyExercise, isSame, myExercises, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import { addFromCatalog, copyExercise, isPlainCopy, isSame, myExercises, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Icon from './Icon.svelte';
@@ -34,7 +34,7 @@
   async function search() {
     const n = ++run;
     const r = await searchExercises(q);
-    if (n === run) found = r; // ignore answers to older queries
+    if (n === run) found = r.filter((e) => !isPlainCopy(e)); // ignore answers to older queries
   }
   function typed() {
     clearTimeout(timer);

@@ -61,7 +61,10 @@
     <div class="spread small"><span>{done}/{week.items.length} done</span></div>
   </section>
 
-  <button class="wide plan" onclick={() => (location.hash = '/plan')}>{week.items.some((i) => i.day) ? 'Week plan' : 'Plan your week'}</button>
+  <div class="tools">
+    <button class="plan" onclick={() => (location.hash = '/plan')}>{week.items.some((i) => i.day) ? 'Week plan' : 'Plan your week'}</button>
+    <button class="round" aria-label="Add achievement" title="Add achievement" onclick={() => (location.hash = '/achievement')}><Icon name="trophy" size={20} /></button>
+  </div>
 
   {#if syncState.pending > 0}
     <p class="muted">⏳ {syncState.pending} log{syncState.pending === 1 ? '' : 's'} waiting to sync{syncState.offline ? ' (no connection)' : ''}
@@ -81,7 +84,9 @@
 {/if}
 
 <style>
-  .plan { min-height: 44px; }
+  .tools { display: flex; gap: 10px; }
+  .plan { flex: 1; }
+  .round { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; display: grid; place-items: center; }
   .goal { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; font-size: 13px; color: #c9cbd3; margin: 0 0 18px; overflow-wrap: anywhere; }
   .goal:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 4px; }
   .goal span { display: block; color: #fff; }
