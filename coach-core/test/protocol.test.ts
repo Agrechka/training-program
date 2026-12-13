@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { buildProtocol, CLIMBING_LABEL, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
-const cases = PHASE_ORDER.flatMap((t) => styles.map((c) => [t, c] as const));
+const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
 // Walks every option of every slot: the same fraction for all slots, over enough steps for the largest pool.
-const draws = (t: Theme, c: Climbing) => Array.from({ length: 12 }, (_, i) => buildProtocol(t, c, [], () => i / 12));
+const draws = (t: Theme, c: Climbing, sessions = 3) =>
+  Array.from({ length: 12 }, (_, i) => buildProtocol(t, c, { sessions, random: () => i / 12 }));
 
 describe('protocols', () => {
-  it.each(cases)('%s / %s is a sane week for an advanced climber', (t, c) => {
-    for (const week of draws(t, c)) {
+  it.each(cases)('%s / %s / %i climbs is a sane week for an advanced climber', (t, c, n) => {
+    for (const week of draws(t, c, n)) {
       const count = (f: (e: (typeof week)[number]) => boolean) =>
         week.filter(f).reduce((n, e) => n + e.sessions_per_week, 0);
       const ids = week.map((e) => e.exercise.id);
@@ -17,14 +18,16 @@ describe('protocols', () => {
       expect(count((e) => e.exercise.type === 'HANG' || e.exercise.id.startsWith('campus'))).toBeLessThanOrEqual(2);
       expect(count((e) => e.exercise.type === 'SESSION' && e.exercise.rpe >= 8)).toBeLessThanOrEqual(3);
       expect(count((e) => e.exercise.id === 'limit-bouldering')).toBeLessThanOrEqual(2);
-      // Climbing is at least 2 sessions, and the whole week stays doable.
-      expect(count((e) => e.exercise.type === 'SESSION')).toBeGreaterThanOrEqual(2);
-      expect(count(() => true)).toBeLessThanOrEqual(13);
+      // Hard climbing and finger work together: at most 5, often on the same day.
+      expect(count((e) => e.exercise.type === 'HANG' || e.exercise.id.startsWith('campus') || (e.exercise.type === 'SESSION' && e.exercise.rpe >= 8))).toBeLessThanOrEqual(5);
+      // Exactly the climbing asked for, and the whole week stays doable.
+      expect(count((e) => e.exercise.type === 'SESSION')).toBe(n);
+      expect(count(() => true)).toBeLessThanOrEqual(14);
     }
   });
 
-  it.each(cases)('%s / %s: one week later the trainer changes only load or volume by one step', (t, c) => {
-    for (const { exercise: e, target } of draws(t, c).flat()) {
+  it.each(cases)('%s / %s / %i climbs: one week later the trainer changes only load or volume by one step', (t, c, n) => {
+    for (const { exercise: e, target } of draws(t, c, n).flat()) {
       const next = suggest({ theme: t, type: e.type, coachEnabled: e.coach, lastTarget: target, weeksOff: 0,
         history: [{ done: true, rpe: 8, actual: {}, target, thisWeek: true }] }).target;
       const changed = (Object.keys({ ...target, ...next }) as (keyof typeof next)[]).filter((k) => next[k] !== target[k]);
@@ -34,16 +37,31 @@ describe('protocols', () => {
   });
 
   it('bouldering has no rope sessions', () => {
-    for (const t of PHASE_ORDER) for (const e of draws(t, 'bouldering').flat()) expect(e.exercise.discipline).not.toBe('rope');
+    for (const t of PHASE_ORDER) for (const e of draws(t, 'bouldering', 5).flat()) expect(e.exercise.discipline).not.toBe('rope');
   });
   it('sport and both have at least one rope session in every phase', () => {
     for (const t of PHASE_ORDER) for (const c of ['sport', 'both'] as const)
       expect(buildProtocol(t, c).some((e) => e.exercise.discipline === 'rope')).toBe(true);
   });
+  it('more climbing means fewer exercises', () => {
+    for (const t of PHASE_ORDER) for (const c of styles) {
+      const other = [1, 2, 3, 4, 5].map((n) => buildProtocol(t, c, { sessions: n }).filter((e) => e.exercise.type !== 'SESSION').length);
+      for (let i = 1; i < 5; i++) expect(other[i]).toBeLessThanOrEqual(other[i - 1]);
+      expect(other[4]).toBeLessThan(other[0]);
+    }
+  });
+  it('changing the sessions keeps the extras already drawn', () => {
+    const ids = (w: ReturnType<typeof buildProtocol>) => w.filter((e) => e.extra).map((e) => e.exercise.id);
+    for (let i = 0; i < 30; i++) {
+      const before = ids(buildProtocol('strength', 'both', { sessions: 3 }));
+      expect(ids(buildProtocol('strength', 'both', { sessions: 2, keep: before }))).toEqual(expect.arrayContaining(before));
+      for (const id of ids(buildProtocol('strength', 'both', { sessions: 4, keep: before }))) expect(before).toContain(id);
+    }
+  });
   it('avoids what the last block had, when there is a choice', () => {
     const last = ['pistol-squat', 'leg-raise', 'lock-off', 'weighted-pull-up'];
     for (let i = 0; i < 20; i++) {
-      const ids = buildProtocol('strength', 'both', last, () => i / 20).map((e) => e.exercise.id);
+      const ids = buildProtocol('strength', 'both', { avoid: last, random: () => i / 20 }).map((e) => e.exercise.id);
       expect(ids).not.toContain('pistol-squat');
       expect(ids).not.toContain('leg-raise');
       expect(ids).toContain('weighted-pull-up'); // main exercises stay

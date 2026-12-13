@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signUp, signUpWithBlock, sql } from './helpers.ts';
 
-test('start a protocol, shuffle it, and go on to the next phase', async ({ page }) => {
+test('start a protocol, adjust it, and go on to the next phase', async ({ page }) => {
   const email = `proto+${Date.now()}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -9,7 +9,7 @@ test('start a protocol, shuffle it, and go on to the next phase', async ({ page 
   await page.getByRole('button', { name: 'Create a block' }).click();
   await expect(page.getByRole('button', { name: 'Sport climbing' })).toBeVisible();
   await page.screenshot({ path: 'test-results/p-start.png' });
-  await page.getByRole('button', { name: 'Both' }).click();
+  await page.getByRole('button', { name: 'Mix' }).click();
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
 
   const names = () => page.locator('.card strong').allInnerTexts();
@@ -23,13 +23,37 @@ test('start a protocol, shuffle it, and go on to the next phase', async ({ page 
   await limit.locator('button.body').click();
   await expect(limit).toContainText('Rest 3–5 min between tries.');
 
+  // The slider trades exercises for climbing, and keeps the extras already there.
+  const slider = page.getByLabel(/^Climbing/);
+  await expect(slider).toHaveValue('3');
+  const climbs = () => page.locator('.card', { hasText: /session · \d/ }).evaluateAll((els) =>
+    els.reduce((n, e) => n + Number(/session · (\d)×/.exec(e.textContent ?? '')![1]), 0));
+  expect(await climbs()).toBe(3);
+  await slider.fill('5');
+  await expect.poll(climbs).toBe(5);
+  const busyWeek = await names();
+  expect(busyWeek.length).toBeLessThan(first.length);
+  expect(busyWeek).not.toContain('Open-hand max dead hangs');
+  await slider.fill('1');
+  await expect.poll(climbs).toBe(1);
+  expect((await names()).length).toBeGreaterThan(busyWeek.length);
+  await slider.fill('3');
+  await expect.poll(climbs).toBe(3);
+  await page.getByRole('button', { name: 'Remove Board session' }).click();
+  await slider.fill('4');
+  await expect.poll(names).toContain('Volume bouldering');
+  expect(await names()).not.toContain('Board session'); // what I removed stays out
+  await slider.fill('3');
+  await expect.poll(names).not.toContain('Volume bouldering');
+  first.splice(0, first.length, ...(await names()));
+
   // My own weight and my own addition survive a shuffle; the random picks change.
   const pull = page.locator('.card').nth(first.indexOf('Weighted pull-ups'));
   await pull.locator('button.body').click();
   await pull.getByLabel('kg').fill('20');
   await page.getByRole('button', { name: '+ New' }).click();
   await page.locator('.card').last().getByLabel('Name').fill('Finger rolls');
-  await page.getByRole('button', { name: 'Shuffle' }).click();
+  await page.getByRole('button', { name: 'Swap extras' }).click();
   await expect.poll(async () => JSON.stringify(await names())).not.toBe(JSON.stringify([...first, 'Finger rolls']));
   const second = await names();
   expect(second).toContain('Finger rolls');

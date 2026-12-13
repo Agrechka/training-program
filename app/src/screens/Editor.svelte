@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMBING_LABEL, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, CLIMBING_LABEL, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
     type Climbing, type ExType, type Theme, type Values,
   } from 'coach-core';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -27,8 +27,14 @@
   // First question; 'own' is a block without a protocol.
   let climbing = $state<Climbing | 'own' | null>(null);
   let previous = $state<NewExercise[]>([]);
-  // Exercises the protocol put there: replaced on shuffle. What I added myself stays.
+  let climbs = $state(CLIMB_DEFAULT); // climbing sessions a week
+  // Exercises the protocol put there: it may replace them. What I added myself stays.
   let drawn: string[] = [];
+  let extras = $state<string[]>([]); // those drawn at random
+  // Within one phase: what I removed doesn't come back, and typed weights are remembered.
+  let filled = '';
+  let removed = new Set<string>();
+  const typed = new Map<string, Values>();
   let confirming = $state(false);
   let opened = $state<NewExercise | null>(null);
 
@@ -48,6 +54,9 @@
         library = lib;
         previous = prev;
         if (last) theme = nextPhase(last.theme);
+        // Same climbing volume as the last block.
+        const n = prev.filter((e) => e.type === 'SESSION').reduce((sum, e) => sum + e.sessions_per_week, 0);
+        if (last?.climbing && n) climbs = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, n));
         // After a protocol block, go straight to the next phase.
         if (last?.climbing) await choose(last.climbing);
       }
@@ -70,34 +79,53 @@
 
   async function choose(c: Climbing) {
     climbing = c;
-    await fill();
+    await fill('new');
   }
   function own(list: NewExercise[]) {
     climbing = 'own';
     exercises = list;
   }
 
-  /** Fills in the protocol for this phase. Exercises that stay keep the weight and edge typed here. */
-  async function fill() {
+  let run = 0;
+  /**
+   * Fills in the protocol. 'new': another phase or style; 'shuffle': other extras;
+   * 'adjust': only the number of climbing sessions changed, so everything that can stays.
+   */
+  async function fill(why: 'new' | 'shuffle' | 'adjust') {
     if (!climbing || climbing === 'own') return;
+    const n = ++run;
     busy = true;
     error = '';
-    weeks = PHASES[theme].weeks;
+    weeks = why === 'new' ? PHASES[theme].weeks : weeks;
+    const phase = `${theme}|${climbing}`;
+    if (phase !== filled) removed = new Set();
+    const same = phase === filled;
+    const here = $state.snapshot(exercises) as NewExercise[];
+    for (const e of here) typed.set(idOf(e), e.target);
+    const ids = (list: NewExercise[]) => list.flatMap((e) => catalogOf(e)?.id ?? []);
+    const plan = buildProtocol(theme, climbing, {
+      sessions: climbs,
+      keep: why === 'adjust' ? ids(here) : [],
+      avoid: [...ids(previous), ...(why === 'adjust' ? [] : ids(here))],
+    }).filter((p) => !removed.has(idOf(p.exercise)));
     try {
-      const here = $state.snapshot(exercises) as NewExercise[];
-      const avoid = [...previous, ...here].flatMap((e) => catalogOf(e)?.id ?? []);
-      const next = await protocolExercises(buildProtocol(theme, climbing, avoid), $state.snapshot(library) as LibraryExercise[]);
-      for (const n of next) {
-        const same = here.find((e) => idOf(e) === idOf(n));
-        for (const f of ['added_kg', 'edge_mm'] as const) if (n.target[f] != null && same?.target[f] != null) n.target[f] = same.target[f];
+      const next = await protocolExercises(plan, $state.snapshot(library) as LibraryExercise[]);
+      if (n !== run) return; // the slider moved on
+      for (const e of next) {
+        const mine = same ? here.find((h) => idOf(h) === idOf(e)) : undefined;
+        if (mine) Object.assign(e, mine, { sessions_per_week: e.sessions_per_week });
+        const before = typed.get(idOf(e));
+        for (const f of ['added_kg', 'edge_mm'] as const) if (e.target[f] != null && before?.[f] != null) e.target[f] = before[f];
       }
-      const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((n) => idOf(n) === idOf(e)));
+      const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((x) => idOf(x) === idOf(e)));
       drawn = next.map(idOf);
+      extras = plan.filter((p) => p.extra).map((p) => idOf(p.exercise));
       exercises = [...next, ...added];
+      filled = phase;
     } catch (e) {
-      error = (e as Error).message;
+      if (n === run) error = (e as Error).message;
     }
-    busy = false;
+    if (n === run) busy = false;
   }
 
   async function endBlock() {
@@ -195,6 +223,7 @@
   function remove(ex: NewExercise) {
     if (logged(ex.id).length && removing !== ex) return void (removing = ex);
     exercises.splice(exercises.indexOf(ex), 1);
+    if (drawn.includes(idOf(ex))) removed.add(idOf(ex));
     removing = null;
   }
 
@@ -245,7 +274,7 @@
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].join(' · ')}</span>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, !week && extras.includes(idOf(ex)) ? 'extra' : ''].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         <button class="icon" onclick={() => remove(ex)} aria-label={`Remove ${ex.name}`}>✕</button>
@@ -352,10 +381,16 @@
     <button class="link" onclick={() => own([])}>Empty block</button>
   {:else}
   <div class="row" role="group" aria-label="Phase" style="gap:6px">
-    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy} onclick={() => { theme = t; void fill(); }}>{THEME_LABEL[t]}</button>{/each}
+    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy} onclick={() => { theme = t; void fill('new'); }}>{THEME_LABEL[t]}</button>{/each}
   </div>
   {#if climbing !== 'own'}
     <p class="muted">{PHASES[theme].how}</p>
+    <div class="slider">
+      <label for="climbs">Climbing <strong>{climbs}× a week</strong></label>
+      <input id="climbs" type="range" min={CLIMB_MIN} max={CLIMB_MAX} step="1" bind:value={climbs} oninput={() => fill('adjust')}
+        aria-valuetext={`${climbs} climbing sessions a week`} />
+      <div class="spread muted"><span>More exercises</span><span>More climbing</span></div>
+    </div>
   {/if}
   <label for="goal">Goal of the block</label>
   <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Send my 7C project"></textarea>
@@ -370,7 +405,7 @@
     <h2>Exercises</h2>
     {#if climbing !== 'own'}
       <span><button class="link" onclick={() => (climbing = null)}>{CLIMBING_LABEL[climbing]}</button>
-      <button disabled={busy} onclick={fill}>Shuffle</button></span>
+      <button disabled={busy} onclick={() => fill('shuffle')}>Swap extras</button></span>
     {/if}
   </div>
   {@render list()}
@@ -381,6 +416,9 @@
 {#if error && week}<p class="error">{error}</p>{/if}
 
 <style>
+  .slider { margin: 14px 0; }
+  .slider label { color: var(--text); font-size: 15px; }
+  .slider input { padding: 0; background: none; border: 0; accent-color: var(--text); }
   .head { display: flex; align-items: center; }
   .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; border-radius: 12px; }
   .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
