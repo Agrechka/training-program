@@ -61,7 +61,7 @@ test('an account with an older block can switch to a protocol and keeps its own 
   await page.getByRole('button', { name: 'Edit week' }).click();
   await page.getByRole('button', { name: 'End this block and start a new one' }).click();
   await page.getByRole('button', { name: 'End block' }).click();
-  await page.getByRole('button', { name: 'Bouldering' }).click();
+  await page.getByRole('button', { name: 'Bouldering', exact: true }).click();
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
   const hang = page.locator('.card').first();
   await expect(hang).toContainText('Max hangs');

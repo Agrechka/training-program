@@ -5,7 +5,7 @@
     type Climbing, type ExType, type Theme, type Values,
   } from 'coach-core';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, updateTarget, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, saveWeekExercises, type NewExercise, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, protocolExercises, type LibraryExercise } from '../lib/library.ts';
   import { slug } from '../lib/slug.ts';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
@@ -31,17 +31,17 @@
   let confirming = $state(false);
   let opened = $state<NewExercise | null>(null);
 
-  // Editing the current week: one target per exercise (applies to all its sessions)
-  let edits = $state<Record<string, Values>>({});
 
   onMount(async () => {
     try {
       week = await loadWeek();
       if (week) {
-        for (const ex of week.exercises) {
-          const it = week.items.find((i) => i.exercise_id === ex.id);
-          if (it) edits[ex.id] = { ...it.target };
-        }
+        library = await myExercises();
+        exercises = week.exercises.map((e) => ({
+          id: e.id, name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+          coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
+          target: { ...week!.items.find((i) => i.exercise_id === e.id)!.target },
+        }));
       } else {
         const [prev, lib, last] = await Promise.all([previousExercises(), myExercises(), lastBlock()]);
         library = lib;
@@ -163,20 +163,43 @@
 
   const num = (v: string) => (v === '' ? null : Number(v));
 
+  function valid(): boolean {
+    if (exercises.some((e) => !e.name.trim())) error = 'Every exercise needs a name.';
+    else if (exercises.some((e) => !(e.sessions_per_week >= 1 && e.sessions_per_week <= 7))) error = 'Times a week must be 1 to 7.';
+    else if (!exercises.length) error = 'Add at least one exercise.';
+    else return true;
+    return false;
+  }
+  /** Recommended exercises first join my exercises, with their description and icon. */
+  async function prepared(): Promise<NewExercise[]> {
+    const rows = ($state.snapshot(exercises) as NewExercise[]).map((e) => ({ ...e, movement_key: e.movement_key || keyFor(e) }));
+    const mine = $state.snapshot(library) as LibraryExercise[];
+    const added = new Set(rows.filter((e) => !e.id).flatMap((e) => catalogOf(e) ?? []));
+    await Promise.all([...added].map((c) => addFromCatalog(c, mine)));
+    return rows;
+  }
+
+  // In a running block: sessions already logged this week.
+  const logged = (id?: string) => week ? week.items.filter((i) => i.exercise_id === id && week!.logs[i.id]) : [];
+  const minSessions = (ex: NewExercise) => Math.max(1, ...logged(ex.id).map((i) => i.session_no));
+  let removing = $state<NewExercise | null>(null);
+  function remove(ex: NewExercise) {
+    if (logged(ex.id).length && removing !== ex) return void (removing = ex);
+    exercises.splice(exercises.indexOf(ex), 1);
+    removing = null;
+  }
+
   async function create() {
     error = '';
     if (!goal.trim()) return void (error = 'Set a goal for the block.');
-    if (exercises.some((e) => !e.name.trim())) return void (error = 'Every exercise needs a name.');
+    if (!valid()) return;
     busy = true;
     try {
-      const rows = $state.snapshot(exercises) as NewExercise[];
-      // Recommended exercises bring their description and icon into my exercises.
-      const mine = $state.snapshot(library) as LibraryExercise[];
-      await Promise.all([...new Set(rows.flatMap((e) => catalogOf(e) ?? []))].map((c) => addFromCatalog(c, mine)));
+      const rows = await prepared();
       await createProgram({
         name: name.trim() || `${THEME_LABEL[theme]} block`,
         theme, goal: goal.trim(), weeks, start_date: startDate,
-        exercises: rows.map((e) => ({ ...e, movement_key: e.movement_key || keyFor(e) })),
+        exercises: rows,
       }, climbing === 'own' ? null : climbing);
       location.hash = '/';
     } catch (e) {
@@ -187,44 +210,111 @@
 
   async function saveWeek() {
     if (!week) return;
-    busy = true;
     error = '';
-    try {
-      for (const ex of week.exercises) {
-        const ids = week.items.filter((i) => i.exercise_id === ex.id).map((i) => i.id);
-        const before = week.items.find((i) => i.exercise_id === ex.id)?.target;
-        if (JSON.stringify(before) !== JSON.stringify(edits[ex.id])) await updateTarget(ids, $state.snapshot(edits[ex.id]));
+    if (!valid()) return;
+    if (exercises.some((e) => e.sessions_per_week < minSessions(e))) return void (error = 'You already logged more sessions than that this week.');
+    busy = true;
+    const rows = await prepared().catch((e) => void (error = (e as Error).message));
+    if (rows) {
+      try {
+        await saveWeekExercises($state.snapshot(week) as Week, rows);
+        location.hash = '/';
+      } catch (e) {
+        error = (e as Error).message;
+        rows.forEach((r, i) => (exercises[i].id = r.id)); // a retry won't add them twice
       }
-      location.hash = '/';
-    } catch (e) {
-      error = (e as Error).message;
     }
     busy = false;
   }
 </script>
+
+{#snippet list()}
+  {#each exercises as ex, i}
+    <div class="card">
+      <div class="head">
+        <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
+          <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
+          <span class="text"><strong>{ex.name || 'New exercise'}</strong>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].join(' · ')}</span></span>
+        </button>
+        <button class="icon" onclick={() => remove(ex)} aria-label={`Remove ${ex.name}`}>✕</button>
+      </div>
+      {#if removing === ex}
+        <p>Already logged this week. Remove it with this week’s log?</p>
+        <div class="row">
+          <button onclick={() => remove(ex)}>Remove</button>
+          <button class="link" onclick={() => (removing = null)}>Keep</button>
+        </div>
+      {/if}
+      {#if opened === ex}
+      {#if !ex.id}
+      <label for={`n-${i}-name`}>Name</label>
+      <input id={`n-${i}-name`} style="margin-bottom:8px" bind:value={ex.name} />
+      <div class="row">
+        <select value={ex.type} onchange={(e) => setType(ex, (e.currentTarget as HTMLSelectElement).value as ExType)} aria-label="Type">
+          <option value="HANG">Hang</option>
+          <option value="REPS">Reps</option>
+          <option value="TIMED">Time</option>
+          <option value="SESSION">Climbing session</option>
+        </select>
+        {#if ex.type === 'SESSION'}
+          <select bind:value={ex.discipline} aria-label="Discipline">
+            <option value="bouldering">Bouldering</option>
+            <option value="rope">Rope</option>
+          </select>
+        {/if}
+        {#if ex.type === 'HANG'}
+          <select bind:value={ex.grip} aria-label="Grip">
+            <option value="half_crimp">Half crimp</option>
+            <option value="open_hand">Open hand</option>
+            <option value="full_crimp">Full crimp</option>
+            <option value="pinch">Pinch</option>
+            <option value="other">Other</option>
+          </select>
+          <button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>
+        {/if}
+      </div>
+      {/if}
+      <div class="row">
+        {#each fieldsFor(ex.type, ex.target) as f}
+          <span>
+            <label for={`n-${i}-${f}`}>{LABEL[f]}</label>
+            <input id={`n-${i}-${f}`} type="number" inputmode="decimal" min="0" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1}
+              value={ex.target[f] ?? ''} oninput={(e) => (ex.target[f] = num((e.currentTarget as HTMLInputElement).value))} />
+          </span>
+        {/each}
+        <span>
+          <label for={`n-${i}-spw`}>per week</label>
+          <input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />
+        </span>
+      </div>
+      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Auto-progress</label>
+      {/if}
+    </div>
+  {/each}
+  <div class="row">
+    <button onclick={addExercise}>+ New</button>
+    <select style="flex:1" disabled={busy} onchange={(e) => addFromLibrary(e.currentTarget)} aria-label="Choose an exercise">
+      <option value="">Choose…</option>
+      {#if library.length}
+        <optgroup label="My exercises">
+          {#each library as e (e.id)}<option value={e.id}>{e.name} ({kindOf(e)})</option>{/each}
+        </optgroup>
+      {/if}
+      <optgroup label="Recommended">
+        {#each CATALOG as e, i}{#if !library.some((l) => isSame(l, e))}<option value={`catalog:${i}`}>{e.name}</option>{/if}{/each}
+      </optgroup>
+    </select>
+  </div>
+{/snippet}
 
 <button class="link" onclick={() => (location.hash = '/')}>‹ Back</button>
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if week}
   <h1>Edit week {week.weekNo}</h1>
-  <p class="muted">This week only.</p>
-  {#each week.exercises as ex (ex.id)}
-    {#if edits[ex.id] && ex.type !== 'SESSION'}
-      <div class="card">
-        <strong>{ex.name}</strong>
-        <div class="row">
-          {#each fieldsFor(ex.type, edits[ex.id]) as f}
-            <span>
-              <label for={`w-${ex.id}-${f}`}>{LABEL[f]}</label>
-              <input id={`w-${ex.id}-${f}`} type="number" inputmode="decimal" min="0" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1}
-                value={edits[ex.id][f] ?? ''} oninput={(e) => (edits[ex.id][f] = num((e.currentTarget as HTMLInputElement).value))} />
-            </span>
-          {/each}
-        </div>
-      </div>
-    {/if}
-  {/each}
+  <p class="muted">From this week on. Past weeks don’t change.</p>
+  {@render list()}
   {#if confirming}
     <div class="card">
       <p>End this block now? Your logs stay.</p>
@@ -271,74 +361,7 @@
       <button disabled={busy} onclick={fill}>Shuffle</button></span>
     {/if}
   </div>
-  {#each exercises as ex, i}
-    <div class="card">
-      <div class="head">
-        <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
-          <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
-          <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].join(' · ')}</span></span>
-        </button>
-        <button class="icon" onclick={() => exercises.splice(i, 1)} aria-label={`Remove ${ex.name}`}>✕</button>
-      </div>
-      {#if opened === ex}
-      <label for={`n-${i}-name`}>Name</label>
-      <input id={`n-${i}-name`} style="margin-bottom:8px" bind:value={ex.name} />
-      <div class="row">
-        <select value={ex.type} onchange={(e) => setType(ex, (e.currentTarget as HTMLSelectElement).value as ExType)} aria-label="Type">
-          <option value="HANG">Hang</option>
-          <option value="REPS">Reps</option>
-          <option value="TIMED">Time</option>
-          <option value="SESSION">Climbing session</option>
-        </select>
-        {#if ex.type === 'SESSION'}
-          <select bind:value={ex.discipline} aria-label="Discipline">
-            <option value="bouldering">Bouldering</option>
-            <option value="rope">Rope</option>
-          </select>
-        {/if}
-        {#if ex.type === 'HANG'}
-          <select bind:value={ex.grip} aria-label="Grip">
-            <option value="half_crimp">Half crimp</option>
-            <option value="open_hand">Open hand</option>
-            <option value="full_crimp">Full crimp</option>
-            <option value="pinch">Pinch</option>
-            <option value="other">Other</option>
-          </select>
-          <button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>
-        {/if}
-      </div>
-      <div class="row">
-        {#each fieldsFor(ex.type, ex.target) as f}
-          <span>
-            <label for={`n-${i}-${f}`}>{LABEL[f]}</label>
-            <input id={`n-${i}-${f}`} type="number" inputmode="decimal" min="0" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1}
-              value={ex.target[f] ?? ''} oninput={(e) => (ex.target[f] = num((e.currentTarget as HTMLInputElement).value))} />
-          </span>
-        {/each}
-        <span>
-          <label for={`n-${i}-spw`}>per week</label>
-          <input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />
-        </span>
-      </div>
-      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Auto-progress</label>
-      {/if}
-    </div>
-  {/each}
-  <div class="row">
-    <button onclick={addExercise}>+ New</button>
-    <select style="flex:1" disabled={busy} onchange={(e) => addFromLibrary(e.currentTarget)} aria-label="Choose an exercise">
-      <option value="">Choose…</option>
-      {#if library.length}
-        <optgroup label="My exercises">
-          {#each library as e (e.id)}<option value={e.id}>{e.name} ({kindOf(e)})</option>{/each}
-        </optgroup>
-      {/if}
-      <optgroup label="Recommended">
-        {#each CATALOG as e, i}{#if !library.some((l) => isSame(l, e))}<option value={`catalog:${i}`}>{e.name}</option>{/if}{/each}
-      </optgroup>
-    </select>
-  </div>
+  {@render list()}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={create}>Start block</button></div></div>
   {/if}

@@ -123,7 +123,9 @@ export async function loadWeek(): Promise<Week | null> {
         if (l.note) lastNotes[l.exercise_id] = l.note;
       } else logMap[l.week_item_id] = toLog(l);
     }
-    const week: Week = { program, exercises: (exercises ?? []) as Exercise[], weekNo, items, logs: logMap, lastNotes };
+    // An exercise removed from this week keeps its past weeks, but is no longer part of the block.
+    const current = ((exercises ?? []) as Exercise[]).filter((e) => items.some((i) => i.exercise_id === e.id));
+    const week: Week = { program, exercises: current, weekNo, items, logs: logMap, lastNotes };
     localStorage.setItem(CACHE_KEY, JSON.stringify(week));
     syncState.offline = false;
     return await overlayPending(week);
@@ -248,7 +250,8 @@ export async function openReview(week: Week) {
     await supabase.from('week_reviews').update({ stats, proposal: rows }).eq('id', review.id);
   }
   const edited = (review.edited ?? null) as ProposalRow[] | null;
-  return { review, stats, rows: edited ?? rows, isLast: week.weekNo >= week.program.weeks };
+  // Exercises may have been added or removed since the draft was edited.
+  return { review, stats, rows: rows.map((r) => edited?.find((e) => e.exercise_id === r.exercise_id) ?? r), isLast: week.weekNo >= week.program.weeks };
 }
 
 export async function saveDraftEdits(reviewId: string, rows: ProposalRow[]) {
@@ -272,6 +275,8 @@ export async function finishBlock(programId: string) {
 
 // ------------------------------------------------------------------ editor
 export interface NewExercise {
+  /** Set when it is already in the running block. */
+  id?: string;
   name: string; movement_key: string; type: ExType; discipline?: string | null; grip?: string | null;
   coach_enabled: boolean; sessions_per_week: number; target: Values;
 }
@@ -283,6 +288,49 @@ export async function createProgram(p: {
   // Only prefills the next block's choice, so a failure here is harmless.
   if (climbing) await supabase.from('programs').update({ climbing }).eq('id', data);
   return data as string;
+}
+
+/**
+ * Applies an edited exercise list to the running week; later weeks copy from it. Past weeks never change.
+ * Safe to retry: exercises created by an earlier attempt carry their id.
+ */
+export async function saveWeekExercises(week: Week, list: NewExercise[]) {
+  await outbox.flush();
+  if (syncState.pending > 0) throw new Error('Some logs haven’t synced yet. Try again when you’re online.');
+  const check = <T extends { error: unknown }>(r: T) => { if (r.error) throw r.error; return r; };
+  const items = (e: NewExercise, from: number, to: number) =>
+    Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
+      exercise_id: e.id, program_id: week.program.id, type: e.type, week_no: week.weekNo, session_no: from + i,
+      ...writeValues(e.target, 'target_'), reason: 'added by you',
+    }));
+
+  let order = Math.max(-1, ...week.exercises.map((e) => e.sort_order));
+  for (const e of list) {
+    const old = week.exercises.find((x) => x.id === e.id);
+    if (!old) {
+      if (!e.id) {
+        const { data } = check(await supabase.from('exercises').insert({
+          program_id: week.program.id, name: e.name.trim(), movement_key: e.movement_key, type: e.type,
+          discipline: e.discipline ?? null, grip: e.grip ?? null, coach_enabled: e.coach_enabled,
+          sessions_per_week: e.sessions_per_week, sort_order: ++order, ...writeValues(e.target, 'base_'),
+        }).select('id').single());
+        e.id = data!.id as string;
+      }
+      check(await supabase.from('week_items').upsert(items(e, 1, e.sessions_per_week), { onConflict: 'exercise_id,week_no,session_no' }));
+      continue;
+    }
+    const mine = week.items.filter((i) => i.exercise_id === e.id);
+    if (JSON.stringify(mine[0].target) !== JSON.stringify(e.target)) await updateTarget(mine.map((i) => i.id), e.target);
+    const n = e.sessions_per_week;
+    if (n > old.sessions_per_week)
+      check(await supabase.from('week_items').upsert(items(e, old.sessions_per_week + 1, n), { onConflict: 'exercise_id,week_no,session_no' }));
+    if (n < old.sessions_per_week)
+      check(await supabase.from('week_items').delete().eq('exercise_id', e.id!).eq('week_no', week.weekNo).gt('session_no', n));
+    if (n !== old.sessions_per_week || e.coach_enabled !== old.coach_enabled)
+      check(await supabase.from('exercises').update({ sessions_per_week: n, coach_enabled: e.coach_enabled }).eq('id', e.id!));
+  }
+  const gone = week.exercises.filter((x) => !list.some((e) => e.id === x.id)).map((x) => x.id);
+  if (gone.length) check(await supabase.from('week_items').delete().in('exercise_id', gone).eq('week_no', week.weekNo));
 }
 
 /** The last finished block: what it was for. */
