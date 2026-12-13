@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { ExType, Theme, Values } from 'coach-core';
+  import { CATALOG, type ExType, type Theme, type Values } from 'coach-core';
+  import ExerciseIcon from './ExerciseIcon.svelte';
   import { createProgram, loadWeek, previousExercises, updateTarget, type NewExercise, type Week } from '../lib/data.svelte.ts';
-  import { asBlockExercise, kindOf, myExercises, type LibraryExercise } from '../lib/library.ts';
+  import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, type LibraryExercise } from '../lib/library.ts';
   import { slug } from '../lib/slug.ts';
   import { fieldsFor, LABEL } from '../lib/values.ts';
 
@@ -62,14 +63,20 @@
   }
 
   async function addFromLibrary(select: HTMLSelectElement) {
-    const e = library.find((x) => x.id === select.value);
+    const value = select.value;
     select.value = '';
-    if (!e) return;
     error = '';
+    busy = true;
     try {
+      const preset = CATALOG[Number(value.replace('catalog:', ''))];
+      const e = value.startsWith('catalog:') ? await addFromCatalog(preset) : library.find((x) => x.id === value);
+      if (!e) return;
+      if (!library.some((x) => x.id === e.id)) library.push(e);
       exercises.push(await asBlockExercise($state.snapshot(e), defaultTarget(e.type)));
     } catch (err) {
       error = (err as Error).message;
+    } finally {
+      busy = false;
     }
   }
 
@@ -95,7 +102,7 @@
 
   async function create() {
     error = '';
-    if (!goal.trim()) return void (error = 'Set the block’s goal: every week is checked against it.');
+    if (!goal.trim()) return void (error = 'Set a goal for the block.');
     if (exercises.some((e) => !e.name.trim())) return void (error = 'Every exercise needs a name.');
     busy = true;
     try {
@@ -134,7 +141,7 @@
   <p class="muted">Loading…</p>
 {:else if week}
   <h1>Edit week {week.weekNo}</h1>
-  <p class="muted">Changes apply to this week only. Change the edge here when you move to a smaller hold; the trainer then progresses weight on that edge.</p>
+  <p class="muted">This week only.</p>
   {#each week.exercises as ex (ex.id)}
     {#if edits[ex.id] && ex.type !== 'SESSION'}
       <div class="card">
@@ -162,8 +169,8 @@
     <option value="power_endurance">Power endurance</option>
     <option value="performance">Performance</option>
   </select>
-  <label for="goal">Goal of the block (required)</label>
-  <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Hang +15 kg on 20 mm for 10 s and send my 7C project"></textarea>
+  <label for="goal">Goal of the block</label>
+  <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Send my 7C project"></textarea>
   <div class="row">
     <span style="flex:1"><label for="name">Name (optional)</label><input id="name" bind:value={name} placeholder="Strength – winter" /></span>
     <span><label for="weeks">Weeks</label><input id="weeks" type="number" min="1" max="12" bind:value={weeks} /></span>
@@ -175,7 +182,8 @@
   {#each exercises as ex, i}
     <div class="card">
       <div class="row">
-        <input style="flex:1" placeholder="Exercise name" bind:value={ex.name} aria-label="Exercise name" />
+        <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null })) ?? ex} size={44} />
+        <input style="flex:1;width:0" placeholder="Exercise name" bind:value={ex.name} aria-label="Exercise name" />
         <button class="link" onclick={() => exercises.splice(i, 1)} aria-label="Remove">✕</button>
       </div>
       <div class="row">
@@ -215,17 +223,22 @@
           <input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />
         </span>
       </div>
-      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> AI trainer on</label>
+      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Auto-progress</label>
     </div>
   {/each}
   <div class="row">
-    <button onclick={addExercise}>+ Add exercise</button>
-    {#if library.length}
-      <select onchange={(e) => addFromLibrary(e.currentTarget)} aria-label="Add from my exercises">
-        <option value="">+ From my exercises</option>
-        {#each library as e (e.id)}<option value={e.id}>{e.name} ({kindOf(e)})</option>{/each}
-      </select>
-    {/if}
+    <button onclick={addExercise}>+ New</button>
+    <select style="flex:1" disabled={busy} onchange={(e) => addFromLibrary(e.currentTarget)} aria-label="Choose an exercise">
+      <option value="">Choose…</option>
+      {#if library.length}
+        <optgroup label="My exercises">
+          {#each library as e (e.id)}<option value={e.id}>{e.name} ({kindOf(e)})</option>{/each}
+        </optgroup>
+      {/if}
+      <optgroup label="Recommended">
+        {#each CATALOG as e, i}{#if !library.some((l) => isSame(l, e))}<option value={`catalog:${i}`}>{e.name}</option>{/if}{/each}
+      </optgroup>
+    </select>
   </div>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={create}>Start block</button></div></div>

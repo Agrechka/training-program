@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { WeekStats } from 'coach-core';
   import { loadWeek, openReview, saveDraftEdits, startNextWeek, finishBlock, type ProposalRow, type Week } from '../lib/data.svelte.ts';
+  import ExerciseIcon from './ExerciseIcon.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
   let week = $state<Week | null>(null);
@@ -60,6 +61,7 @@
     busy = false;
   }
 
+  const exerciseOf = (id: string) => week?.exercises.find((e) => e.id === id);
   const changed = (r: ProposalRow) => JSON.stringify(r.target) !== JSON.stringify(r.baseline.target);
 </script>
 
@@ -89,15 +91,17 @@
 
   {#if isLast}
     <h2>Block finished</h2>
-    <p class="muted">Did you reach the goal? Your achievements and notes are your evidence. Next comes the rest week, then the next block.</p>
-    <p class="muted">Your current targets, as the trainer would suggest them, will prefill the next block’s editor.</p>
+    <p class="muted">Did you reach the goal? Next: a rest week. These targets will prefill your next block.</p>
   {:else}
     <h2>Next week</h2>
   {/if}
 
   {#each rows as row (row.exercise_id)}
     <div class="card">
-      <div class="spread"><strong>{row.name}</strong><span class="tag">{row.type}</span></div>
+      <div class="row" style="flex-wrap:nowrap;gap:12px">
+        <ExerciseIcon of={{ ...row, ...exerciseOf(row.exercise_id), ...exerciseOf(row.exercise_id)?.library }} />
+        <div style="min-width:0"><strong>{row.name}</strong><div class="muted">this week: {formatTarget(row.type, row.current)}</div></div>
+      </div>
       {#if !isLast}
         <div class="row">
           {#each fieldsFor(row.type, row.target) as f}
@@ -114,7 +118,6 @@
       {/if}
       <div class="muted">{row.reason}</div>
       {#if changed(row)}<div class="muted">rules: {formatTarget(row.type, row.baseline.target)} ({row.baseline.reason})</div>{/if}
-      <div class="muted">this week: {formatTarget(row.type, row.current)}</div>
     </div>
   {/each}
 

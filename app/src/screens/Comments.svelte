@@ -1,6 +1,8 @@
 <script lang="ts">
   import { addComment, deleteComment, type Comment, type Target } from '../lib/social.ts';
 
+  import Icon from './Icon.svelte';
+
   // comments may be undefined until the parent has loaded them.
   let { target, ownerId, myId, comments = $bindable() }: {
     target: Target; ownerId: string; myId: string; comments?: Comment[];
@@ -50,11 +52,12 @@
     </form>
     {#if error}<p class="error">{error}</p>{/if}
   {:else}
-    <button class="link" onclick={() => (open = true)}>💬 {list.length ? `${list.length} · ` : ''}Comment</button>
+    <button class="link cta" onclick={() => (open = true)}><Icon name="message-circle" size={16} /> Comment</button>
   {/if}
 </div>
 
 <style>
-  .comments { margin-top: 8px; border-top: 1px solid #2f3440; padding-top: 6px; }
+  .cta { display: inline-flex; gap: 6px; align-items: center; }
+  .comments { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
   .c { font-size: 14px; margin: 4px 0; }
 </style>

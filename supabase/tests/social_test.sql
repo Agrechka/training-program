@@ -3,6 +3,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(18);
 
+-- Ignore whatever is already in the local database (rolled back at the end).
+update public.profiles set visibility = 'private';
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'bob@example.com'),

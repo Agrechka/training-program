@@ -14,7 +14,7 @@ export interface Program {
 export interface Exercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
   grip: string | null; coach_enabled: boolean; sessions_per_week: number; sort_order: number;
-  library_id?: string | null; library?: { description: string | null; image_path: string | null } | null;
+  library_id?: string | null; library?: { description: string | null; image_path: string | null; icon: string | null; color: string | null } | null;
 }
 export interface Item {
   id: string; exercise_id: string; week_no: number; session_no: number; type: ExType;
@@ -106,7 +106,7 @@ export async function loadWeek(): Promise<Week | null> {
       return null;
     }
     const [{ data: exercises, error: e1 }, { data: allItems, error: e2 }] = await Promise.all([
-      supabase.from('exercises').select('*, library:exercise_library(description, image_path)').eq('program_id', program.id).order('sort_order'),
+      supabase.from('exercises').select('*, library:exercise_library(description, image_path, icon, color)').eq('program_id', program.id).order('sort_order'),
       supabase.from('week_items').select('*').eq('program_id', program.id),
     ]);
     if (e1 || e2) throw e1 ?? e2;

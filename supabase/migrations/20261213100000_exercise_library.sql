@@ -13,6 +13,12 @@ create table public.exercise_library (
   description text check (length(description) <= 2000),
   -- Object in the private 'exercise-images' bucket, always in the owner's own folder.
   image_path text check (image_path like user_id::text || '/%'),
+  -- Look: one of the app's icons (app/src/lib/icons.ts) on one of four colours. Null: chosen by type.
+  icon text check (icon ~ '^[a-z0-9-]{1,40}$'),
+  color text check (color in ('red', 'blue', 'yellow', 'green')),
+  -- What it trains. Optional, several allowed.
+  focus text[] not null default '{}' check (focus <@ array['strength', 'power', 'power_endurance', 'endurance',
+    'fingers', 'pull', 'push', 'core', 'legs', 'mobility', 'cardio', 'general']),
   created_at timestamptz not null default now(),
   check ((type = 'SESSION') = (discipline is not null)),
   check (grip is null or type = 'HANG'),
@@ -66,11 +72,12 @@ create trigger library_rename after update of name on public.exercise_library
   for each row when (old.name is distinct from new.name) execute function public.library_rename();
 
 -- ---------------------------------------------------------------- search
--- Other people's visible entries. Every word must match the name or description;
+-- Other people's visible entries. Every word must match the name, focus or description;
 -- punctuation is ignored, so "pullups" finds "Weighted pull-ups". RLS hides private profiles.
 create function public.search_exercises(q text default '')
 returns table (id uuid, user_id uuid, owner_name text, name text, movement_key text, type text,
-               discipline text, grip text, description text, image_path text, climbers int, mine boolean)
+               discipline text, grip text, description text, image_path text,
+               icon text, color text, focus text[], climbers int, mine boolean)
 language sql stable security invoker set search_path = '' as $$
   with words as (
     select regexp_replace(w, '[^[:alnum:]]', '', 'g') as w
@@ -78,6 +85,7 @@ language sql stable security invoker set search_path = '' as $$
   )
   select l.id, l.user_id, coalesce(nullif(p.display_name, ''), 'Climber'), l.name, l.movement_key, l.type,
          l.discipline, l.grip, l.description, l.image_path,
+         l.icon, l.color, l.focus,
          (select count(*)::int from public.exercise_library o
            where o.movement_key = l.movement_key and o.type = l.type and o.grip is not distinct from l.grip),
          exists (select 1 from public.exercise_library m
@@ -90,7 +98,7 @@ language sql stable security invoker set search_path = '' as $$
        select 1 from words
         where words.w <> ''
           and position(words.w in regexp_replace(
-                lower(concat_ws(' ', l.name, l.grip, l.description)), '[^[:alnum:]]', '', 'g')) = 0)
+                lower(concat_ws(' ', l.name, l.grip, array_to_string(l.focus, ' '), l.description)), '[^[:alnum:]]', '', 'g')) = 0)
    order by (l.description is not null or l.image_path is not null) desc, l.created_at desc
    limit 50
 $$;
@@ -118,3 +126,29 @@ create policy exercise_images_insert on storage.objects for insert to authentica
   with check (bucket_id = 'exercise-images' and split_part(name, '/', 1) = auth.uid()::text);
 create policy exercise_images_delete on storage.objects for delete to authenticated
   using (bucket_id = 'exercise-images' and split_part(name, '/', 1) = auth.uid()::text);
+
+-- ---------------------------------------------------------------- feed: the exercise's icon
+create or replace view public.feed with (security_invoker = true) as
+  select 'log'::text as kind, l.id, l.user_id, pr.display_name, l.logged_at as at,
+         e.name as title, w.type, l.rpe, l.note,
+         l.actual_sets, l.actual_reps, l.actual_seconds, l.actual_added_kg, l.actual_edge_mm,
+         l.actual_minutes, l.actual_on_s, l.actual_off_s, l.actual_reps_per_set,
+         w.target_sets, w.target_reps, w.target_seconds, w.target_added_kg, w.target_edge_mm,
+         w.target_minutes, w.target_on_s, w.target_off_s, w.target_reps_per_set,
+         null::text as grade, null::text as style, e.discipline,
+         e.movement_key, lib.icon, lib.color
+    from public.logs l
+    join public.week_items w on w.id = l.week_item_id
+    join public.exercises e on e.id = l.exercise_id
+    join public.profiles pr on pr.id = l.user_id
+    left join public.exercise_library lib on lib.id = e.library_id
+   where l.done
+  union all
+  select 'achievement', a.id, a.user_id, pr.display_name, a.created_at,
+         a.name, null, null, a.note,
+         null, null, null, null, null, null, null, null, null,
+         null, null, null, null, null, null, null, null, null,
+         a.grade, a.style, a.discipline,
+         null, null, null
+    from public.achievements a
+    join public.profiles pr on pr.id = a.user_id;

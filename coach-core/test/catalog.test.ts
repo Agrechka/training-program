@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { CATALOG } from '../src/index.ts';
+
+describe('catalog', () => {
+  it('has one entry per exercise identity', () => {
+    const ids = CATALOG.map((e) => [e.movement_key, e.type, e.grip].join('|'));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it.each(CATALOG)('$name is complete and its text matches its target', (e) => {
+    expect(e.movement_key).toMatch(/^[a-z0-9-]+$/);
+    expect(e.grip !== null).toBe(e.type === 'HANG');
+    expect(e.discipline !== null).toBe(e.type === 'SESSION');
+    expect(e.focus.length).toBeGreaterThan(0);
+    expect(e.description.length).toBeLessThanOrEqual(2000);
+    expect(e.description).toContain(`RPE ${e.rpe}`);
+    if (e.target.sets) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.reps_per_set ?? e.target.reps}`);
+    if (e.target.on_s) expect(e.description).toContain(`${e.target.on_s} s each`);
+    if (e.target.off_s) expect(e.description).toContain(`Rest ${e.target.off_s} s`);
+  });
+});

@@ -50,6 +50,8 @@ export function formatTarget(type: ExType, v: Values): string {
       return `${v.sets ?? '?'}×${v.reps ?? '?'}${kg}`;
     case 'HANG': {
       const edge = v.edge_mm ? ` @${v.edge_mm}mm` : '';
+      // Long rests: separate hangs, not repeaters.
+      if (v.on_s != null && (v.off_s ?? 0) >= 20) return `${v.sets}×${v.reps_per_set}×${v.on_s}s${kg}${edge}`;
       if (v.on_s != null) return `${v.on_s}/${v.off_s}s ×${v.reps_per_set} ×${v.sets}${kg}${edge}`;
       return `${v.sets ?? '?'}×${v.seconds ?? '?'}s${kg}${edge}`;
     }

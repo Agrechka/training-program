@@ -1,13 +1,16 @@
 <script lang="ts">
   import type { Values } from 'coach-core';
-  import { saveLog, clearLog, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
-  import ExerciseInfo from './ExerciseInfo.svelte';
+  import { saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import ExerciseIcon from './ExerciseIcon.svelte';
+  import ExerciseInfo from './ExerciseInfo.svelte';
+  import Icon from './Icon.svelte';
 
   let { week, item, exercise, lastNote }: { week: Week; item: Item; exercise: Exercise; lastNote?: string } = $props();
 
   const log = $derived(week.logs[item.id]);
   let open = $state(false);
+  let details = $state(false);
   let actual = $state<Values>({});
   let rpe = $state<number | null>(null);
   let note = $state('');
@@ -15,6 +18,7 @@
 
   function expand() {
     open = !open;
+    details = false;
     if (open) {
       actual = { ...item.target, ...(log?.actual ?? {}) };
       rpe = log?.rpe ?? null;
@@ -23,11 +27,11 @@
     }
   }
 
-  // One tap: done, with the targets as actuals.
+  // Without details, one tap on the RPE logs the target as done.
   function tap(r: number) {
-    void saveLog(week, { week_item_id: item.id, done: true, rpe: r, actual: { ...item.target }, note: log?.note ?? null, flexibility: log?.flexibility ?? null });
+    rpe = r;
+    if (!details) save();
   }
-
   function save() {
     if (rpe == null) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility });
@@ -44,84 +48,88 @@
 
   const isSession = $derived(exercise.type === 'SESSION');
   const fields = $derived(fieldsFor(exercise.type, item.target));
+  const sub = $derived([
+    formatTarget(exercise.type, log?.done ? { ...item.target, ...log.actual } : item.target),
+    exercise.sessions_per_week > 1 ? `${item.session_no}/${exercise.sessions_per_week}` : '',
+  ].filter(Boolean).join(' · '));
 </script>
 
-<div class="card" class:logged={log?.done} class:skipped={log && !log.done}>
+<div class="card" class:skipped={log && !log.done}>
   <button class="body" onclick={expand} aria-expanded={open}>
-    <div class="spread">
+    <ExerciseIcon of={{ ...exercise, ...exercise.library }} />
+    <span class="text">
       <strong>{exercise.name}</strong>
-      <span class="row">
-        {#if exercise.sessions_per_week > 1}<span class="tag">{item.session_no}/{exercise.sessions_per_week}</span>{/if}
-        <span class="tag">{exercise.type}</span>
-        {#if log?.pending}<span class="tag" title="Waiting to sync">⏳</span>{/if}
-      </span>
-    </div>
-    <div class="target">{formatTarget(exercise.type, item.target)}</div>
-    <div class="muted">{exercise.coach_enabled ? item.reason ?? '' : 'coach off'}</div>
-    {#if lastNote}<div class="muted note">last week: {lastNote}</div>{/if}
-    {#if log && !log.done}<div class="muted">skipped</div>{/if}
-    {#if log?.note && !open}<div class="muted note">“{log.note}”</div>{/if}
+      <span class="muted">{sub}</span>
+    </span>
+    {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
+    {#if log?.done}<span class="rpe">RPE {log.rpe}</span>
+    {:else if log}<span class="muted">skipped</span>
+    {:else}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
 
-  {#if !open}
-    <div class="chips" role="group" aria-label="RPE">
-      {#each Array.from({ length: 10 }, (_, i) => i + 1) as r}
-        <button class="chip" class:on={log?.done && log.rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`}>{r}</button>
-      {/each}
-    </div>
-  {:else}
+  {#if open}
     <div class="edit">
+      {#if exercise.coach_enabled && item.reason}<p class="muted">{item.reason}</p>{/if}
+      {#if lastNote}<p class="muted">Last week: {lastNote}</p>{/if}
       <ExerciseInfo name={exercise.name} {...exercise.library} />
-      {#if exercise.library_id}
-        <button class="link" onclick={() => (location.hash = `/exercise/${exercise.library_id}`)}>
-          {exercise.library?.description || exercise.library?.image_path ? 'Edit description or image' : '+ Description or image'}
-        </button>
-      {/if}
-      <div class="row">
-        {#each fields as f}
-          <span>
-            <label for={`${item.id}-${f}`}>{LABEL[f]}</label>
-            <input id={`${item.id}-${f}`} type="number" inputmode="decimal" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1} min="0"
-              value={actual[f] ?? ''} oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value; actual[f] = v === '' ? null : Number(v); }} />
-          </span>
-        {/each}
-      </div>
-      <label for={`${item.id}-rpe`}>RPE</label>
-      <div class="chips" id={`${item.id}-rpe`}>
+
+      <div class="spread"><span class="muted">How hard was it?</span><span class="muted">RPE</span></div>
+      <div class="chips" role="group" aria-label="RPE">
         {#each Array.from({ length: 10 }, (_, i) => i + 1) as r}
-          <button class="chip" class:on={rpe === r} onclick={() => (rpe = r)}>{r}</button>
+          <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
         {/each}
       </div>
-      {#if exercise.type === 'TIMED'}
-        <label for={`${item.id}-flex`}>How flexible did you feel? (1 stiff – 5 loose)</label>
-        <div class="chips five" id={`${item.id}-flex`}>
-          {#each [1, 2, 3, 4, 5] as f}
-            <button class="chip" class:on={flexibility === f} onclick={() => (flexibility = f)}>{f}</button>
+
+      {#if details}
+        <div class="row">
+          {#each fields as f}
+            <span>
+              <label for={`${item.id}-${f}`}>{LABEL[f]}</label>
+              <input id={`${item.id}-${f}`} type="number" inputmode="decimal" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1} min="0"
+                value={actual[f] ?? ''} oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value; actual[f] = v === '' ? null : Number(v); }} />
+            </span>
           {/each}
         </div>
+        {#if exercise.type === 'TIMED'}
+          <label for={`${item.id}-flex`}>Flexibility (1 stiff, 5 loose)</label>
+          <div class="chips five" id={`${item.id}-flex`}>
+            {#each [1, 2, 3, 4, 5] as f}
+              <button class="chip" class:on={flexibility === f} onclick={() => (flexibility = f)}>{f}</button>
+            {/each}
+          </div>
+        {/if}
+        <label for={`${item.id}-note`}>{isSession ? 'Session comment' : 'Note'}</label>
+        <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
+        <div class="row actions"><button class="primary" disabled={rpe == null} onclick={save}>Save</button></div>
+      {:else if log?.note}
+        <p class="muted">“{log.note}”</p>
       {/if}
-      <label for={`${item.id}-note`}>{isSession ? 'Session comment' : 'Note'}</label>
-      <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}
-        placeholder={isSession ? 'Projected the 7C, fell at the last move twice' : 'Anything the coach should know'}></textarea>
-      <div class="row" style="margin-top:10px">
-        <button class="primary" disabled={rpe == null} onclick={save}>Save</button>
-        <button onclick={skip}>Skipped</button>
-        {#if log}<button class="link" onclick={clear}>Clear log</button>{/if}
-        <button class="link" onclick={() => (open = false)}>Cancel</button>
+      <div class="row actions">
+        {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add comment' : 'Numbers & note'}</button>{/if}
+        <button class="link" onclick={skip}>Skip</button>
+        {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
+        {#if exercise.library_id}
+          <button class="link edit-ex" aria-label={`Edit ${exercise.name}`} title="Edit exercise"
+            onclick={() => (location.hash = `/exercise/${exercise.library_id}`)}><Icon name="pencil" size={18} /></button>
+        {/if}
       </div>
     </div>
   {/if}
 </div>
 
 <style>
-  .body { all: unset; display: block; width: 100%; cursor: pointer; }
-  .target { font-size: 20px; font-weight: 600; margin: 4px 0 2px; }
-  .note { font-style: italic; }
-  .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 10px; }
-  .chip { padding: 0; min-height: 36px; border-radius: 8px; font-size: 15px; }
-  .chip.on { background: var(--accent); color: #1a1a1a; font-weight: 700; }
-  .logged { outline: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); }
-  .skipped { opacity: 0.7; }
-  .edit { margin-top: 8px; }
+  .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; cursor: pointer; border-radius: 12px; }
+  .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .text strong { font-weight: 500; }
+  .rpe { background: var(--green); border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .todo { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; flex: none; margin-right: 4px; }
+  .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }
   .chips.five { grid-template-columns: repeat(5, 1fr); }
+  .chip { padding: 0; min-height: 44px; border-radius: 10px; font-size: 15px; }
+  .chip.on { background: var(--text); color: #fff; }
+  .skipped { opacity: 0.6; }
+  .edit { margin-top: 12px; }
+  .actions { margin-top: 12px; gap: 16px; }
+  .edit-ex { margin-left: auto; }
 </style>

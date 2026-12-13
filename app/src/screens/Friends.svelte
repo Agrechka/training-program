@@ -3,6 +3,7 @@
   import { me } from '../lib/data.svelte.ts';
   import { commentsFor, feed, people, type Comment, type FeedItem, type Profile } from '../lib/social.ts';
   import { formatTarget } from '../lib/values.ts';
+  import ExerciseIcon from './ExerciseIcon.svelte';
   import Nav from './Nav.svelte';
   import Comments from './Comments.svelte';
 
@@ -46,23 +47,29 @@
       {/each}
     </div>
   {:else}
-    <p class="muted">No public friends yet. Friends you invite appear here once they make their profile public.</p>
+    <p class="muted">No public friends yet.</p>
   {/if}
 
   {#each items as it (it.kind + it.id)}
     <div class="card">
-      <div class="spread">
-        <button class="link who" onclick={() => (location.hash = it.user_id === myId ? '/profile' : `/person/${it.user_id}`)}>
-          {it.user_id === myId ? 'You' : it.display_name || 'Climber'}
-        </button>
-        <span class="muted">{when(it.at)}</span>
+      <div class="item">
+        <ExerciseIcon of={it} trophy={it.kind === 'achievement'} />
+        <div class="text">
+          <strong>{it.title}</strong>
+          <span class="muted">
+            <button class="link who" onclick={() => (location.hash = it.user_id === myId ? '/profile' : `/person/${it.user_id}`)}>{it.user_id === myId ? 'You' : it.display_name || 'Climber'}</button>
+            · {when(it.at)}
+          </span>
+        </div>
+        <div class="right">
+          {#if it.kind === 'achievement'}
+            <strong>{it.grade}</strong><span class="muted">{it.style}</span>
+          {:else}
+            <span>{it.type ? formatTarget(it.type, { ...it.target, ...it.actual }) : ''}</span>
+            {#if it.rpe}<span class="muted">RPE {it.rpe}</span>{/if}
+          {/if}
+        </div>
       </div>
-      {#if it.kind === 'achievement'}
-        <div>🏆 sent <strong>{it.title}</strong> {it.grade} <span class="muted">({it.style}, {it.discipline})</span></div>
-      {:else}
-        <div><strong>{it.title}</strong> {it.type ? formatTarget(it.type, { ...it.target, ...it.actual }) : ''}
-          {#if it.rpe}<span class="muted">· RPE {it.rpe}</span>{/if}</div>
-      {/if}
       {#if it.note}<div class="muted">“{it.note}”</div>{/if}
       <Comments target={it.kind === 'log' ? { log_id: it.id } : { achievement_id: it.id }} ownerId={it.user_id} {myId}
         bind:comments={comments[it.id]} />
@@ -75,5 +82,9 @@
 {/if}
 
 <style>
-  .who { color: var(--text); font-weight: 600; padding: 0; }
+  .item { display: flex; gap: 12px; align-items: center; }
+  .text { flex: 1; min-width: 0; }
+  .text strong, .right strong { display: block; font-weight: 500; }
+  .right { text-align: right; display: flex; flex-direction: column; font-size: 14px; max-width: 45%; }
+  .who { color: var(--text); padding: 0; font-size: 13px; }
 </style>

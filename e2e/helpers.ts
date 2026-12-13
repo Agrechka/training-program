@@ -28,7 +28,7 @@ export async function signUpWithBlock(page: Page, email: string, goal: string) {
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
   await page.getByRole('button', { name: 'Create a block' }).click();
-  await page.getByLabel('Goal of the block (required)').fill(goal);
+  await page.getByLabel('Goal of the block').fill(goal);
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
 }

@@ -11,22 +11,31 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await signUpWithBlock(bob, `bob-lib+${t}@example.com`, 'Goal');
   sql(`update public.profiles set visibility = 'public', display_name = 'Libby ${t}' where id = (select id from auth.users where email = 'alice-lib+${t}@example.com')`);
 
-  // Alice describes an exercise of her block from its card, with an image.
+  const shot = (p: typeof alice, name: string) => p.screenshot({ path: `test-results/${name}.png` });
+  await shot(alice, 'week');
+
+  // Alice gives an exercise of her block an icon, a colour, a focus, a description and an image.
   const card = alice.locator('.card', { hasText: 'Weighted pull-ups' });
-  await card.getByRole('button', { name: /Weighted pull-ups/ }).click();
-  await card.getByRole('button', { name: '+ Description or image' }).click();
+  await card.locator('button.body').click();
+  await shot(alice, 'week-open');
+  await card.getByRole('button', { name: 'Edit Weighted pull-ups' }).click();
+  await alice.getByRole('button', { name: 'Choose icon' }).click();
+  await expect(alice.getByRole('group', { name: 'Icons' }).getByRole('button')).toHaveCount(40);
+  await alice.getByRole('button', { name: 'One-arm pull-up', exact: true }).click();
+  await alice.getByRole('button', { name: 'red', exact: true }).click();
+  await shot(alice, 'form');
+  await alice.getByRole('button', { name: 'Pull', exact: true }).click();
   await alice.getByLabel('Description').fill(`Pause at the top ${t}`);
   await alice.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await alice.screenshot() });
   await expect(alice.getByAltText('How to do Weighted pull-ups')).toBeVisible();
   await alice.getByRole('button', { name: 'Save', exact: true }).click();
-  await card.getByRole('button', { name: /Weighted pull-ups/ }).click();
+  await card.locator('button.body').click();
   await expect(card.getByText(`Pause at the top ${t}`)).toBeVisible();
   await expect(card.getByAltText('How to do Weighted pull-ups')).toBeVisible();
+  expect(sql(`select icon, color, focus from public.exercise_library where description = 'Pause at the top ${t}'`)).toBe('one-arm-pull-up|red|{pull}');
 
-  // And creates one that isn't in a block.
+  // And creates one that isn't in a block; icon and focus are optional.
   await alice.getByRole('button', { name: 'Exercises' }).click();
-  await expect(alice.getByRole('button', { name: '+ New exercise' })).toBeVisible();
-  await expect(alice.locator('.card', { hasText: 'Max hangs' })).toBeVisible();
   await alice.getByRole('button', { name: '+ New exercise' }).click();
   await alice.getByLabel('Name').fill(`Dragon flag ${t}`);
   await alice.getByLabel('Description').fill('Slow on the way down');
@@ -34,46 +43,63 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await alice.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(alice.locator('.card', { hasText: `Dragon flag ${t}` })).toBeVisible();
 
-  // Bob finds it, copies it, and keeps it after Alice goes private.
+  // Bob adds a recommended exercise.
   await bob.getByRole('button', { name: 'Exercises' }).click();
   await bob.getByRole('button', { name: 'Search exercises' }).click();
+  const preset = bob.locator('.card', { hasText: 'Open-hand max dead hangs' });
+  await preset.locator('button.body').click();
+  await expect(preset.getByText(/RPE 8 · 3 sets of 3 hangs/)).toBeVisible();
+  await shot(bob, 'search');
+  await preset.getByRole('button', { name: 'Add Open-hand max dead hangs to my exercises' }).click();
+  await expect(preset.getByLabel('In my exercises')).toBeVisible();
+
+  // He finds Alice's, copies it, and keeps it after she goes private.
   await bob.getByLabel('Search exercises').fill(`pause ${t}`);
-  await expect(bob.locator('.card', { hasText: `Pause at the top ${t}` }).getByText('✓ In my exercises')).toBeVisible();
+  await expect(bob.locator('.card')).toHaveCount(1);
+  await expect(bob.locator('.card', { hasText: 'Weighted pull-ups' }).getByLabel('In my exercises')).toBeVisible();
   await bob.getByLabel('Search exercises').fill(`dragonflag ${t}`);
   await expect(bob.locator('.card')).toHaveCount(1);
   const hit = bob.locator('.card', { hasText: `Dragon flag ${t}` });
-  await expect(hit.getByAltText(`How to do Dragon flag ${t}`)).toBeVisible();
-  await bob.screenshot({ path: 'test-results/search.png' });
-  await hit.getByRole('button', { name: '+ Add to my exercises' }).click();
-  await expect(hit.getByText('✓ In my exercises')).toBeVisible();
+  await hit.getByRole('button', { name: `Add Dragon flag ${t} to my exercises` }).click();
+  await expect(hit.getByLabel('In my exercises')).toBeVisible();
+  await hit.locator('button.body').click();
   await expect(hit.getByText('2 climbers do this')).toBeVisible();
+  await expect(hit.getByAltText(`How to do Dragon flag ${t}`)).toBeVisible();
   sql(`update public.profiles set visibility = 'private' where display_name = 'Libby ${t}'`);
   await bob.getByRole('button', { name: 'My exercises' }).click();
-  const mine = bob.locator('.card', { hasText: `Dragon flag ${t}` });
-  await expect(mine.getByText('Slow on the way down')).toBeVisible();
-  await expect(mine.getByAltText(`How to do Dragon flag ${t}`)).toBeVisible();
-  await bob.screenshot({ path: 'test-results/mine.png' });
+  await expect(bob.locator('.card', { hasText: 'Open-hand max dead hangs' })).toBeVisible();
+  await shot(bob, 'mine');
+  await bob.locator('.card', { hasText: `Dragon flag ${t}` }).locator('button').click();
+  await expect(bob.getByLabel('Description')).toHaveValue('Slow on the way down');
+  await expect(bob.getByAltText(`How to do Dragon flag ${t}`)).toBeVisible();
 
-  // Bob's next block can use it.
+  // Bob's next block uses it, and a recommended exercise he didn't have yet.
   sql(`update public.programs set status = 'completed', completed_at = now() where user_id = (select id from auth.users where email = 'bob-lib+${t}@example.com')`);
   await bob.goto('/#/editor');
   await bob.reload();
-  await bob.getByLabel('Add from my exercises').selectOption({ label: `Dragon flag ${t} (Reps)` });
-  await bob.getByLabel('Goal of the block (required)').fill('Core');
+  const choose = bob.getByLabel('Choose an exercise');
+  await choose.selectOption({ label: `Dragon flag ${t} (Reps)` });
+  await choose.selectOption({ label: 'Assisted 1-arm pull-ups' });
+  await choose.selectOption({ label: 'Open-hand max dead hangs (Hang · open hand)' });
+  await expect(bob.getByLabel('Exercise name').last()).toHaveValue('Open-hand max dead hangs');
+  await shot(bob, 'editor');
+  await bob.getByLabel('Goal of the block').fill('Core');
   await bob.getByRole('button', { name: 'Start block' }).click();
+  await expect(bob.locator('.card', { hasText: 'Open-hand max dead hangs' }).getByText('3×3×7s @20mm')).toBeVisible();
+  // Progress there is a thinner band, not kilos: the trainer stays off.
+  expect(sql(`select e.coach_enabled from public.exercises e join public.programs p on p.id = e.program_id join auth.users u on u.id = p.user_id
+              where u.email = 'bob-lib+${t}@example.com' and e.movement_key = 'assisted-one-arm-pull-up'`)).toBe('f');
   const used = bob.locator('.card', { hasText: `Dragon flag ${t}` });
-  await used.getByRole('button', { name: /Dragon flag/ }).click();
+  await used.locator('button.body').click();
   await expect(used.getByText('Slow on the way down')).toBeVisible();
-  await bob.locator('.card', { hasText: `Dragon flag ${t}` }).screenshot({ path: 'test-results/card.png' });
 
   // Deleting removes the entry but not the block exercise.
-  await used.getByRole('button', { name: 'Edit description or image' }).click();
+  await used.getByRole('button', { name: `Edit Dragon flag ${t}` }).click();
   await bob.getByRole('button', { name: 'Delete', exact: true }).click();
   await bob.getByRole('button', { name: 'Delete exercise' }).click();
   await expect(used).toBeVisible();
   await bob.getByRole('button', { name: 'Exercises' }).click();
   await expect(bob.getByRole('button', { name: '+ New exercise' })).toBeVisible();
-  await expect(bob.locator('.card', { hasText: 'Max hangs' })).toBeVisible();
   await expect(used).toHaveCount(0);
   expect(errors).toEqual([]);
 });

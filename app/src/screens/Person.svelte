@@ -4,6 +4,7 @@
   import { me, supabase } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
   import { formatTarget } from '../lib/values.ts';
+  import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Comments from './Comments.svelte';
 
@@ -40,16 +41,17 @@
 {:else if week}
   <h1>{name}</h1>
   {#if week.program}
-    <span class="tag">{THEME_LABEL[week.program.theme].toUpperCase()}</span>
+    <span class="tag">{THEME_LABEL[week.program.theme]}</span>
     <p><strong>Goal:</strong> {week.program.goal}</p>
     <p class="muted">{week.program.name} · week {week.weekNo} of {week.program.weeks}</p>
     {#each week.items as it (it.id)}
       <div class="card">
-        <div class="spread">
-          <strong>{it.name}</strong>
-          <span class="muted">{it.log ? (it.log.done ? `✓ RPE ${it.log.rpe}` : 'skipped') : 'not yet'}</span>
+        <div class="row" style="flex-wrap:nowrap;gap:12px">
+          <ExerciseIcon of={{ ...it, ...it.library }} />
+          <div style="flex:1;min-width:0"><strong>{it.name}</strong>
+            <div class="muted">{formatTarget(it.type, { ...it.target, ...(it.log?.actual ?? {}) })}</div></div>
+          <span class="muted">{it.log ? (it.log.done ? `RPE ${it.log.rpe}` : 'skipped') : ''}</span>
         </div>
-        <div>{formatTarget(it.type, { ...it.target, ...(it.log?.actual ?? {}) })}</div>
         {#if it.session_no === 1 && (it.library?.description || it.library?.image_path)}
           <details>
             <summary class="muted">How to</summary>

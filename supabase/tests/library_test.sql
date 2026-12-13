@@ -1,8 +1,10 @@
 -- pgTAP: exercise library, search, images.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(28);
 
+-- Ignore whatever is already in the local database (rolled back at the end).
+update public.profiles set visibility = 'private';
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'bob@example.com'),
@@ -43,6 +45,12 @@ select lives_ok($$ insert into storage.objects (bucket_id, name) values ('exerci
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('exercise-images', '22222222-2222-2222-2222-222222222222/b.jpg') $$,
   '42501', null, 'but not to Bob''s');
 
+update public.exercise_library set icon = 'weighted-pull-up', color = 'blue', focus = '{pull,strength}' where movement_key = 'weighted-pullup';
+select throws_ok($$ update public.exercise_library set color = 'pink' $$, '23514', null, 'only the four colours');
+select throws_ok($$ update public.exercise_library set focus = '{juggling}' $$, '23514', null, 'only known focuses');
+insert into public.logs (week_item_id, rpe) select w.id, 7 from public.week_items w join public.programs p on p.id = w.program_id where p.status = 'active';
+select is((select icon || ':' || color from public.feed where kind = 'log'), 'weighted-pull-up:blue', 'the feed shows the exercise''s icon');
+
 -- ---- Bob (private)
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 insert into public.exercise_library (name, movement_key, type, description) values
@@ -55,6 +63,7 @@ select is((select count(*)::int from public.search_exercises()), 3, 'empty searc
 select is((select owner_name || ':' || name from public.search_exercises('PULLUPS')), 'Alice:Heavy pull-ups', 'punctuation and case are ignored');
 select is((select count(*)::int from public.search_exercises('lock-off heavy')), 1, 'every word may match name or description');
 select is((select count(*)::int from public.search_exercises('heavy banana')), 0, 'all words must match');
+select is((select name || ':' || icon from public.search_exercises('pull strength')), 'Heavy pull-ups:weighted-pull-up', 'search matches what an exercise trains');
 select is((select count(*)::int from public.search_exercises('secret')), 0, 'private descriptions are not searchable');
 select is((select count(*)::int from public.search_exercises('100%')), 1, 'wildcard characters are plain text');
 select is((select climbers from public.search_exercises('heavy')), 1, 'the climber count leaves out private people');

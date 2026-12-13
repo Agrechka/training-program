@@ -1,99 +1,136 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { copyExercise, kindOf, myExercises, searchExercises, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
+  import { addFromCatalog, copyExercise, isSame, myExercises, searchExercises, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
+  import Icon from './Icon.svelte';
   import Nav from './Nav.svelte';
 
   let { tab }: { tab: 'mine' | 'search' } = $props();
   let mine = $state<LibraryExercise[] | null>(null);
   let found = $state<FoundExercise[] | null>(null);
   let q = $state('');
-  let copying = $state('');
+  let opened = $state('');
+  let busy = $state(false);
   let error = $state('');
 
-  onMount(async () => {
-    if (tab === 'search') return search();
+  onMount(() => void attempt(async () => {
+    await Promise.all([loadMine(), tab === 'search' ? search() : null]);
+  }));
+
+  async function attempt(f: () => Promise<unknown>) {
+    error = '';
     try {
-      mine = await myExercises();
+      await f();
     } catch (e) {
       error = (e as Error).message;
     }
-  });
+  }
+  const loadMine = async () => { mine = await myExercises(); };
 
   let timer: ReturnType<typeof setTimeout>;
   let run = 0;
   async function search() {
     const n = ++run;
-    error = '';
-    try {
-      const r = await searchExercises(q);
-      if (n === run) found = r; // ignore answers to older queries
-    } catch (e) {
-      if (n === run) error = (e as Error).message;
-    }
+    const r = await searchExercises(q);
+    if (n === run) found = r; // ignore answers to older queries
   }
   function typed() {
     clearTimeout(timer);
-    timer = setTimeout(search, 250);
+    timer = setTimeout(() => void attempt(search), 250);
   }
 
-  async function copy(e: FoundExercise) {
-    copying = e.id;
-    error = '';
-    try {
-      await copyExercise(e);
-      await search();
-    } catch (err) {
-      error = (err as Error).message;
-    }
-    copying = '';
+  const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const recommended = $derived(CATALOG.filter((e) => {
+    const text = bare([e.name, ...e.focus.map((f) => FOCUS_LABEL[f]), e.description].join(' '));
+    return q.split(/\s+/).every((w) => text.includes(bare(w)));
+  }));
+  /** I have it, with its description: nothing left to add. */
+  const have = (e: CatalogExercise) => mine?.some((m) => isSame(m, e) && m.description) ?? false;
+
+  async function add(f: () => Promise<unknown>) {
+    busy = true;
+    await attempt(async () => {
+      await f();
+      await Promise.all([loadMine(), search()]);
+    });
+    busy = false;
   }
 </script>
 
+{#snippet result(key: string, e: CatalogExercise | FoundExercise, sub: string, owned: boolean, image: string | null, act: () => void)}
+  <div class="card">
+    <div class="item">
+      <button class="body" aria-expanded={opened === key} onclick={() => (opened = opened === key ? '' : key)}>
+        <ExerciseIcon of={e} />
+        <span class="text"><strong>{e.name}</strong><span class="muted">{sub}</span></span>
+      </button>
+      {#if owned}
+        <span class="have" role="img" aria-label="In my exercises" title="In my exercises"><Icon name="check" /></span>
+      {:else}
+        <button class="icon plus" disabled={busy} onclick={act} aria-label={`Add ${e.name} to my exercises`} title="Add to my exercises"><Icon name="plus" /></button>
+      {/if}
+    </div>
+    {#if opened === key}
+      {#if 'user_id' in e}
+        <p class="muted">By <button class="link" onclick={() => (location.hash = `/person/${e.user_id}`)}>{e.owner_name}</button>{e.climbers > 1 ? ` · ${e.climbers} climbers do this` : ''}</p>
+      {/if}
+      <ExerciseInfo name={e.name} description={e.description} image_path={image} />
+    {/if}
+  </div>
+{/snippet}
+
 <Nav current="exercises" />
-<div class="row tabs">
+<div class="tabs">
   <button class:on={tab === 'mine'} onclick={() => (location.hash = '/exercises')}>My exercises</button>
   <button class:on={tab === 'search'} onclick={() => (location.hash = '/exercises/search')}>Search exercises</button>
 </div>
 
 {#if tab === 'mine'}
-  <button onclick={() => (location.hash = '/exercise/new')}>+ New exercise</button>
   {#each mine ?? [] as e (e.id)}
     <div class="card">
-      <div class="spread">
-        <strong>{e.name}</strong>
-        <button class="link" onclick={() => (location.hash = `/exercise/${e.id}`)} aria-label={`Edit ${e.name}`}>Edit</button>
-      </div>
-      <div class="muted">{kindOf(e)}</div>
-      <ExerciseInfo name={e.name} description={e.description} image_path={e.image_path} />
+      <button class="body" onclick={() => (location.hash = `/exercise/${e.id}`)}>
+        <ExerciseIcon of={e} />
+        <span class="text"><strong>{e.name}</strong><span class="muted">{subtitle(e)}</span></span>
+      </button>
     </div>
-  {:else}
-    <p class="muted">{mine ? 'Nothing here yet. Exercises from your blocks show up here, or copy one from Search exercises.' : error ? '' : 'Loading…'}</p>
   {/each}
+  {#if mine}
+    <button class="wide" onclick={() => (location.hash = '/exercise/new')}>+ New exercise</button>
+  {:else if !error}
+    <p class="muted">Loading…</p>
+  {/if}
 {:else}
-  <input type="search" style="width:100%" placeholder="e.g. pull-ups, half crimp, core" bind:value={q} oninput={typed} aria-label="Search exercises" />
-  {#each found ?? [] as e (e.id)}
-    <div class="card">
-      <div class="spread">
-        <strong>{e.name}</strong>
-        <button class="link" onclick={() => (location.hash = `/person/${e.user_id}`)}>{e.owner_name}</button>
-      </div>
-      <div class="muted">{kindOf(e)}{e.climbers > 1 ? ` · ${e.climbers} climbers do this` : ''}</div>
-      <ExerciseInfo name={e.name} description={e.description} image_path={e.image_path} />
-      {#if e.mine}
-        <span class="muted">✓ In my exercises</span>
-      {:else}
-        <button disabled={copying !== ''} onclick={() => copy(e)}>+ Add to my exercises</button>
-      {/if}
-    </div>
-  {:else}
-    <p class="muted">{found ? (q.trim() ? 'No public exercise matches.' : 'No public exercises yet. They appear when friends make their profile public.') : error ? '' : 'Loading…'}</p>
-  {/each}
+  <div class="search"><Icon name="search" size={20} /><input type="search" placeholder="Pull-ups, fingers, legs…" bind:value={q} oninput={typed} aria-label="Search exercises" /></div>
+  {#if recommended.length}
+    <h2>Recommended</h2>
+    {#each recommended as e (e.name)}
+      {@render result(e.name, e, e.focus.map((f) => FOCUS_LABEL[f]).join(' · '), have(e), null, () => add(() => addFromCatalog(e)))}
+    {/each}
+  {/if}
+  {#if found?.length}
+    <h2>From climbers</h2>
+    {#each found as e (e.id)}
+      {@render result(e.id, e, `${subtitle(e)} · ${e.owner_name}`, e.mine, e.image_path, () => add(() => copyExercise(e)))}
+    {/each}
+  {:else if found && !recommended.length}
+    <p class="muted">Nothing found.</p>
+  {/if}
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
 
 <style>
-  .tabs { margin-bottom: 12px; gap: 6px; }
-  .tabs button { flex: 1; background: none; border-bottom: 2px solid transparent; border-radius: 0; }
-  .tabs button.on { border-bottom-color: var(--accent); font-weight: 600; }
+  .tabs { display: flex; background: var(--field); border-radius: 14px; padding: 4px; margin-bottom: 16px; }
+  .tabs button { flex: 1; background: none; color: var(--muted); padding: 8px; font-size: 14px; }
+  .tabs button.on { background: #fff; color: var(--text); box-shadow: var(--shadow); }
+  .item { display: flex; align-items: center; }
+  .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; flex: 1; min-width: 0; cursor: pointer; border-radius: 12px; }
+  .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  .text { min-width: 0; display: flex; flex-direction: column; }
+  .text strong { font-weight: 500; overflow-wrap: anywhere; }
+  .have { width: 44px; display: grid; place-items: center; color: #2e7d4f; flex: none; }
+  .search { position: relative; }
+  .search :global(svg) { position: absolute; left: 14px; top: 13px; color: var(--muted); pointer-events: none; }
+  .search input { padding-left: 42px; }
 </style>

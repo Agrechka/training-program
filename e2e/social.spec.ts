@@ -15,9 +15,10 @@ test('public friends see each other, comment; going private hides everything', a
   await alice.getByRole('button', { name: 'Save' }).click();
   await expect(alice.getByText('Saved')).toBeVisible();
   await alice.getByRole('button', { name: 'My week' }).click();
+  await alice.locator('.card', { hasText: 'Max hangs' }).first().locator('button.body').click();
   await alice.locator('.card', { hasText: 'Max hangs' }).first().getByRole('button', { name: 'RPE 7', exact: true }).click();
   await expect(alice.getByText(/waiting to sync/)).toHaveCount(0);
-  await alice.getByRole('button', { name: '+ Achievement' }).click();
+  await alice.getByRole('button', { name: 'Add achievement' }).click();
   await alice.getByLabel('Name').fill(`The Mandala ${t}`);
   await alice.getByLabel('Grade').fill('7C');
   await alice.getByRole('button', { name: 'Save' }).click();
@@ -36,7 +37,7 @@ test('public friends see each other, comment; going private hides everything', a
   await bob.getByRole('button', { name: `Alice ${t}` }).first().click();
   bob.on('pageerror', (e) => { throw e; });
   await expect(bob.getByText('Goal: Send my 7C project')).toBeVisible();
-  await expect(bob.locator('.card', { hasText: 'Max hangs' }).first().getByText('✓ RPE 7')).toBeVisible();
+  await expect(bob.locator('.card', { hasText: 'Max hangs' }).first().getByText('RPE 7')).toBeVisible();
 
   // Alice sees Bob's comment; Bob is private so Alice doesn't see his block.
   await alice.getByRole('button', { name: 'Friends' }).click();

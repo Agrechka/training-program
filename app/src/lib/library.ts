@@ -1,4 +1,4 @@
-import type { ExType, Values } from 'coach-core';
+import { CATALOG, FOCUS_LABEL, type CatalogExercise, type ExType, type Focus, type Values } from 'coach-core';
 import { me, supabase, type NewExercise } from './data.svelte.ts';
 import { slug } from './slug.ts';
 import { readValues } from './values.ts';
@@ -7,7 +7,7 @@ const BUCKET = 'exercise-images';
 
 export interface LibraryExercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null; grip: string | null;
-  description: string | null; image_path: string | null;
+  description: string | null; image_path: string | null; icon: string | null; color: string | null; focus: Focus[];
 }
 export interface FoundExercise extends LibraryExercise {
   user_id: string; owner_name: string; climbers: number; mine: boolean;
@@ -19,9 +19,16 @@ export const GRIP_LABEL: Record<string, string> = {
 };
 /** "Hang · half crimp" */
 export const kindOf = (e: Pick<LibraryExercise, 'type' | 'grip' | 'discipline'>) =>
-  [TYPE_LABEL[e.type], e.grip && GRIP_LABEL[e.grip]?.toLowerCase(), e.discipline].filter(Boolean).join(' · ');
+  [TYPE_LABEL[e.type], e.grip && GRIP_LABEL[e.grip]?.toLowerCase()].filter(Boolean).join(' · ');
+/** What it trains, or else what kind of exercise it is. */
+export const subtitle = (e: Pick<LibraryExercise, 'type' | 'grip' | 'discipline' | 'focus'>) =>
+  e.focus.length ? e.focus.map((f) => FOCUS_LABEL[f]).join(' · ') : kindOf(e);
 
-const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path';
+type Identity = Pick<LibraryExercise, 'movement_key' | 'type' | 'grip'>;
+export const isSame = (a: Identity, b: Identity) =>
+  a.movement_key === b.movement_key && a.type === b.type && a.grip === b.grip;
+
+const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path, icon, color, focus';
 
 export async function myExercises(): Promise<LibraryExercise[]> {
   const { data, error } = await supabase.from('exercise_library').select(COLS).eq('user_id', await me()).order('name');
@@ -42,12 +49,12 @@ export async function searchExercises(q: string): Promise<FoundExercise[]> {
   return (data ?? []) as FoundExercise[];
 }
 
-export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description'>;
+export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description' | 'icon' | 'color' | 'focus'>;
 
 /** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
 export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null) {
   const image_path = image ? await upload(image) : image;
-  const fields = { name: d.name.trim(), description: d.description?.trim() || null, ...(image_path !== undefined && { image_path }) };
+  const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, color: d.color, focus: d.focus, ...(image_path !== undefined && { image_path }) };
   const { error } = old
     ? await supabase.from('exercise_library').update(fields).eq('id', old.id)
     : await supabase.from('exercise_library').insert({ ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: slug(d.name) });
@@ -74,12 +81,32 @@ export async function copyExercise(e: FoundExercise) {
   }
   const { error } = await supabase.from('exercise_library').insert({
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
-    description: e.description, image_path,
+    description: e.description, image_path, icon: e.icon, color: e.color, focus: e.focus,
   });
   if (error) {
     if (image_path) await removeImage(image_path);
     throw error;
   }
+}
+
+/**
+ * Adds a recommended exercise to mine. If I already have it (from a block), only fills in what I left
+ * empty: my own name, description and icon win.
+ */
+export async function addFromCatalog(e: CatalogExercise): Promise<LibraryExercise> {
+  const old = (await myExercises()).find((m) => isSame(m, e));
+  const { data, error } = old
+    ? await supabase.from('exercise_library').update({
+        description: old.description ?? e.description,
+        ...(old.icon || old.color ? {} : { icon: e.icon, color: e.color }),
+        focus: old.focus.length ? old.focus : e.focus,
+      }).eq('id', old.id).select(COLS).single()
+    : await supabase.from('exercise_library').insert({
+        name: e.name, movement_key: e.movement_key, type: e.type, grip: e.grip, discipline: e.discipline,
+        description: e.description, icon: e.icon, color: e.color, focus: e.focus,
+      }).select(COLS).single();
+  if (error) throw error;
+  return data as LibraryExercise;
 }
 
 /** My library entry as a block exercise, starting from the last target I had for it. */
@@ -90,12 +117,13 @@ export async function asBlockExercise(e: LibraryExercise, fallback: Values): Pro
   const rows = (data ?? []) as unknown as {
     coach_enabled: boolean; sessions_per_week: number; programs: { created_at: string }; week_items: Record<string, unknown>[];
   }[];
+  const preset = CATALOG.find((c) => isSame(c, e));
   const last = rows.sort((a, b) => b.programs.created_at.localeCompare(a.programs.created_at))[0];
   const item = last?.week_items.sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
   return {
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
-    coach_enabled: last?.coach_enabled ?? true, sessions_per_week: last?.sessions_per_week ?? 1,
-    target: item ? readValues(item, 'target_') : fallback,
+    coach_enabled: last?.coach_enabled ?? preset?.coach ?? true, sessions_per_week: last?.sessions_per_week ?? 1,
+    target: item ? readValues(item, 'target_') : { ...(preset?.target ?? fallback) },
   };
 }
 

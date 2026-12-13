@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { supabase } from '../lib/data.svelte.ts';
   import { myProfile, updateProfile, achievementsOf, type Profile, type Achievement } from '../lib/social.ts';
+  import ExerciseIcon from './ExerciseIcon.svelte';
   import Nav from './Nav.svelte';
 
   let profile = $state<Profile | null>(null);
@@ -51,9 +52,9 @@
       <strong>Public profile</strong>
     </label>
     {#if isPublic}
-      <p class="muted">Everyone in the app (only people invited) can see your block, goal, weekly exercises, logs, notes and achievements, and comment on them. They can also search your exercises, and copy them with their description and image. Your weekly reviews stay private.</p>
+      <p class="muted">Everyone in the app can see and comment on your training, notes and achievements, and copy your exercises. Weekly reviews stay private.</p>
     {:else}
-      <p class="muted">Private: nobody else sees your plan, logs, exercises or achievements, nobody can comment on them, and you don’t appear in the Friends feed. You can still see and comment on public friends.</p>
+      <p class="muted">Only you can see your training.</p>
     {/if}
   </div>
   <div class="row">
@@ -62,10 +63,11 @@
   </div>
 
   <h2>My achievements</h2>
-  <button onclick={() => (location.hash = '/achievement')}>+ Add achievement</button>
   {#each achievements as a (a.id)}
     <div class="card">
-      🏆 <strong>{a.name}</strong> {a.grade} · {a.style} <span class="muted">· {a.discipline} · {a.date}</span>
+      <div class="row" style="flex-wrap:nowrap;gap:12px"><ExerciseIcon trophy />
+        <div style="flex:1;min-width:0"><strong>{a.name}</strong><div class="muted">{a.style} · {a.date}</div></div>
+        <strong>{a.grade}</strong></div>
       {#if a.note}<div class="muted">{a.note}</div>{/if}
     </div>
   {:else}

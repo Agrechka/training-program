@@ -4,3 +4,4 @@ export * from './suggest.ts';
 export * from './validate.ts';
 export * from './timeline.ts';
 export * from './stats.ts';
+export * from './catalog.ts';
