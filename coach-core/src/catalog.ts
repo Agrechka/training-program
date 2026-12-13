@@ -33,19 +33,20 @@ export interface CatalogExercise {
   description: string;
 }
 
-const maxHang = { sets: 3, reps_per_set: 3, on_s: 7, off_s: 53, added_kg: 0, edge_mm: 20 };
+// Full rest between single hangs: with short rests these would be repeaters.
+const maxHang = { sets: 3, reps_per_set: 3, on_s: 7, off_s: 180, added_kg: 0, edge_mm: 20 };
 const hangText = (grip: string) =>
-  `RPE 8 · 3 sets of 3 hangs · 7 s each\nStop about 3 s before you would fall.\nRest 53 s between hangs, 3–5 min between sets.\n\n${grip}\n\nToo easy? Add weight or use a smaller edge.\nToo hard? Use a bigger edge.`;
+  `RPE 8 · 3 sets of 3 hangs · 7 s each\nStop about 3 s before you would fall.\nRest 3 min after every hang.\n\n${grip}\n\nToo easy? Add weight or use a smaller edge.\nToo hard? Use a bigger edge.`;
 
 export const CATALOG: CatalogExercise[] = [
   {
-    id: 'half-crimp-hang', short: 'Short heavy hangs with fingers bent at 90°.',
+    id: 'half-crimp-hang', short: 'Heavy single hangs, fingers bent at 90°, full rest.',
     name: 'Half-crimp max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'half_crimp', discipline: null,
     focus: ['fingers', 'strength'], icon: 'half-crimp', color: 'blue', rpe: 8, target: maxHang, coach: true,
     description: hangText('Middle finger joints at about 90°, thumb off, shoulders engaged.'),
   },
   {
-    id: 'open-hand-hang', short: 'Short heavy hangs with open, relaxed fingers.',
+    id: 'open-hand-hang', short: 'Heavy single hangs, open fingers, full rest.',
     name: 'Open-hand max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'open_hand', discipline: null,
     focus: ['fingers', 'strength'], icon: 'open-hand', color: 'green', rpe: 8, target: maxHang, coach: true,
     description: hangText('Fingers open and relaxed over the edge, thumb off, shoulders engaged.'),
