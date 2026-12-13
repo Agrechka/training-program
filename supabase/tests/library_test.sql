@@ -30,7 +30,7 @@ select is((select count(*)::int from public.exercise_library), 3, 'each exercise
 select is((select count(*)::int from public.exercises e join public.exercise_library l on l.id = e.library_id
   and l.movement_key = e.movement_key and l.grip is not distinct from e.grip), 3, 'block exercises link to the right entry');
 select public.finish_block((select id from public.programs));
-select public.create_program('{"theme":"power","weeks":4,"exercises":[
+select public.create_program('{"theme":"strength","weeks":4,"exercises":[
   {"name":"Weighted pull-ups","movement_key":"weighted-pullup","type":"REPS","target":{"sets":3,"reps":4}}]}');
 select is((select count(*)::int from public.exercise_library), 3, 'a second block reuses the entry');
 

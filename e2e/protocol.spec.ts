@@ -77,10 +77,10 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await endBlock(page);
   await expect(page.getByText('Winter 2027')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-cycle.png' });
-  await page.getByRole('button', { name: 'Create the power block' }).click();
+  await page.getByRole('button', { name: 'Create a power block' }).click();
   await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'General fitness' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Strength', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Strength', exact: true })).toBeEnabled(); // again is fine
   const campus = async () => (await names()).some((n) => n.startsWith('Campus'));
   await expect.poll(campus).toBe(true);
   expect(await names()).not.toContain('Finger rolls');
@@ -98,7 +98,16 @@ test('bouldering skips power endurance, keeps my names and weights, and ends aft
   await signUpWithBlock(page, email, 'Old goal');
   const phase = (name: string) => expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await endBlock(page);
-  await page.getByRole('button', { name: 'Create the power block' }).click();
+  // Strength again is allowed, and so is skipping ahead; going back isn't.
+  for (const p of ['strength', 'power', 'power endurance', 'performance'])
+    await expect(page.getByRole('button', { name: `Create a ${p} block` })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Create a general fitness block' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Create a strength block' }).click();
+  await phase('Strength');
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await endBlock(page);
+  await expect(page.getByText('done 2×')).toBeVisible();
+  await page.getByRole('button', { name: 'Create a power block' }).click();
   await phase('Power');
   await expect(page.getByRole('button', { name: 'Power endurance (optional)' })).toBeEnabled();
   await expect(page.locator('[data-ex]', { hasText: 'Max hangs' }).or(page.locator('[data-ex]', { hasText: 'Open-hand' }))).toBeVisible();
@@ -107,13 +116,15 @@ test('bouldering skips power endurance, keeps my names and weights, and ends aft
 
   // Deleting a block brings its phase back; ending it doesn't.
   await endBlock(page, 'Delete block');
-  await page.getByRole('button', { name: 'Create the power block' }).click();
+  await page.getByRole('button', { name: 'Create a power block' }).click();
   await page.getByRole('button', { name: 'Start block' }).click();
   await endBlock(page);
-  await page.getByRole('button', { name: 'Create the performance block' }).click();
+  await page.getByRole('button', { name: 'Create a performance block' }).click();
   await page.getByRole('button', { name: 'Start block' }).click();
   await endBlock(page);
-  await expect(page.getByText('All blocks are done.')).toBeVisible();
+  await expect(page.getByText('Did you reach your goal?')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a performance block' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Create a power block' })).toBeDisabled();
   await page.getByRole('button', { name: 'End training program' }).click();
   await page.getByRole('button', { name: 'Yes, end training program' }).click();
 

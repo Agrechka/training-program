@@ -1,6 +1,6 @@
 <script lang="ts">
   // Between blocks: the training program, where it is, and the next step.
-  import { CLIMBING_LABEL, isOptional, nextPhase, PHASE_ORDER, THEME_LABEL } from 'coach-core';
+  import { CLIMBING_LABEL, isOptional, nextPhase, openPhases, PHASE_ORDER, THEME_LABEL } from 'coach-core';
   import type { Cycle } from '../lib/data.svelte.ts';
   import Danger from './Danger.svelte';
   import { finishCycle } from '../lib/data.svelte.ts';
@@ -9,7 +9,7 @@
   let { cycle }: { cycle: Cycle } = $props();
   const last = $derived(cycle.blocks.at(-1)?.theme ?? null);
   const next = $derived(nextPhase(last, cycle.climbing));
-  const phases = $derived(PHASE_ORDER.filter((t) => !isOptional(t, cycle.climbing) || cycle.blocks.some((b) => b.theme === t)));
+  const open = $derived(openPhases(last));
 </script>
 
 <section>
@@ -18,17 +18,23 @@
   <h1>{cycle.name}</h1>
   <p>Goal: {cycle.goal}</p>
 </section>
+<h2>{last ? 'Choose your next block' : 'Choose your first block'}</h2>
 <ol>
-  {#each phases as t}
-    {@const done = cycle.blocks.some((b) => b.theme === t)}
-    <li class:done class:next={t === next}><span class="dot">{#if done}<Icon name="check" size={16} />{/if}</span>{THEME_LABEL[t]}
-      {#if done}<span class="muted">done</span>{:else if t === next}<span class="muted">next</span>{/if}</li>
+  {#each PHASE_ORDER as t}
+    {@const times = cycle.blocks.filter((b) => b.theme === t).length}
+    <li class:done={times}>
+      <button disabled={!open.includes(t)} aria-label={`Create a ${THEME_LABEL[t].toLowerCase()} block`} onclick={() => (location.hash = `/editor/${t}`)}>
+        <span class="dot">{#if times}<Icon name="check" size={16} />{/if}</span>
+        <span class="name">{THEME_LABEL[t]}</span>
+        <span class="muted">{[times > 1 ? `done ${times}×` : times ? 'done' : '', t === next ? 'suggested' : isOptional(t, cycle.climbing) && !times ? 'optional' : ''].filter(Boolean).join(' · ')}</span>
+        {#if open.includes(t)}<Icon name="plus" size={20} />{/if}
+      </button>
+    </li>
   {/each}
 </ol>
-{#if next}
-  <button class="primary wide" onclick={() => (location.hash = '/editor')}>Create the {THEME_LABEL[next].toLowerCase()} block</button>
-{:else}
-  <p>All blocks are done. Did you reach your goal?</p>
+{#if last}<p class="muted">You can repeat a phase or skip ahead, but not go back.</p>{/if}
+{#if !next}
+  <p>Did you reach your goal?</p>
   <Danger actions={[{ label: 'End training program', ask: 'End it and start a new one? Your logs stay.', run: () => finishCycle(cycle) }]} />
 {/if}
 
@@ -38,11 +44,11 @@
   .top .icon { color: #fff; margin-right: -10px; }
   h1 { font-size: 20px; margin: 2px 0 4px; overflow-wrap: anywhere; }
   section p { font-size: 13px; color: #c9cbd3; margin: 0; overflow-wrap: anywhere; }
-  ol { list-style: none; padding: 0 6px; margin: 20px 0; display: grid; gap: 12px; }
-  li { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-  li.next { color: var(--text); font-weight: 500; }
-  li .muted { margin-left: auto; font-weight: 400; }
-  .dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #d5d6dc; display: grid; place-items: center; }
-  .next .dot { border-color: var(--text); }
+  ol { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+  li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; background: var(--card); box-shadow: var(--shadow); border-radius: 16px; text-align: left; }
+  li button:disabled { box-shadow: none; }
+  .name { flex: 1; }
+  li .muted { font-weight: 400; }
+  .dot { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #d5d6dc; display: grid; place-items: center; }
   .done .dot { background: var(--green); border-color: var(--green); color: var(--text); }
 </style>

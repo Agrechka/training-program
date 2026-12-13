@@ -26,15 +26,15 @@ test('public friends see each other, comment; going private hides everything', a
 
   // Bob (private) sees Alice in Friends and comments on her achievement.
   await bob.getByRole('button', { name: 'Friends' }).click();
-  await expect(bob.getByRole('button', { name: `Alice ${t}` }).first()).toBeVisible();
   const send = bob.locator('.card', { hasText: `The Mandala ${t}` });
   await send.getByRole('button', { name: /Comment/ }).click();
   await send.getByLabel('Comment').fill(`Huge! 🔥 ${t}`);
   await send.getByRole('button', { name: 'Send' }).click();
   await expect(send.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
 
-  // Bob opens Alice's profile: goal and this week's logged hang.
-  await bob.getByRole('button', { name: `Alice ${t}` }).first().click();
+  // Bob opens Alice's profile from the friends list: goal and this week's logged hang.
+  await bob.getByRole('button', { name: 'Friends', exact: true }).last().click();
+  await bob.locator('.friend', { hasText: `Alice ${t}` }).click();
   bob.on('pageerror', (e) => { throw e; });
   await expect(bob.getByText('Goal: Send my 7C project')).toBeVisible();
   await expect(bob.locator('.card', { hasText: 'Max hangs' }).first().getByText('RPE 7')).toBeVisible();
@@ -52,7 +52,9 @@ test('public friends see each other, comment; going private hides everything', a
   await expect(alice.getByText('Loading…')).toHaveCount(0);
   await expect(alice.locator('.card', { hasText: `The Mandala ${t}` })).toHaveCount(0);
   await expect(alice.getByText('Secret goal')).toHaveCount(0);
-  await expect(alice.locator('main > .row button', { hasText: 'Climber' })).toHaveCount(0);
+  await alice.goto('/#/friends/list');
+  await expect(alice.getByText('Loading…')).toHaveCount(0);
+  await expect(alice.locator('.friend', { hasText: /^Climber$/ })).toHaveCount(0);
   // She finds the comments on her week and on her achievement, and answers.
   await alice.getByRole('button', { name: 'My week' }).click();
   const mine = alice.locator('.card', { hasText: 'Weighted pull-ups' });

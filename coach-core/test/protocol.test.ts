@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProtocol, CLIMBING_LABEL, isOptional, laterPhases, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
+import { buildProtocol, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
 const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
@@ -79,13 +79,13 @@ describe('protocols', () => {
       expect(ids).toContain('weighted-pull-up'); // main exercises stay
     }
   });
-  it('phases only go forward, and end after performance', () => {
+  it('phases can repeat or go forward, never back', () => {
     expect(nextPhase(null)).toBe('general');
     expect(nextPhase('general')).toBe('strength');
     expect(nextPhase('performance')).toBeNull();
-    expect(laterPhases(null)).toHaveLength(5);
-    expect(laterPhases('strength')).toEqual(['power', 'power_endurance', 'performance']);
-    expect(laterPhases('performance')).toEqual([]);
+    expect(openPhases(null)).toHaveLength(5);
+    expect(openPhases('strength')).toEqual(['strength', 'power', 'power_endurance', 'performance']);
+    expect(openPhases('performance')).toEqual(['performance']);
     expect(Object.keys(PHASES)).toHaveLength(5);
   });
 });

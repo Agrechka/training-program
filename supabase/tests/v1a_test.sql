@@ -59,7 +59,7 @@ select is((select type from public.week_items where target_edge_mm = 20 limit 1)
 select throws_ok($$ select public.create_program('{"theme":"general","weeks":4}') $$,
   'P0001', 'This training program is already past that phase.', 'no general fitness after strength');
 select throws_ok($$ select public.create_program('{"theme":"strength","weeks":4}') $$,
-  'P0001', null, 'nor a second strength block');
+  '23505', null, 'a second strength block only once this one ended');
 select throws_ok($$ select public.create_program('{"theme":"power","weeks":40}') $$,
   '23514', null, 'a block has at most 12 weeks');
 select is((select count(*)::int from public.programs), 1, 'failed create_program leaves nothing behind');

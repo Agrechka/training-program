@@ -1,5 +1,5 @@
 -- A training program ("cycle" here, because the older table `programs` holds its blocks):
--- one name, one goal and one climbing style, and at most one block per phase, in order.
+-- one name, one goal and one climbing style. Its blocks can repeat a phase or move on, never go back.
 create table public.cycles (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
@@ -33,7 +33,7 @@ alter table public.programs alter column cycle_id set not null,
 create index programs_cycle on public.programs (cycle_id);
 
 -- p: {theme, weeks, start_date?, plan_block_id?, exercises: [{name, movement_key, type, ...}]}
--- The block joins the active training program. Phases only go forward.
+-- The block joins the active training program. Phases never go back.
 create or replace function public.create_program(p jsonb) returns uuid
 language plpgsql security invoker set search_path = '' as $$
 declare
@@ -50,7 +50,7 @@ begin
   select id into cid from public.cycles where user_id = auth.uid() and status = 'active' for update;
   if cid is null then raise exception 'Create a training program first.'; end if;
   if exists (select 1 from public.programs b where b.cycle_id = cid
-             and array_position(phases, b.theme) >= array_position(phases, p->>'theme')) then
+             and array_position(phases, b.theme) > array_position(phases, p->>'theme')) then
     raise exception 'This training program is already past that phase.';
   end if;
 

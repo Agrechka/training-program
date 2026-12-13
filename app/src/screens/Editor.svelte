@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, laterPhases, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, THEME_LABEL,
     type ExType, type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -15,6 +15,7 @@
   import ExerciseInfo from './ExerciseInfo.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
+  let { phase: wanted }: { phase?: string } = $props(); // chosen on the training program
   let week = $state<Week | null>(null);
   let loaded = $state(false);
   let busy = $state(false);
@@ -54,10 +55,10 @@
         }));
       } else {
         const [prev, lib, c] = await Promise.all([previousExercises(), myExercises(), currentCycle()]);
-        const next = c && nextPhase(c.blocks.at(-1)?.theme ?? null, c.climbing);
-        if (!next) return void (location.hash = c ? '/' : '/program');
+        if (!c) return void (location.hash = '/program');
         cycle = c;
-        theme = next;
+        const last = c.blocks.at(-1)?.theme ?? null;
+        theme = openPhases(last).find((t) => t === wanted) ?? nextPhase(last, c.climbing) ?? openPhases(last)[0];
         library = lib;
         previous = prev;
         // Same climbing volume as the last block.
@@ -82,7 +83,7 @@
     return { description, image_path: own?.image_path ?? null, short: shortOf({ ...e, description }) };
   }
 
-  const open = $derived(cycle ? laterPhases(cycle.blocks.at(-1)?.theme ?? null) : []);
+  const open = $derived(cycle ? openPhases(cycle.blocks.at(-1)?.theme ?? null) : []);
   function setPhase(t: Theme) {
     theme = t;
     if (own) weeks = PHASES[t].weeks;
@@ -333,7 +334,7 @@
   <p class="muted">From this week on. Past weeks don’t change.</p>
   {@render list()}
   <Danger actions={[
-    { label: 'End block', ask: 'End this block now? Your logs stay, and you go on to the next phase.', run: () => finishBlock(week!.program.id) },
+    { label: 'End block', ask: 'End this block now? Your logs stay, and you choose what comes next.', run: () => finishBlock(week!.program.id) },
     { label: 'Delete block', ask: 'Delete this block with everything you logged in it, and its comments?', run: () => deleteBlock(week!.program.id) },
   ]} />
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={saveWeek}>Save this week</button></div></div>
@@ -343,7 +344,7 @@
   <div class="row" role="group" aria-label="Phase" style="gap:6px">
     {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy || !open.includes(t)} onclick={() => setPhase(t)}>{THEME_LABEL[t]}{isOptional(t, cycle.climbing) ? ' (optional)' : ''}</button>{/each}
   </div>
-  <p class="muted">You can only move forward: earlier phases close once this block starts.</p>
+  <p class="muted">Choose any open phase. Later you can repeat it or move on, but not go back.</p>
   {#if !own}
     <p class="muted">{isOptional(theme, cycle.climbing) ? 'For bouldering, only if your goal is a long boulder (10+ hard moves) or a competition. ' : ''}{PHASES[theme].how}</p>
     <div class="slider">

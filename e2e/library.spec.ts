@@ -77,7 +77,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await bob.getByRole('button', { name: '‹ Back' }).click();
   await bob.getByRole('button', { name: 'My week' }).click();
   await endBlock(bob);
-  await bob.getByRole('button', { name: 'Create the power block' }).click();
+  await bob.getByRole('button', { name: 'Create a power block' }).click();
   await bob.getByRole('button', { name: 'Copy my last block' }).click();
   const choose = async (name: string) => {
     await bob.getByRole('button', { name: '+ Add exercise' }).click();

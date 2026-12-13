@@ -45,7 +45,7 @@
   {:else if route === '/review'}
     <Review />
   {:else if route.startsWith('/editor')}
-    <Editor />
+    {#key route}<Editor phase={route.split('/')[2]} />{/key}
   {:else if route.startsWith('/exercises')}
     {#key route}<Exercises tab={route === '/exercises/search' ? 'search' : 'mine'} />{/key}
   {:else if route.startsWith('/exercise/')}
@@ -59,8 +59,8 @@
     {#key route}<PastBlock {id} week={Number(week) || undefined} />{/key}
   {:else if route.startsWith('/logbook')}
     {#key route}<Logbook tab={route === '/logbook/programs' ? 'programs' : 'calendar'} />{/key}
-  {:else if route === '/friends'}
-    <Friends />
+  {:else if route.startsWith('/friends')}
+    {#key route}<Friends tab={route === '/friends/list' ? 'list' : 'activity'} />{/key}
   {:else if route.startsWith('/person/')}
     {#key route}<Person id={route.slice('/person/'.length)} />{/key}
   {:else if route === '/profile'}

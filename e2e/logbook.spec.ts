@@ -72,7 +72,7 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of 5')).toBeVisible();
   await endBlock(page);
-  await expect(page.getByRole('button', { name: 'Create the power block' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a power block' })).toBeVisible();
   await book();
   await page.getByRole('button', { name: 'Training programs' }).click();
   await page.getByRole('button', { name: /^Strength/ }).click();
