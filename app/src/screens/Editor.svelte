@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, CLIMBING_LABEL, isOptional, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
-    type Climbing, type ExType, type Theme, type Values,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, laterPhases, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
+    type ExType, type Theme, type Values,
   } from 'coach-core';
+  import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, saveWeekExercises, updateGoal, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, currentCycle, deleteBlock, finishBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
@@ -19,15 +20,13 @@
   let error = $state('');
 
   // New block
-  let name = $state('');
+  let cycle = $state<Cycle | null>(null);
   let theme = $state<Theme>('general');
-  let goal = $state('');
   let weeks = $state(4);
   let startDate = $state(new Date().toISOString().slice(0, 10));
   let exercises = $state<NewExercise[]>([]);
   let library = $state<LibraryExercise[]>([]);
-  // First question; 'own' is a block without a protocol.
-  let climbing = $state<Climbing | 'own' | null>(null);
+  let own = $state(false); // without the protocol
   let previous = $state<NewExercise[]>([]);
   let climbs = $state(CLIMB_DEFAULT); // climbing sessions a week
   // Exercises the protocol put there: it may replace them. What I added myself stays.
@@ -37,18 +36,15 @@
   let filled = '';
   let removed = new Set<string>();
   const typed = new Map<string, Values>();
-  let confirming = $state(false);
   let opened = $state<NewExercise | null>(null);
   let picking = $state(false);
   // The exercise form, open in place: for an exercise of the block, or (no ex) a new one.
   let form = $state<{ id: string; name: string; ex: NewExercise | null } | null>(null);
-  let last: Awaited<ReturnType<typeof lastBlock>> = null;
 
   onMount(async () => {
     try {
       week = await loadWeek();
       if (week) {
-        goal = week.program.goal;
         library = await myExercises();
         exercises = week.exercises.map((e) => ({
           id: e.id, name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
@@ -56,18 +52,17 @@
           target: { ...week!.items.find((i) => i.exercise_id === e.id)!.target },
         }));
       } else {
-        const [prev, lib, before] = await Promise.all([previousExercises(), myExercises(), lastBlock()]);
-        last = before;
+        const [prev, lib, c] = await Promise.all([previousExercises(), myExercises(), currentCycle()]);
+        const next = c && nextPhase(c.blocks.at(-1)?.theme ?? null, c.climbing);
+        if (!next) return void (location.hash = c ? '/' : '/program');
+        cycle = c;
+        theme = next;
         library = lib;
         previous = prev;
-        if (last) theme = nextPhase(last.theme, last.climbing);
-        // One goal for the whole cycle: a new one only after Performance.
-        if (last && last.theme !== 'performance') goal = last.goal;
         // Same climbing volume as the last block.
         const n = prev.filter((e) => e.type === 'SESSION').reduce((sum, e) => sum + e.sessions_per_week, 0);
-        if (last?.climbing && n) climbs = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, n));
-        // After a protocol block, go straight to the next phase.
-        if (last?.climbing) await choose(last.climbing);
+        if (n) climbs = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, n));
+        await fill('new');
       }
     } catch (e) {
       error = (e as Error).message;
@@ -86,15 +81,21 @@
     return { description, image_path: own?.image_path ?? null, short: shortOf({ ...e, description }) };
   }
 
-  let phasePicked = false;
-  async function choose(c: Climbing) {
-    climbing = c;
-    if (last && !phasePicked) theme = nextPhase(last.theme, c);
-    await fill('new');
+  const open = $derived(cycle ? laterPhases(cycle.blocks.at(-1)?.theme ?? null) : []);
+  function setPhase(t: Theme) {
+    theme = t;
+    if (own) weeks = PHASES[t].weeks;
+    else void fill('new');
   }
-  function own(list: NewExercise[]) {
-    climbing = 'own';
+  function start(list: NewExercise[]) {
+    own = true;
     exercises = list;
+  }
+  function useProtocol() {
+    own = false;
+    exercises = [];
+    filled = '';
+    void fill('new');
   }
 
   let run = 0;
@@ -103,7 +104,8 @@
    * 'adjust': only the number of climbing sessions changed, so everything that can stays.
    */
   async function fill(why: 'new' | 'shuffle' | 'adjust') {
-    if (!climbing || climbing === 'own') return;
+    if (!cycle || own) return;
+    const { climbing } = cycle;
     const n = ++run;
     busy = true;
     error = '';
@@ -137,19 +139,6 @@
       if (n === run) error = (e as Error).message;
     }
     if (n === run) busy = false;
-  }
-
-  async function endBlock() {
-    if (!week) return;
-    busy = true;
-    error = '';
-    try {
-      await finishBlock(week.program.id);
-      location.reload(); // the same screen, now for the next block
-    } catch (e) {
-      error = (e as Error).message;
-      busy = false;
-    }
   }
 
   async function attempt(f: () => Promise<void>) {
@@ -220,17 +209,10 @@
       : { sets: t.sets, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: t.added_kg, edge_mm: t.edge_mm };
   }
 
-  const STYLE = {
-    bouldering: { icon: 'bouldering', color: 'red' },
-    sport: { icon: 'rope-climbing', color: 'blue' },
-    both: { icon: 'mountain', color: 'yellow' },
-  } as const;
-
   const num = (v: string) => (v === '' ? null : Number(v));
 
   function valid(): boolean {
-    if (!goal.trim()) error = 'Set the goal of your cycle.';
-    else if (exercises.some((e) => !(e.sessions_per_week >= 1 && e.sessions_per_week <= 7))) error = 'Times a week must be 1 to 7.';
+    if (exercises.some((e) => !(e.sessions_per_week >= 1 && e.sessions_per_week <= 7))) error = 'Times a week must be 1 to 7.';
     else if (!exercises.length) error = 'Add at least one exercise.';
     else return true;
     return false;
@@ -261,11 +243,7 @@
     busy = true;
     try {
       const rows = await prepared();
-      await createProgram({
-        name: name.trim() || `${THEME_LABEL[theme]} block`,
-        theme, goal: goal.trim(), weeks, start_date: startDate,
-        exercises: rows,
-      }, climbing === 'own' ? null : climbing);
+      await createProgram({ theme, weeks, start_date: startDate, exercises: rows });
       location.hash = '/';
     } catch (e) {
       error = (e as Error).message;
@@ -282,7 +260,6 @@
     const rows = await prepared().catch((e) => void (error = (e as Error).message));
     if (rows) {
       try {
-        if (goal.trim() !== week.program.goal) await updateGoal(week.program.id, goal.trim());
         await saveWeekExercises($state.snapshot(week) as Week, rows);
         location.hash = '/';
       } catch (e) {
@@ -344,12 +321,6 @@
   {/if}
 {/snippet}
 
-{#snippet goalField()}
-  <label for="goal">Goal of the cycle</label>
-  <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Send my 7C project" aria-describedby="goal-hint"></textarea>
-  <p class="muted" id="goal-hint">What you want to do in the Performance phase. It stays the same for every block until then.</p>
-{/snippet}
-
 {#if form}
   {#key form}<ExerciseForm id={form.id} name={form.name} onsaved={saved} oncancel={closeForm} />{/key}
 {:else}
@@ -359,38 +330,21 @@
 {:else if week}
   <h1>Edit week {week.weekNo}</h1>
   <p class="muted">From this week on. Past weeks don’t change.</p>
-  {@render goalField()}
-  <h2>Exercises</h2>
   {@render list()}
-  {#if confirming}
-    <div class="card">
-      <p>End this block now? Your logs stay.</p>
-      <div class="row">
-        <button disabled={busy} onclick={endBlock}>End block</button>
-        <button class="link" onclick={() => (confirming = false)}>Cancel</button>
-      </div>
-    </div>
-  {:else}
-    <button class="link" onclick={() => (confirming = true)}>End this block and start a new one</button>
-  {/if}
+  <Danger actions={[
+    { label: 'End block', ask: 'End this block now? Your logs stay, and you go on to the next phase.', run: () => finishBlock(week!.program.id) },
+    { label: 'Delete block', ask: 'Delete this block with everything you logged in it, and its comments?', run: () => deleteBlock(week!.program.id) },
+  ]} />
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={saveWeek}>Save this week</button></div></div>
-{:else}
+{:else if cycle}
   <h1>New block</h1>
-  {#if !climbing}
-    <p class="muted">What are you training for?</p>
-    {#each Object.entries(CLIMBING_LABEL) as [c, label]}
-      <button class="pick" disabled={busy} onclick={() => choose(c as Climbing)}>
-        <ExerciseIcon of={STYLE[c as Climbing]} size={56} /><strong>{label}</strong>
-      </button>
-    {/each}
-    {#if previous.length}<button class="link" onclick={() => own(previous)}>Copy my last block</button>{/if}
-    <button class="link" onclick={() => own([])}>Empty block</button>
-  {:else}
+  <p class="muted">{cycle.name} · {cycle.goal}</p>
   <div class="row" role="group" aria-label="Phase" style="gap:6px">
-    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy} onclick={() => { theme = t; phasePicked = true; void fill('new'); }}>{THEME_LABEL[t]}{isOptional(t, climbing) ? ' (optional)' : ''}</button>{/each}
+    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy || !open.includes(t)} onclick={() => setPhase(t)}>{THEME_LABEL[t]}{isOptional(t, cycle.climbing) ? ' (optional)' : ''}</button>{/each}
   </div>
-  {#if climbing !== 'own'}
-    <p class="muted">{isOptional(theme, climbing) ? 'For bouldering, only if your goal is a long boulder (10+ hard moves) or a competition. ' : ''}{PHASES[theme].how}</p>
+  <p class="muted">You can only move forward: earlier phases close once this block starts.</p>
+  {#if !own}
+    <p class="muted">{isOptional(theme, cycle.climbing) ? 'For bouldering, only if your goal is a long boulder (10+ hard moves) or a competition. ' : ''}{PHASES[theme].how}</p>
     <div class="slider">
       <label for="climbs">Climbing <strong>{climbs}× a week</strong></label>
       <input id="climbs" type="range" min={CLIMB_MIN} max={CLIMB_MAX} step="1" bind:value={climbs} oninput={() => fill('adjust')}
@@ -398,27 +352,27 @@
       <div class="spread muted"><span>More exercises</span><span>More climbing</span></div>
     </div>
   {/if}
-  {@render goalField()}
   <div class="row">
-    <span style="flex:1"><label for="name">Name (optional)</label><input id="name" bind:value={name} placeholder="Strength – winter" /></span>
     <span><label for="weeks">Weeks</label><input id="weeks" type="number" min="1" max="12" bind:value={weeks} /></span>
+    <span style="flex:1"><label for="start">Start date</label><input id="start" type="date" bind:value={startDate} /></span>
   </div>
-  <label for="start">Start date</label>
-  <input id="start" type="date" bind:value={startDate} />
 
   <div class="spread">
     <h2>Exercises</h2>
-    {#if climbing !== 'own'}
-      <span><button class="link" onclick={() => (climbing = null)}>{CLIMBING_LABEL[climbing]}</button>
-      <button disabled={busy} onclick={() => fill('shuffle')}>Swap extras</button></span>
-    {/if}
+    {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>
+    {:else}<button disabled={busy} onclick={() => fill('shuffle')}>Swap extras</button>{/if}
   </div>
   {@render list()}
+  {#if !own}
+    <div class="row">
+      <button class="link" onclick={() => start([])}>Start from an empty block</button>
+      {#if previous.length}<button class="link" onclick={() => start(previous)}>Copy my last block</button>{/if}
+    </div>
+  {/if}
   {#if error}<p class="error">{error}</p>{/if}
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={create}>Start block</button></div></div>
-  {/if}
 {/if}
-{#if error && week}<p class="error">{error}</p>{/if}
+{#if error && (week || !cycle)}<p class="error">{error}</p>{/if}
 {/if}
 
 <style>
@@ -432,7 +386,6 @@
   .short { font-size: 13px; overflow-wrap: anywhere; }
   .text { min-width: 0; display: flex; flex-direction: column; }
   .text strong { font-weight: 500; overflow-wrap: anywhere; }
-  .pick { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px; margin: 12px 0; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; font-size: 17px; }
   .pill { padding: 6px 12px; min-height: 38px; font-size: 13px; font-weight: 400; border-radius: 19px; }
   .pill.on { background: var(--text); color: #fff; }
 </style>

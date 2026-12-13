@@ -54,7 +54,7 @@
     try {
       await saveDraftEdits(reviewId, $state.snapshot(rows));
       await finishBlock(week.program.id);
-      location.hash = '/editor?next=1';
+      location.hash = '/';
     } catch (e) {
       error = (e as Error).message;
     }
@@ -70,7 +70,7 @@
 
 {#if week && stats}
   <h1>{isLast ? 'Block review' : `Week ${week.weekNo} review`}</h1>
-  <p><strong>Goal of the cycle:</strong> {week.program.goal}</p>
+  <p><strong>Goal:</strong> {week.program.cycle.goal}</p>
 
   <div class="card">
     <div class="spread"><span>Completed</span><strong>{stats.completed} / {stats.planned}</strong></div>

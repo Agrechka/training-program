@@ -4,9 +4,14 @@
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
+  import Comments from './Comments.svelte';
   import Icon from './Icon.svelte';
+  import type { Comment } from '../lib/social.ts';
 
-  let { week, item, exercise, lastNote }: { week: Week; item: Item; exercise: Exercise; lastNote?: string } = $props();
+  // comments and myId are missing while offline.
+  let { week, item, exercise, lastNote, myId, comments = $bindable() }: {
+    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[];
+  } = $props();
 
   const log = $derived(week.logs[item.id]);
   let open = $state(false);
@@ -62,6 +67,7 @@
       <strong>{exercise.name}</strong>
       <span class="muted">{sub}</span>
     </span>
+    {#if comments?.length}<span class="count" aria-label={`${comments.length} comment${comments.length > 1 ? 's' : ''}`}><Icon name="message-circle" size={16} />{comments.length}</span>{/if}
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
     {#if log?.done}<span class="rpe">RPE {log.rpe}</span>
     {:else if log}<span class="muted">skipped</span>
@@ -99,14 +105,14 @@
             {/each}
           </div>
         {/if}
-        <label for={`${item.id}-note`}>{isSession ? 'Session comment' : 'Note'}</label>
+        <label for={`${item.id}-note`}>{isSession ? 'Session note' : 'Note'}</label>
         <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
         <div class="row actions"><button class="primary" disabled={rpe == null} onclick={save}>Save</button></div>
       {:else if log?.note}
         <p class="muted">“{log.note}”</p>
       {/if}
       <div class="row actions">
-        {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add comment' : 'Numbers & note'}</button>{/if}
+        {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add note' : 'Numbers & note'}</button>{/if}
         <button class="link" onclick={skip}>Skip</button>
         {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
         {#if exercise.library_id}
@@ -114,11 +120,13 @@
             onclick={() => (location.hash = `/exercise/${exercise.library_id}`)}><Icon name="pencil" size={18} /></button>
         {/if}
       </div>
+      {#if myId && comments}<Comments target={{ week_item_id: item.id }} ownerId={myId} {myId} bind:comments />{/if}
     </div>
   {/if}
 </div>
 
 <style>
+  .count { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
   .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; cursor: pointer; border-radius: 12px; }
   .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }

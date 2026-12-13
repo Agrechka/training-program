@@ -18,9 +18,9 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
 
-  await expect(page.getByRole('button', { name: 'Create a block' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
   await startFixedBlock(page, email, 'Send my 7C project');
-  await expect(page.getByText('Cycle goal: Send my 7C project')).toBeVisible();
+  await expect(page.getByText('Goal: Send my 7C project')).toBeVisible();
   await expect(page.getByText('Week 1 of 5')).toBeVisible();
 
   // Open a card, tap the RPE: done. Max hangs session 1 at RPE 7, everything else RPE 6.
@@ -37,8 +37,8 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
 
   // A session comment on bouldering.
   await page.locator('.card', { hasText: 'Bouldering' }).first().locator('button.body').click();
-  await page.getByRole('button', { name: 'Add comment' }).click();
-  await page.getByLabel('Session comment').fill('Projected the 7C, fell at the last move twice');
+  await page.getByRole('button', { name: 'Add note' }).click();
+  await page.getByLabel('Session note').fill('Projected the 7C, fell at the last move twice');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   // Finish week → review with rules prefill.

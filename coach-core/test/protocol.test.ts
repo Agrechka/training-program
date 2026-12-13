@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProtocol, CLIMBING_LABEL, isOptional, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
+import { buildProtocol, CLIMBING_LABEL, isOptional, laterPhases, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
 const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
@@ -47,7 +47,6 @@ describe('protocols', () => {
     expect(nextPhase('power', 'bouldering')).toBe('performance');
     expect(nextPhase('power', 'sport')).toBe('power_endurance');
     expect(nextPhase('power', 'both')).toBe('power_endurance');
-    expect(nextPhase('performance', 'bouldering')).toBe('general');
     expect(isOptional('power_endurance', 'both')).toBe(false);
   });
   it('more climbing means fewer exercises', () => {
@@ -74,9 +73,13 @@ describe('protocols', () => {
       expect(ids).toContain('weighted-pull-up'); // main exercises stay
     }
   });
-  it('runs through the phases and starts over', () => {
+  it('phases only go forward, and end after performance', () => {
+    expect(nextPhase(null)).toBe('general');
     expect(nextPhase('general')).toBe('strength');
-    expect(nextPhase('performance')).toBe('general');
+    expect(nextPhase('performance')).toBeNull();
+    expect(laterPhases(null)).toHaveLength(5);
+    expect(laterPhases('strength')).toEqual(['power', 'power_endurance', 'performance']);
+    expect(laterPhases('performance')).toEqual([]);
     expect(Object.keys(PHASES)).toHaveLength(5);
   });
 });

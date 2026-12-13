@@ -21,7 +21,8 @@ end $$;
 
 -- ---- Alice: blocks fill the library
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
-select public.create_program('{"name":"A","theme":"strength","goal":"g","weeks":4,"exercises":[
+insert into public.cycles (name, goal, climbing) values ('A', 'g', 'both');
+select public.create_program('{"theme":"strength","weeks":4,"exercises":[
   {"name":"Max hangs","movement_key":"max-hang","type":"HANG","grip":"half_crimp","target":{"sets":5,"seconds":10,"edge_mm":20}},
   {"name":"Max hangs open","movement_key":"max-hang","type":"HANG","grip":"open_hand","target":{"sets":5,"seconds":10,"edge_mm":20}},
   {"name":"Weighted pull-ups","movement_key":"weighted-pullup","type":"REPS","target":{"sets":3,"reps":3}}]}');
@@ -29,7 +30,7 @@ select is((select count(*)::int from public.exercise_library), 3, 'each exercise
 select is((select count(*)::int from public.exercises e join public.exercise_library l on l.id = e.library_id
   and l.movement_key = e.movement_key and l.grip is not distinct from e.grip), 3, 'block exercises link to the right entry');
 select public.finish_block((select id from public.programs));
-select public.create_program('{"name":"A2","theme":"strength","goal":"g","weeks":4,"exercises":[
+select public.create_program('{"theme":"power","weeks":4,"exercises":[
   {"name":"Weighted pull-ups","movement_key":"weighted-pullup","type":"REPS","target":{"sets":3,"reps":4}}]}');
 select is((select count(*)::int from public.exercise_library), 3, 'a second block reuses the entry');
 

@@ -1,18 +1,28 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { loadWeek, syncState, outbox, type Week } from '../lib/data.svelte.ts';
+  import { currentCycle, loadWeek, me, syncState, outbox, type Cycle, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
+  import CycleCard from './CycleCard.svelte';
+  import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
   import { THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
+  let cycle = $state<Cycle | null>(null);
+  let comments = $state<Record<string, Comment[]>>({});
+  let myId = $state('');
   let loaded = $state(false);
   let error = $state('');
 
   onMount(async () => {
     try {
       week = await loadWeek();
+      if (!week) cycle = await currentCycle();
+      else if (!week.fromCache) {
+        // Comments are extra: the week works without them.
+        void Promise.all([commentsFor(week.items.map((i) => i.id), []), me()]).then(([c, id]) => { comments = c; myId = id; }, () => {});
+      }
     } catch (e) {
       const msg = (e as { message?: string })?.message ?? String(e);
       error = /fetch|network|load failed/i.test(msg)
@@ -33,9 +43,12 @@
 {:else if error}
   <p class="error">{error}</p>
   <button onclick={() => location.reload()}>Try again</button>
+{:else if cycle}
+  <CycleCard {cycle} />
 {:else if !week}
-  <h1>No active block</h1>
-  <button class="primary wide" onclick={() => (location.hash = '/editor')}>Create a block</button>
+  <h1>No training program yet</h1>
+  <p class="muted">Set your goal first. Then build it up, block by block.</p>
+  <button class="primary wide" onclick={() => (location.hash = '/program')}>Create a training program</button>
 {:else}
   <section>
     <div class="spread">
@@ -43,7 +56,7 @@
       <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>
     </div>
     <h1>{THEME_LABEL[week.program.theme]}</h1>
-    <p class="goal">Cycle goal: {week.program.goal}</p>
+    <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
     <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
     <div class="spread small"><span>{done}/{week.items.length} done</span></div>
   </section>
@@ -59,7 +72,7 @@
 
   {#each [...week.items].sort((a, b) => (nameOf(a.exercise_id)?.sort_order ?? 0) - (nameOf(b.exercise_id)?.sort_order ?? 0) || a.session_no - b.session_no) as item (item.id)}
     {@const ex = nameOf(item.exercise_id)!}
-    <ItemCard {week} {item} exercise={ex} lastNote={item.session_no === 1 ? week.lastNotes[ex.id] : undefined} />
+    <ItemCard {week} {item} exercise={ex} lastNote={item.session_no === 1 ? week.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} />
   {/each}
 
   <button class="primary wide" style="margin-top:12px" disabled={!canFinish} onclick={() => (location.hash = '/review')}>
@@ -69,7 +82,9 @@
 
 <style>
   .plan { min-height: 44px; }
-  .goal { font-size: 13px; color: #c9cbd3; margin: 0 0 18px; overflow-wrap: anywhere; }
+  .goal { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; font-size: 13px; color: #c9cbd3; margin: 0 0 18px; overflow-wrap: anywhere; }
+  .goal:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 4px; }
+  .goal span { display: block; color: #fff; }
   section { background: var(--text); color: #fff; border-radius: 22px; padding: 12px 18px 18px; margin-bottom: 18px; box-shadow: 0 12px 28px rgb(23 24 28 / 0.18); }
   section h1 { font-size: 20px; margin: 2px 0 4px; }
   section .spread { font-size: 14px; color: #c9cbd3; }

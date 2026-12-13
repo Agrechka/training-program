@@ -1,15 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { signUp, signUpWithBlock, sql } from './helpers.ts';
+import { createProgram, endBlock, signUp, signUpWithBlock, sql } from './helpers.ts';
 
 test('start a protocol, adjust it, and go on to the next phase', async ({ page }) => {
   const email = `proto+${Date.now()}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await signUp(page, email);
-  await page.getByRole('button', { name: 'Create a block' }).click();
-  await expect(page.getByRole('button', { name: 'Sport climbing' })).toBeVisible();
+  await createProgram(page, 'Mix', 'Hang +20 kg');
   await page.screenshot({ path: 'test-results/p-start.png' });
-  await page.getByRole('button', { name: 'Mix' }).click();
+  await expect(page.getByRole('button', { name: 'General fitness' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
 
   const names = () => page.locator('.card strong').allInnerTexts();
@@ -64,19 +63,24 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   expect(second).toHaveLength(first.length + 1);
   await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('4×3 +20kg');
 
-  await page.getByLabel('Goal of the cycle').fill('Hang +20 kg');
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('Week 1 of 4')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-week.png' });
   await page.locator('.card', { hasText: 'Limit bouldering' }).locator('button.body').click();
   await expect(page.getByText(/RPE 9 · 3–4 problems/)).toBeVisible();
 
-  // End it early: the next phase is ready, with the same choice and my weight.
+  // End it early: the next phase is ready, with my weight. Earlier phases are closed.
   await page.getByRole('button', { name: 'Edit week' }).click();
-  await page.getByRole('button', { name: 'End this block and start a new one' }).click();
-  await page.getByRole('button', { name: 'End block' }).click();
+  await page.getByRole('button', { name: 'Delete block' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/p-danger.png' });
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await endBlock(page);
+  await expect(page.getByText('Winter 2027')).toBeVisible();
+  await page.screenshot({ path: 'test-results/p-cycle.png' });
+  await page.getByRole('button', { name: 'Create the power block' }).click();
   await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByLabel('Goal of the cycle')).toHaveValue('Hang +20 kg'); // one goal for the whole cycle
+  await expect(page.getByRole('button', { name: 'General fitness' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Strength', exact: true })).toBeDisabled();
   const campus = async () => (await names()).some((n) => n.startsWith('Campus'));
   await expect.poll(campus).toBe(true);
   expect(await names()).not.toContain('Finger rolls');
@@ -86,45 +90,60 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   expect(pe).toContain('Back-to-back routes');
   expect(await campus()).toBe(false);
   await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('2×3 +20kg');
-  expect(sql(`select p.climbing || ':' || p.status from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}'`)).toBe('both:completed');
   expect(errors).toEqual([]);
 });
 
-test('an account with an older block can switch to a protocol and keeps its own names and weights', async ({ page }) => {
+test('bouldering skips power endurance, keeps my names and weights, and ends after performance', async ({ page }) => {
   const email = `switch+${Date.now()}@example.com`;
   await signUpWithBlock(page, email, 'Old goal');
-  await page.getByRole('button', { name: 'Edit week' }).click();
-  await page.getByRole('button', { name: 'End this block and start a new one' }).click();
-  await page.getByRole('button', { name: 'End block' }).click();
-  await page.getByRole('button', { name: 'Bouldering', exact: true }).click();
+  const phase = (name: string) => expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await endBlock(page);
+  await page.getByRole('button', { name: 'Create the power block' }).click();
+  await phase('Power');
+  await expect(page.getByRole('button', { name: 'Power endurance (optional)' })).toBeEnabled();
+  await expect(page.locator('[data-ex]', { hasText: 'Max hangs' }).or(page.locator('[data-ex]', { hasText: 'Open-hand' }))).toBeVisible();
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByText('Week 1 of 4')).toBeVisible();
+
+  // Deleting a block brings its phase back; ending it doesn't.
+  await endBlock(page, 'Delete block');
+  await page.getByRole('button', { name: 'Create the power block' }).click();
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await endBlock(page);
+  await page.getByRole('button', { name: 'Create the performance block' }).click();
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await endBlock(page);
+  await expect(page.getByText('All blocks are done.')).toBeVisible();
+  await page.getByRole('button', { name: 'End training program' }).click();
+  await page.getByRole('button', { name: 'Yes, end training program' }).click();
+
+  // A new one starts from the first phase, with my own names and weights.
+  await createProgram(page, 'Bouldering', 'New goal');
+  await phase('General fitness');
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
   const hang = page.locator('.card').first();
   await expect(hang).toContainText('Max hangs');
   await expect(hang).toContainText('3×3×7s +10kg @20mm · 1× a week');
-  await page.getByLabel('Goal of the cycle').fill('New goal');
-  await page.getByRole('button', { name: 'Start block' }).click();
-  await expect(page.getByText('Week 1 of 4')).toBeVisible();
-  // Bouldering: power endurance is optional, so after Power comes Performance, then a new cycle with a new goal.
-  const end = async () => {
-    await page.getByRole('button', { name: 'Edit week' }).click();
-    await page.getByRole('button', { name: 'End this block and start a new one' }).click();
-    await page.getByRole('button', { name: 'End block' }).click();
-  };
-  const phase = (name: string) => expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await end();
-  await phase('Power');
-  await expect(page.getByRole('button', { name: 'Power endurance (optional)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start block' }).click();
-  await end();
-  await phase('Performance');
-  await expect(page.getByLabel('Goal of the cycle')).toHaveValue('New goal');
-  await page.getByRole('button', { name: 'Start block' }).click();
-  await end();
-  await phase('General fitness');
-  await expect(page.getByLabel('Goal of the cycle')).toHaveValue('');
-  await page.getByRole('button', { name: 'Strength', exact: true }).click();
-  await page.getByLabel('Goal of the cycle').fill('Next goal');
   await page.getByRole('button', { name: 'Start block' }).click();
   await page.locator('.card', { hasText: 'Max hangs' }).locator('button.body').click();
   await expect(page.getByText(/RPE 8 · 3 sets of 3 hangs/)).toBeVisible();
+});
+
+test('edit the training program, then delete it and start from zero', async ({ page }) => {
+  const email = `zero+${Date.now()}@example.com`;
+  await signUpWithBlock(page, email, 'First goal');
+  await page.locator('.card').first().locator('button.body').click();
+  await page.locator('.card').first().getByRole('button', { name: 'RPE 8', exact: true }).click();
+  await page.getByRole('button', { name: 'Training program Winter' }).click();
+  await page.getByLabel('Final goal').fill('Better goal');
+  await page.screenshot({ path: 'test-results/p-program.png', fullPage: true });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Goal: Better goal').click();
+  await page.getByRole('button', { name: 'Delete training program' }).click();
+  await page.getByRole('button', { name: 'Yes, delete training program' }).click();
+  await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
+  expect(sql(`select (select count(*) from public.cycles c where c.user_id = u.id) + (select count(*) from public.programs p where p.user_id = u.id)
+    + (select count(*) from public.logs l where l.user_id = u.id) from auth.users u where u.email = '${email}'`)).toBe('0');
 });

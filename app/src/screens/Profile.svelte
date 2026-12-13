@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { supabase } from '../lib/data.svelte.ts';
-  import { myProfile, updateProfile, achievementsOf, type Profile, type Achievement } from '../lib/social.ts';
+  import { myProfile, updateProfile, achievementsOf, commentsFor, type Comment, type Profile, type Achievement } from '../lib/social.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
+  import Comments from './Comments.svelte';
   import Nav from './Nav.svelte';
 
   let profile = $state<Profile | null>(null);
@@ -11,6 +12,7 @@
   let saved = $state('');
   let error = $state('');
   let achievements = $state<Achievement[]>([]);
+  let comments = $state<Record<string, Comment[]>>({});
 
   onMount(async () => {
     try {
@@ -18,6 +20,7 @@
       name = profile.display_name ?? '';
       isPublic = profile.visibility === 'public';
       achievements = await achievementsOf(profile.id);
+      comments = await commentsFor([], achievements.map((a) => a.id));
     } catch (e) {
       error = (e as Error).message;
     }
@@ -69,6 +72,7 @@
         <div style="flex:1;min-width:0"><strong>{a.name}</strong><div class="muted">{a.style} · {a.date}</div></div>
         <strong>{a.grade}</strong></div>
       {#if a.note}<div class="muted">{a.note}</div>{/if}
+      <Comments target={{ achievement_id: a.id }} ownerId={profile.id} myId={profile.id} bind:comments={comments[a.id]} />
     </div>
   {:else}
     <p class="muted">No sends logged yet.</p>

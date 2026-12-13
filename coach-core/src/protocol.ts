@@ -104,11 +104,11 @@ const ORDER: Theme[] = ['general', 'strength', 'power', 'power_endurance', 'perf
 export const PHASE_ORDER: readonly Theme[] = ORDER;
 /** Most boulders are too short to need it: only for long ones (10+ hard moves) or competitions. */
 export const isOptional = (t: Theme, climbing?: string | null) => t === 'power_endurance' && climbing === 'bouldering';
-/** The next phase of the cycle. After Performance, a new cycle starts. */
-export function nextPhase(t: Theme, climbing?: string | null): Theme {
-  const next = ORDER[(ORDER.indexOf(t) + 1) % ORDER.length];
-  return isOptional(next, climbing) ? nextPhase(next, climbing) : next;
-}
+/** Phases a training program can still add a block for: only later ones. `last` is its latest block. */
+export const laterPhases = (last: Theme | null): Theme[] => ORDER.slice(last ? ORDER.indexOf(last) + 1 : 0);
+/** The suggested next phase, or null when the training program is complete. */
+export const nextPhase = (last: Theme | null, climbing?: string | null): Theme | null =>
+  laterPhases(last).find((t) => !isOptional(t, climbing)) ?? null;
 
 export interface ProtocolExercise {
   exercise: CatalogExercise;

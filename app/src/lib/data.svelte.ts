@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { suggest, weekStats, type Climbing, type ExType, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
+import { PHASE_ORDER, suggest, weekStats, type Climbing, type ExType, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
 import { readValues, writeValues } from './values.ts';
 
@@ -8,8 +8,16 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 export const supabase = createClient(url, key, { auth: { persistSession: true, detectSessionInUrl: false } });
 
 // ------------------------------------------------------------------ types
+/** A training program: one goal, reached through blocks (table `programs`) that go forward through the phases. */
+export interface CycleFields { name: string; goal: string; climbing: Climbing }
+export interface Cycle extends CycleFields {
+  id: string;
+  /** In order. */
+  blocks: { id: string; theme: Theme; status: string }[];
+}
+/** A block. */
 export interface Program {
-  id: string; name: string; theme: Theme; goal: string; weeks: number; start_date: string; status: string;
+  id: string; theme: Theme; weeks: number; start_date: string; status: string; cycle: CycleFields & { id: string };
 }
 export interface Exercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
@@ -38,7 +46,7 @@ export interface Week {
   fromCache?: boolean;
 }
 
-const CACHE_KEY = 'week-cache-v1';
+const CACHE_KEY = 'week-cache-v2';
 
 /** The signed-in user's id. Friends' rows are visible too (public profiles), so own-data queries filter on it. */
 export async function me(): Promise<string> {
@@ -71,7 +79,8 @@ export const outbox = new Outbox(
       },
       { onConflict: 'week_item_id' },
     );
-    if (error) throw error;
+    // Its block was deleted, maybe on another device: nothing left to save it to.
+    if (error && !error.message.includes('week item not found')) throw error;
   },
   (n) => { syncState.pending = n; },
 );
@@ -102,7 +111,7 @@ function toLog(r: Record<string, unknown>): Log {
 export async function loadWeek(): Promise<Week | null> {
   try {
     const uid = await me();
-    const { data: program, error } = await supabase.from('programs').select('*').eq('user_id', uid).eq('status', 'active').maybeSingle();
+    const { data: program, error } = await supabase.from('programs').select('*, cycle:cycles(id, name, goal, climbing)').eq('user_id', uid).eq('status', 'active').maybeSingle();
     if (error) throw error;
     if (!program) {
       localStorage.removeItem(CACHE_KEY);
@@ -183,10 +192,6 @@ export function planDay(week: Week, itemId: string, day: number | null): Promise
   return save;
 }
 
-export async function updateGoal(programId: string, goal: string) {
-  const { error } = await supabase.from('programs').update({ goal }).eq('id', programId);
-  if (error) throw error;
-}
 
 export async function updateTarget(itemIds: string[], target: Values) {
   const { error } = await supabase.from('week_items').update(writeValues(target, 'target_')).in('id', itemIds);
@@ -293,6 +298,47 @@ export async function finishBlock(programId: string) {
   localStorage.removeItem(CACHE_KEY);
 }
 
+/** Deletes the block with its weeks, logs and comments. My exercises stay. */
+export async function deleteBlock(programId: string) {
+  const { error } = await supabase.from('programs').delete().eq('id', programId);
+  if (error) throw error;
+}
+
+/** Forgets the offline copy of a block that ended or was deleted, and the logs queued for it. */
+export function deletedCache() {
+  localStorage.removeItem(CACHE_KEY);
+  void outbox.flush();
+}
+
+// ------------------------------------------------------------------ training program
+export async function currentCycle(): Promise<Cycle | null> {
+  const { data, error } = await supabase.from('cycles').select('id, name, goal, climbing, blocks:programs(id, theme, status)')
+    .eq('user_id', await me()).eq('status', 'active').maybeSingle();
+  if (error) throw error;
+  const c = data as Cycle | null;
+  c?.blocks.sort((a, b) => PHASE_ORDER.indexOf(a.theme) - PHASE_ORDER.indexOf(b.theme));
+  return c;
+}
+
+export async function saveCycle(id: string | null, c: CycleFields) {
+  const { error } = id
+    ? await supabase.from('cycles').update(c).eq('id', id)
+    : await supabase.from('cycles').insert(c);
+  if (error) throw error;
+}
+
+export async function finishCycle(c: Cycle) {
+  const running = c.blocks.find((b) => b.status === 'active');
+  if (running) await finishBlock(running.id);
+  const { error } = await supabase.from('cycles').update({ status: 'completed' }).eq('id', c.id);
+  if (error) throw error;
+}
+
+export async function deleteCycle(id: string) {
+  const { error } = await supabase.from('cycles').delete().eq('id', id);
+  if (error) throw error;
+}
+
 // ------------------------------------------------------------------ editor
 export interface NewExercise {
   /** Set when it is already in the running block. */
@@ -300,13 +346,10 @@ export interface NewExercise {
   name: string; movement_key: string; type: ExType; discipline?: string | null; grip?: string | null;
   coach_enabled: boolean; sessions_per_week: number; target: Values;
 }
-export async function createProgram(p: {
-  name: string; theme: Theme; goal: string; weeks: number; start_date: string; exercises: NewExercise[];
-}, climbing: Climbing | null = null) {
+/** Adds a block to the active training program. */
+export async function createProgram(p: { theme: Theme; weeks: number; start_date: string; exercises: NewExercise[] }) {
   const { data, error } = await supabase.rpc('create_program', { p });
   if (error) throw error;
-  // Only prefills the next block's choice, so a failure here is harmless.
-  if (climbing) await supabase.from('programs').update({ climbing }).eq('id', data);
   return data as string;
 }
 
@@ -351,14 +394,6 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
   }
   const gone = week.exercises.filter((x) => !list.some((e) => e.id === x.id)).map((x) => x.id);
   if (gone.length) check(await supabase.from('week_items').delete().in('exercise_id', gone).eq('week_no', week.weekNo));
-}
-
-/** The last finished block: its phase, and the goal of its cycle. */
-export async function lastBlock(): Promise<{ theme: Theme; climbing: Climbing | null; goal: string } | null> {
-  const { data, error } = await supabase.from('programs').select('theme, climbing, goal').eq('user_id', await me()).eq('status', 'completed')
-    .order('completed_at', { ascending: false }).limit(1).maybeSingle();
-  if (error) throw error;
-  return data as { theme: Theme; climbing: Climbing | null; goal: string } | null;
 }
 
 /** Last block's exercises and their latest targets, to prefill the next block. */

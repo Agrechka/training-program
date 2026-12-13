@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUp, sql } from './helpers.ts';
+import { createProgram, signUp, sql } from './helpers.ts';
 
 test('a running protocol block can be changed: add, remove, sessions, numbers', async ({ page }) => {
   const email = `edit+${Date.now()}@example.com`;
@@ -8,10 +8,8 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   const mine = (q: string) => sql(q.replace('$ME', `(select id from auth.users where email = '${email}')`));
   const card = (name: string) => page.locator('.card', { hasText: name });
   await signUp(page, email);
-  await page.getByRole('button', { name: 'Create a block' }).click();
-  await page.getByRole('button', { name: 'Bouldering', exact: true }).click();
+  await createProgram(page, 'Bouldering', 'Goal');
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
-  await page.getByLabel('Goal of the cycle').fill('Goal');
   await expect(card('Limit bouldering')).toBeVisible();
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('0/12 done')).toBeVisible();
@@ -31,7 +29,6 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await card('Mobility').getByLabel('per week').fill('3');
   await card('Weighted pull-ups').locator('button.body').click();
   await card('Weighted pull-ups').getByLabel('kg').fill('22');
-  await page.getByLabel('Goal of the cycle').fill('Better goal');
   await page.getByRole('button', { name: '+ Add exercise' }).click();
   await page.getByLabel('Search exercises').fill('campus ladd');
   await expect(page.getByRole('button', { name: /^Campus ladders/ })).toBeInViewport({ ratio: 1 });
@@ -68,7 +65,6 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(card('Limit bouldering')).toHaveCount(0);
   await expect(card('Mobility')).toHaveCount(3);
   await expect(card('Heavy weighted pull-ups')).toContainText('+22kg');
-  await expect(page.getByText('Cycle goal: Better goal')).toBeVisible();
   await card('Campus ladders').locator('button.body').click();
   await expect(card('Campus ladders').getByText(/RPE 8 · 4 sets of 1 ladder/)).toBeVisible();
 

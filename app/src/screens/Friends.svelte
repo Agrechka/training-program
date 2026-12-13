@@ -18,11 +18,10 @@
     try {
       myId = await me();
       [items, friends] = await Promise.all([feed(), people()]);
-      const all = await commentsFor(
-        items.filter((i) => i.kind === 'log').map((i) => i.id),
+      comments = await commentsFor(
+        items.flatMap((i) => i.week_item_id ?? []),
         items.filter((i) => i.kind === 'achievement').map((i) => i.id),
       );
-      for (const i of items) comments[i.id] = all.filter((c) => c.log_id === i.id || c.achievement_id === i.id);
     } catch (e) {
       error = (e as Error).message;
     }
@@ -47,7 +46,7 @@
       {/each}
     </div>
   {:else}
-    <p class="muted">No public friends yet.</p>
+    <p class="muted">No friends here yet. They appear once they join and make their profile public.</p>
   {/if}
 
   {#each items as it (it.kind + it.id)}
@@ -57,7 +56,7 @@
         <div class="text">
           <strong>{it.title}</strong>
           <span class="muted">
-            <button class="link who" onclick={() => (location.hash = it.user_id === myId ? '/profile' : `/person/${it.user_id}`)}>{it.user_id === myId ? 'You' : it.display_name || 'Climber'}</button>
+            <button class="link who" onclick={() => (location.hash = `/person/${it.user_id}`)}>{it.display_name || 'Climber'}</button>
             · {when(it.at)}
           </span>
         </div>
@@ -71,11 +70,11 @@
         </div>
       </div>
       {#if it.note}<div class="muted">“{it.note}”</div>{/if}
-      <Comments target={it.kind === 'log' ? { log_id: it.id } : { achievement_id: it.id }} ownerId={it.user_id} {myId}
-        bind:comments={comments[it.id]} />
+      <Comments target={it.week_item_id ? { week_item_id: it.week_item_id } : { achievement_id: it.id }} ownerId={it.user_id} {myId}
+        bind:comments={comments[it.week_item_id ?? it.id]} />
     </div>
   {:else}
-    <p class="muted">Nothing in the feed yet.</p>
+    {#if friends.length}<p class="muted">Your friends haven’t logged anything yet.</p>{/if}
   {/each}
 {:else}
   <p class="muted">Loading…</p>

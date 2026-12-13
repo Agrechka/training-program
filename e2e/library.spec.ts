@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUpWithBlock, sql } from './helpers.ts';
+import { endBlock, signUpWithBlock, sql } from './helpers.ts';
 
 test('describe an exercise with an image, find and copy a friend’s, use it in a block', async ({ browser }) => {
   const t = Date.now();
@@ -74,9 +74,10 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await expect(bob.getByAltText(`How to do Dragon flag ${t}`)).toBeVisible();
 
   // Bob's next block uses it, and a recommended exercise he didn't have yet.
-  sql(`update public.programs set status = 'completed', completed_at = now() where user_id = (select id from auth.users where email = 'bob-lib+${t}@example.com')`);
-  await bob.goto('/#/editor');
-  await bob.reload();
+  await bob.getByRole('button', { name: '‹ Back' }).click();
+  await bob.getByRole('button', { name: 'My week' }).click();
+  await endBlock(bob);
+  await bob.getByRole('button', { name: 'Create the power block' }).click();
   await bob.getByRole('button', { name: 'Copy my last block' }).click();
   const choose = async (name: string) => {
     await bob.getByRole('button', { name: '+ Add exercise' }).click();
@@ -94,7 +95,6 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await choose(`Towel hang ${t}`);
   await expect(bob.locator('[data-ex]').last()).toContainText('On a towel');
   await shot(bob, 'editor');
-  await bob.getByLabel('Goal of the cycle').fill('Core');
   await bob.getByRole('button', { name: 'Start block' }).click();
   await expect(bob.getByText('Week 1 of')).toBeVisible();
   await expect(bob.locator('.card', { hasText: 'Open-hand max dead hangs' }).getByText('3×3×7s @20mm')).toBeVisible();

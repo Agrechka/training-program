@@ -36,16 +36,34 @@ export async function signUp(page: Page, email: string) {
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('button', { name: 'Create a block' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
 }
 
 /** Gives the account a fixed strength block (protocols are partly random) and opens it. */
 export async function startFixedBlock(page: Page, email: string, goal: string) {
-  const p = JSON.stringify({ name: 'Strength block', theme: 'strength', goal, weeks: 5, exercises: STARTER });
+  const p = JSON.stringify({ theme: 'strength', weeks: 5, exercises: STARTER });
   sql(`select set_config('request.jwt.claims', json_build_object('sub', id, 'role', 'authenticated')::text, false) from auth.users where email = '${email}';
+       insert into public.cycles (user_id, name, goal, climbing) select id, 'Winter', '${goal}', 'bouldering' from auth.users where email = '${email}';
        select public.create_program('${p}'::jsonb)`);
   await page.reload();
   await expect(page.getByText(/Week 1 of/)).toBeVisible();
+}
+
+/** Through the screens: ends on the new block screen. */
+export async function createProgram(page: Page, climbing: 'Bouldering' | 'Sport climbing' | 'Mix', goal: string) {
+  await page.getByRole('button', { name: 'Create a training program' }).click();
+  await page.getByLabel('Name').fill('Winter 2027');
+  await page.getByLabel('Final goal').fill(goal);
+  await page.getByRole('button', { name: climbing, exact: true }).click();
+  await page.getByRole('button', { name: 'Create training program' }).click();
+  await expect(page.getByRole('heading', { name: 'New block' })).toBeVisible();
+}
+
+/** From My week, with a running block. */
+export async function endBlock(page: Page, how: 'End block' | 'Delete block' = 'End block') {
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await page.getByRole('button', { name: how, exact: true }).click();
+  await page.getByRole('button', { name: `Yes, ${how.toLowerCase()}` }).click();
 }
 
 export async function signUpWithBlock(page: Page, email: string, goal: string) {

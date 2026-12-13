@@ -24,10 +24,7 @@
       if (!p) return void (hidden = true);
       name = p.display_name || 'Climber';
       [week, achievements] = await Promise.all([friendWeek(id), achievementsOf(id)]);
-      const logIds = week.items.flatMap((i) => (i.log ? [i.log.id] : []));
-      const all = await commentsFor(logIds, achievements.map((a) => a.id));
-      for (const lid of logIds) comments[lid] = all.filter((c) => c.log_id === lid);
-      for (const a of achievements) comments[a.id] = all.filter((c) => c.achievement_id === a.id);
+      comments = await commentsFor(week.items.map((i) => i.id), achievements.map((a) => a.id));
     } catch (e) {
       error = (e as Error).message;
     }
@@ -41,9 +38,9 @@
 {:else if week}
   <h1>{name}</h1>
   {#if week.program}
-    <span class="tag">{THEME_LABEL[week.program.theme]}</span>
-    <p><strong>Goal of the cycle:</strong> {week.program.goal}</p>
-    <p class="muted">{week.program.name} · week {week.weekNo} of {week.program.weeks}</p>
+    <h2>{week.program.cycle.name}</h2>
+    <p><strong>Goal:</strong> {week.program.cycle.goal}</p>
+    <p class="muted">{THEME_LABEL[week.program.theme]} · week {week.weekNo} of {week.program.weeks}</p>
     {#each week.items as it (it.id)}
       <div class="card">
         <div class="row" style="flex-wrap:nowrap;gap:12px">
@@ -59,9 +56,7 @@
           </details>
         {/if}
         {#if it.log?.note}<div class="muted">“{it.log.note}”</div>{/if}
-        {#if it.log}
-          <Comments target={{ log_id: it.log.id }} ownerId={id} {myId} bind:comments={comments[it.log.id]} />
-        {/if}
+        <Comments target={{ week_item_id: it.id }} ownerId={id} {myId} bind:comments={comments[it.id]} />
       </div>
     {/each}
   {:else}

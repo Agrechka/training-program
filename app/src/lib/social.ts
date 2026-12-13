@@ -48,11 +48,14 @@ export interface FeedItem {
   kind: 'log' | 'achievement'; id: string; user_id: string; display_name: string | null; at: string;
   title: string; type: ExType | null; rpe: number | null; note: string | null;
   actual: Values; target: Values; grade: string | null; style: string | null; discipline: string | null;
+  /** Set for logs: the exercise of the week that comments belong to. */
+  week_item_id: string | null;
   movement_key: string | null; icon: string | null; color: string | null;
 }
 
+/** What my friends did, most recent first. My own training is in My week. */
 export async function feed(limit = 60): Promise<FeedItem[]> {
-  const { data, error } = await supabase.from('feed').select('*').order('at', { ascending: false }).limit(limit);
+  const { data, error } = await supabase.from('feed').select('*').neq('user_id', await me()).order('at', { ascending: false }).limit(limit);
   if (error) throw error;
   return (data ?? []).map((r) => ({
     ...(r as FeedItem), actual: readValues(r, 'actual_'), target: readValues(r, 'target_'),
@@ -61,19 +64,22 @@ export async function feed(limit = 60): Promise<FeedItem[]> {
 
 // ------------------------------------------------------------------ comments
 export interface Comment {
-  id: string; author_id: string; author_name: string; log_id: string | null; achievement_id: string | null;
+  id: string; author_id: string; author_name: string; week_item_id: string | null; achievement_id: string | null;
   body: string; created_at: string;
 }
-export type Target = { log_id: string } | { achievement_id: string };
+export type Target = { week_item_id: string } | { achievement_id: string };
 
-export async function commentsFor(logIds: string[], achievementIds: string[]): Promise<Comment[]> {
+/** By the id of what they're about. */
+export async function commentsFor(itemIds: string[], achievementIds: string[]): Promise<Record<string, Comment[]>> {
   const parts: string[] = [];
-  if (logIds.length) parts.push(`log_id.in.(${logIds.join(',')})`);
+  if (itemIds.length) parts.push(`week_item_id.in.(${itemIds.join(',')})`);
   if (achievementIds.length) parts.push(`achievement_id.in.(${achievementIds.join(',')})`);
-  if (!parts.length) return [];
+  const by: Record<string, Comment[]> = Object.fromEntries([...itemIds, ...achievementIds].map((id) => [id, []]));
+  if (!parts.length) return by;
   const { data, error } = await supabase.from('comments').select('*').or(parts.join(',')).order('created_at');
   if (error) throw error;
-  return (data ?? []) as Comment[];
+  for (const c of (data ?? []) as Comment[]) by[(c.week_item_id ?? c.achievement_id)!]?.push(c);
+  return by;
 }
 
 export async function addComment(target: Target, body: string): Promise<Comment> {
@@ -89,7 +95,7 @@ export async function deleteComment(id: string) {
 
 // ------------------------------------------------------------------ a friend's current block
 export interface FriendWeek {
-  program: { id: string; name: string; theme: Theme; goal: string; weeks: number } | null;
+  program: { id: string; theme: Theme; weeks: number; cycle: { name: string; goal: string } } | null;
   weekNo: number;
   items: { id: string; name: string; movement_key: string; discipline: string | null; type: ExType; session_no: number; target: Values;
            library: { description: string | null; image_path: string | null; icon: string | null; color: string | null } | null;
@@ -97,7 +103,7 @@ export interface FriendWeek {
 }
 
 export async function friendWeek(userId: string): Promise<FriendWeek> {
-  const { data: program } = await supabase.from('programs').select('id, name, theme, goal, weeks')
+  const { data: program } = await supabase.from('programs').select('id, theme, weeks, cycle:cycles(name, goal)')
     .eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (!program) return { program: null, weekNo: 0, items: [] };
   const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, library:exercise_library(description, image_path, icon, color))').eq('program_id', program.id);
@@ -105,7 +111,7 @@ export async function friendWeek(userId: string): Promise<FriendWeek> {
   const cur = (items ?? []).filter((i) => i.week_no === weekNo);
   const { data: logs } = await supabase.from('logs').select('*').in('week_item_id', cur.map((i) => i.id));
   return {
-    program: program as FriendWeek['program'],
+    program: program as unknown as FriendWeek['program'],
     weekNo,
     items: cur
       .sort((a, b) => a.exercises.sort_order - b.exercises.sort_order || a.session_no - b.session_no)
