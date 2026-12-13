@@ -37,7 +37,7 @@ const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock
 const SHOULDERS = ['inverted-row', 'scapular-pull-up'];
 
 const V = 'volume-bouldering', L = 'limit-bouldering', B = 'board-session', X4 = 'bouldering-4x4', P = 'boulder-project';
-const E = 'easy-mileage', B2B = 'back-to-back-routes', R = 'route-project';
+const E = 'sport-session', B2B = 'back-to-back-routes', R = 'route-project';
 
 interface Phase {
   weeks: number;
@@ -102,7 +102,13 @@ export const PHASES: Record<Theme, Phase> = {
 
 const ORDER: Theme[] = ['general', 'strength', 'power', 'power_endurance', 'performance'];
 export const PHASE_ORDER: readonly Theme[] = ORDER;
-export const nextPhase = (t: Theme): Theme => ORDER[(ORDER.indexOf(t) + 1) % ORDER.length];
+/** Most boulders are too short to need it: only for long ones (10+ hard moves) or competitions. */
+export const isOptional = (t: Theme, climbing?: string | null) => t === 'power_endurance' && climbing === 'bouldering';
+/** The next phase of the cycle. After Performance, a new cycle starts. */
+export function nextPhase(t: Theme, climbing?: string | null): Theme {
+  const next = ORDER[(ORDER.indexOf(t) + 1) % ORDER.length];
+  return isOptional(next, climbing) ? nextPhase(next, climbing) : next;
+}
 
 export interface ProtocolExercise {
   exercise: CatalogExercise;

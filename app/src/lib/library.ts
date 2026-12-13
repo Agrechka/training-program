@@ -32,6 +32,14 @@ export function shortOf(e: Identity & { description?: string | null }): string {
   return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
 }
 
+const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** Every word appears in the name, what it trains, or the description. */
+export function matches(q: string, e: { name: string; focus: Focus[]; description?: string | null }): boolean {
+  const text = bare([e.name, ...e.focus.map((f) => FOCUS_LABEL[f]), e.description ?? ''].join(' '));
+  return q.split(/\s+/).every((w) => text.includes(bare(w)));
+}
+export const searchCatalog = (q: string) => CATALOG.filter((e) => matches(q, e));
+
 type Identity = Pick<LibraryExercise, 'movement_key' | 'type' | 'grip'>;
 export const isSame = (a: Identity, b: Identity) =>
   a.movement_key === b.movement_key && a.type === b.type && a.grip === b.grip;
@@ -60,17 +68,22 @@ export async function searchExercises(q: string): Promise<FoundExercise[]> {
 export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description' | 'icon' | 'color' | 'focus'>;
 
 /** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
-export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null) {
+export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null): Promise<LibraryExercise> {
   const image_path = image ? await upload(image) : image;
   const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, color: d.color, focus: d.focus, ...(image_path !== undefined && { image_path }) };
-  const { error } = old
-    ? await supabase.from('exercise_library').update(fields).eq('id', old.id)
-    : await supabase.from('exercise_library').insert({ ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: slug(d.name) });
+  // A name that matches a recommended exercise is that exercise.
+  const known = CATALOG.find((c) => c.type === d.type && slug(c.name) === slug(d.name));
+  const { data, error } = old
+    ? await supabase.from('exercise_library').update(fields).eq('id', old.id).select(COLS).single()
+    : await supabase.from('exercise_library').insert({
+        ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: known?.movement_key ?? slug(d.name),
+      }).select(COLS).single();
   if (error) {
     if (image_path) await removeImage(image_path);
     throw error.code === '23505' ? new Error('You already have this exercise in My exercises.') : error;
   }
   if (old?.image_path && image !== undefined) await removeImage(old.image_path);
+  return data as LibraryExercise;
 }
 
 export async function deleteExercise(e: LibraryExercise) {
@@ -80,21 +93,36 @@ export async function deleteExercise(e: LibraryExercise) {
 }
 
 /** Copies someone's exercise into mine, keeping its identity (movement_key). The photo is copied too. */
-export async function copyExercise(e: FoundExercise) {
+export async function copyExercise(e: FoundExercise): Promise<LibraryExercise> {
   let image_path: string | null = null;
   if (e.image_path) {
     image_path = `${await me()}/${crypto.randomUUID()}.jpg`;
     const { error } = await supabase.storage.from(BUCKET).copy(e.image_path, image_path);
     if (error) throw error;
   }
-  const { error } = await supabase.from('exercise_library').insert({
+  const { data, error } = await supabase.from('exercise_library').insert({
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
     description: e.description, image_path, icon: e.icon, color: e.color, focus: e.focus,
-  });
+  }).select(COLS).single();
   if (error) {
     if (image_path) await removeImage(image_path);
     throw error;
   }
+  return data as LibraryExercise;
+}
+
+/** My entry for a block exercise, so it can be edited. Created when there is none yet. */
+export async function entryFor(ex: NewExercise, mine: LibraryExercise[]): Promise<LibraryExercise> {
+  const e = { ...ex, grip: ex.grip ?? null };
+  const own = mine.find((m) => isSame(m, e));
+  if (own) return own;
+  const known = CATALOG.find((c) => isSame(c, e));
+  if (known) return addFromCatalog(known, mine);
+  const { data, error } = await supabase.from('exercise_library').insert({
+    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline ?? null, grip: e.grip,
+  }).select(COLS).single();
+  if (error) throw error;
+  return data as LibraryExercise;
 }
 
 /**

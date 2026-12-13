@@ -1,7 +1,7 @@
 -- pgTAP tests for the v1a schema: RLS, constraints, atomic transitions, invite-only hook.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(40);
 
 -- Two users (as postgres). The trigger creates their profiles.
 -- Ignore whatever is already in the local database (rolled back at the end).
@@ -90,12 +90,16 @@ $$, 'resending a log (outbox upsert) is safe');
 select is((select count(*)::int from public.logs), 1, 'resent log is still one row');
 
 -- ---- start_next_week (D2)
+select throws_ok($$ update public.week_items set day = 8 $$, '23514', null, 'a day is 1 to 7');
+select lives_ok($$ update public.week_items set day = 3 where type = 'REPS' $$, 'a session can be planned for a day');
 insert into public.week_reviews (program_id, week_no) select id, 1 from public.programs;
 select is(public.start_next_week((select id from public.week_reviews),
   (select jsonb_build_array(jsonb_build_object('exercise_id', id, 'reason', 'RPE 7: +1 kg',
      'target', '{"sets":3,"reps":3,"added_kg":19}'::jsonb)) from public.exercises where movement_key = 'weighted-pullup')),
   2, 'start_next_week returns the new week');
 select is((select count(*)::int from public.week_items where week_no = 2), 4, 'week 2 has every session');
+select is((select string_agg(type || coalesce(day::text, '-'), ',' order by type, day) from public.week_items where week_no = 2 and type <> 'HANG'), 'REPS3,SESSION-',
+  'the next week keeps the day plan');
 select is((select target_added_kg from public.week_items where week_no = 2 and type = 'REPS'), 19.0,
   'edited target is used');
 select is(public.start_next_week((select id from public.week_reviews), null), 2,

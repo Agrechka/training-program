@@ -6,7 +6,11 @@
   import ExerciseIcon from './ExerciseIcon.svelte';
   import { deleteExercise, GRIP_LABEL, imageUrl, kindOf, myExercise, saveExercise, shrink, TYPE_LABEL, type Draft, type LibraryExercise } from '../lib/library.ts';
 
-  let { id }: { id: string } = $props();
+  // Inside a block (onsaved and oncancel given) it opens in place instead of as a page.
+  let { id, name = '', onsaved, oncancel }: {
+    id: string; name?: string; onsaved?: (e: LibraryExercise) => void; oncancel?: () => void;
+  } = $props();
+  const close = () => (oncancel ? oncancel() : history.back());
   let old = $state<LibraryExercise | null>(null);
   let d = $state<Draft>({ name: '', type: 'REPS', discipline: null, grip: null, description: '', icon: null, color: null, focus: [] });
   let picking = $state(false);
@@ -21,7 +25,8 @@
 
   onMount(async () => {
     try {
-      if (id !== 'new') {
+      if (id === 'new') d.name = name;
+      else {
         old = await myExercise(id);
         if (!old) throw new Error('This exercise isn’t in your list any more.');
         d = { name: old.name, type: old.type, discipline: old.discipline, grip: old.grip, description: old.description ?? '', icon: old.icon, color: old.color, focus: [...old.focus] };
@@ -70,7 +75,7 @@
     busy = false;
   }
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<unknown>) {
     busy = true;
     error = '';
     try {
@@ -83,11 +88,14 @@
   }
   function save() {
     if (!d.name.trim()) return void (error = 'Give the exercise a name.');
-    void run(() => saveExercise(old, $state.snapshot(d), image));
+    if (!onsaved) return void run(() => saveExercise(old, $state.snapshot(d), image));
+    busy = true;
+    error = '';
+    saveExercise(old, $state.snapshot(d), image).then(onsaved, (e) => (error = (e as Error).message)).finally(() => (busy = false));
   }
 </script>
 
-<button class="link" onclick={() => history.back()}>‹ Back</button>
+<button class="link" onclick={close}>‹ Back</button>
 <h1>{id === 'new' ? 'New exercise' : 'Edit exercise'}</h1>
 {#if loaded}
   <div class="head">
@@ -151,7 +159,7 @@
 
   <div class="row">
     <button class="primary" disabled={busy} onclick={save}>Save</button>
-    {#if old && !confirming}
+    {#if old && !confirming && !onsaved}
       <button class="link" onclick={() => (confirming = true)}>Delete</button>
     {/if}
   </div>

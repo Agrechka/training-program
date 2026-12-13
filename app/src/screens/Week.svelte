@@ -39,13 +39,16 @@
 {:else}
   <section>
     <div class="spread">
-      <span>{THEME_LABEL[week.program.theme]}</span>
+      <span>Week {week.weekNo} of {week.program.weeks}</span>
       <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>
     </div>
-    <h1>{week.program.goal}</h1>
+    <h1>{THEME_LABEL[week.program.theme]}</h1>
+    <p class="goal">Cycle goal: {week.program.goal}</p>
     <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
-    <div class="spread small"><span>Week {week.weekNo} of {week.program.weeks}</span><span>{done}/{week.items.length} done</span></div>
+    <div class="spread small"><span>{done}/{week.items.length} done</span></div>
   </section>
+
+  <button class="wide plan" onclick={() => (location.hash = '/plan')}>{week.items.some((i) => i.day) ? 'Week plan' : 'Plan your week'}</button>
 
   {#if syncState.pending > 0}
     <p class="muted">⏳ {syncState.pending} log{syncState.pending === 1 ? '' : 's'} waiting to sync{syncState.offline ? ' (no connection)' : ''}
@@ -65,8 +68,10 @@
 {/if}
 
 <style>
+  .plan { min-height: 44px; }
+  .goal { font-size: 13px; color: #c9cbd3; margin: 0 0 18px; overflow-wrap: anywhere; }
   section { background: var(--text); color: #fff; border-radius: 22px; padding: 12px 18px 18px; margin-bottom: 18px; box-shadow: 0 12px 28px rgb(23 24 28 / 0.18); }
-  section h1 { font-size: 20px; margin: 2px 0 20px; overflow-wrap: anywhere; }
+  section h1 { font-size: 20px; margin: 2px 0 4px; }
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
   .small { margin-top: 8px; }

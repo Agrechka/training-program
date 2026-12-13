@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProtocol, CLIMBING_LABEL, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
+import { buildProtocol, CLIMBING_LABEL, isOptional, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
 const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
@@ -42,6 +42,13 @@ describe('protocols', () => {
   it('sport and both have at least one rope session in every phase', () => {
     for (const t of PHASE_ORDER) for (const c of ['sport', 'both'] as const)
       expect(buildProtocol(t, c).some((e) => e.exercise.discipline === 'rope')).toBe(true);
+  });
+  it('bouldering skips power endurance unless chosen', () => {
+    expect(nextPhase('power', 'bouldering')).toBe('performance');
+    expect(nextPhase('power', 'sport')).toBe('power_endurance');
+    expect(nextPhase('power', 'both')).toBe('power_endurance');
+    expect(nextPhase('performance', 'bouldering')).toBe('general');
+    expect(isOptional('power_endurance', 'both')).toBe(false);
   });
   it('more climbing means fewer exercises', () => {
     for (const t of PHASE_ORDER) for (const c of styles) {

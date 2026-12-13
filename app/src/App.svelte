@@ -8,6 +8,7 @@
   import Editor from './screens/Editor.svelte';
   import Friends from './screens/Friends.svelte';
   import Person from './screens/Person.svelte';
+  import Plan from './screens/Plan.svelte';
   import Profile from './screens/Profile.svelte';
   import Exercises from './screens/Exercises.svelte';
   import ExerciseForm from './screens/ExerciseForm.svelte';
@@ -46,6 +47,8 @@
     {#key route}<Exercises tab={route === '/exercises/search' ? 'search' : 'mine'} />{/key}
   {:else if route.startsWith('/exercise/')}
     {#key route}<ExerciseForm id={route.slice('/exercise/'.length)} />{/key}
+  {:else if route === '/plan'}
+    <Plan />
   {:else if route === '/friends'}
     <Friends />
   {:else if route.startsWith('/person/')}

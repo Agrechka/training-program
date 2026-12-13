@@ -136,11 +136,11 @@ export const CATALOG: CatalogExercise[] = [
       'RPE 9 · 1–2 projects, real attempts only\nRest at least 5 min between tries.\n\nWarm up well and arrive fresh. Stop when you stop improving.',
   },
   {
-    id: 'easy-mileage', short: 'Long, easy climbing without stopping.',
-    name: 'Easy continuous climbing', movement_key: 'easy-continuous-climbing', type: 'SESSION', grip: null, discipline: 'rope',
-    focus: ['endurance'], icon: 'rope-climbing', color: 'green', rpe: 5, target: {}, coach: false,
+    id: 'sport-session', short: 'Several routes below your limit, climbed well.',
+    name: 'Sport climbing session', movement_key: 'sport-climbing-session', type: 'SESSION', grip: null, discipline: 'rope',
+    focus: ['endurance'], icon: 'rope-climbing', color: 'green', rpe: 6, target: {}, coach: false,
     description:
-      'RPE 5 · 2–3 rounds of 20–30 min without stopping\nRest as long as you climbed.\n\nAt least 2 grades below your onsight level. A light pump you can always recover from. On the rope, an auto-belay or traversing.',
+      'RPE 6 · 5–8 routes\nRest 10 min between routes.\n\n1–2 grades below your onsight level, in different styles. Climb each one well, and rest on the route before you get pumped.',
   },
   {
     id: 'back-to-back-routes', short: 'Two routes in a row, then a long rest.',

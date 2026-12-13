@@ -42,7 +42,7 @@
   <h1>{name}</h1>
   {#if week.program}
     <span class="tag">{THEME_LABEL[week.program.theme]}</span>
-    <p><strong>Goal:</strong> {week.program.goal}</p>
+    <p><strong>Goal of the cycle:</strong> {week.program.goal}</p>
     <p class="muted">{week.program.name} · week {week.weekNo} of {week.program.weeks}</p>
     {#each week.items as it (it.id)}
       <div class="card">

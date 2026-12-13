@@ -20,7 +20,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
 
   await expect(page.getByRole('button', { name: 'Create a block' })).toBeVisible();
   await startFixedBlock(page, email, 'Send my 7C project');
-  await expect(page.getByRole('heading', { name: 'Send my 7C project' })).toBeVisible();
+  await expect(page.getByText('Cycle goal: Send my 7C project')).toBeVisible();
   await expect(page.getByText('Week 1 of 5')).toBeVisible();
 
   // Open a card, tap the RPE: done. Max hangs session 1 at RPE 7, everything else RPE 6.

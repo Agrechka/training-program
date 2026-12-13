@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
-  import { addFromCatalog, copyExercise, isSame, myExercises, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import { addFromCatalog, copyExercise, isSame, myExercises, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Icon from './Icon.svelte';
@@ -41,11 +41,7 @@
     timer = setTimeout(() => void attempt(search), 250);
   }
 
-  const bare = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  const recommended = $derived(CATALOG.filter((e) => {
-    const text = bare([e.name, ...e.focus.map((f) => FOCUS_LABEL[f]), e.description].join(' '));
-    return q.split(/\s+/).every((w) => text.includes(bare(w)));
-  }));
+  const recommended = $derived(searchCatalog(q));
   /** I have it, with its description: nothing left to add. */
   const have = (e: CatalogExercise) => mine?.some((m) => isSame(m, e) && m.description) ?? false;
 

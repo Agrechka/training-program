@@ -78,15 +78,25 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await bob.goto('/#/editor');
   await bob.reload();
   await bob.getByRole('button', { name: 'Copy my last block' }).click();
-  const choose = bob.getByLabel('Choose an exercise');
-  await choose.selectOption({ label: `Dragon flag ${t} (Reps)` });
-  await choose.selectOption({ label: 'Assisted 1-arm pull-ups' });
+  const choose = async (name: string) => {
+    await bob.getByRole('button', { name: '+ Add exercise' }).click();
+    await bob.getByLabel('Search exercises').fill(name);
+    await bob.locator('.hit', { hasText: name }).click();
+    await expect(bob.locator('[data-ex]').last()).toContainText(name);
+  };
+  await choose(`Dragon flag ${t}`);
+  await choose('Assisted 1-arm pull-ups');
   await expect(bob.locator('.card').last()).toContainText('Assisted 1-arm pull-ups');
-  await choose.selectOption({ label: 'Open-hand max dead hangs (Hang · open hand)' });
+  await choose('Open-hand max dead hangs');
   await expect(bob.locator('.card').last()).toContainText('Open-hand max dead hangs');
+  sql(`update public.profiles set visibility = 'public' where display_name = 'Libby ${t}';
+       insert into public.exercise_library (user_id, name, movement_key, type, description) select id, 'Towel hang ${t}', 'towel-hang-${t}', 'REPS', 'On a towel' from public.profiles where display_name = 'Libby ${t}'`);
+  await choose(`Towel hang ${t}`);
+  await expect(bob.locator('[data-ex]').last()).toContainText('On a towel');
   await shot(bob, 'editor');
-  await bob.getByLabel('Goal of the block').fill('Core');
+  await bob.getByLabel('Goal of the cycle').fill('Core');
   await bob.getByRole('button', { name: 'Start block' }).click();
+  await expect(bob.getByText('Week 1 of')).toBeVisible();
   await expect(bob.locator('.card', { hasText: 'Open-hand max dead hangs' }).getByText('3×3×7s @20mm')).toBeVisible();
   // Progress there is a thinner band, not kilos: the trainer stays off.
   expect(sql(`select e.coach_enabled from public.exercises e join public.programs p on p.id = e.program_id join auth.users u on u.id = p.user_id

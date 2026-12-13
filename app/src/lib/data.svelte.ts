@@ -19,7 +19,10 @@ export interface Exercise {
 export interface Item {
   id: string; exercise_id: string; week_no: number; session_no: number; type: ExType;
   target: Values; reason: string | null;
+  /** Planned day, 1 = Monday. */
+  day?: number | null;
 }
+export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export interface Log {
   week_item_id: string; done: boolean; rpe: number | null; actual: Values;
   note: string | null; flexibility: number | null; pending?: boolean;
@@ -84,7 +87,7 @@ function toItem(r: Record<string, unknown>): Item {
   return {
     id: r.id as string, exercise_id: r.exercise_id as string, week_no: r.week_no as number,
     session_no: r.session_no as number, type: r.type as ExType, target: readValues(r, 'target_'),
-    reason: (r.reason as string) ?? null,
+    reason: (r.reason as string) ?? null, day: (r.day as number) ?? null,
   };
 }
 function toLog(r: Record<string, unknown>): Log {
@@ -166,6 +169,23 @@ export async function clearLog(week: Week, weekItemId: string) {
   delete week.logs[weekItemId];
   localStorage.setItem(CACHE_KEY, JSON.stringify(week));
   await outbox.enqueue({ week_item_id: weekItemId, done: false, rpe: null, note: null, flexibility: null, actual: {}, clear: true });
+}
+
+let planning: Promise<unknown> = Promise.resolve();
+/** Plans a session for a day (null: no day). Saved in order, so the last move wins. */
+export function planDay(week: Week, itemId: string, day: number | null): Promise<void> {
+  const save = planning.then(async () => {
+    const { error } = await supabase.from('week_items').update({ day }).eq('id', itemId);
+    if (error) throw error;
+    localStorage.setItem(CACHE_KEY, JSON.stringify(week));
+  });
+  planning = save.catch(() => {});
+  return save;
+}
+
+export async function updateGoal(programId: string, goal: string) {
+  const { error } = await supabase.from('programs').update({ goal }).eq('id', programId);
+  if (error) throw error;
 }
 
 export async function updateTarget(itemIds: string[], target: Values) {
@@ -333,12 +353,12 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
   if (gone.length) check(await supabase.from('week_items').delete().in('exercise_id', gone).eq('week_no', week.weekNo));
 }
 
-/** The last finished block: what it was for. */
-export async function lastBlock(): Promise<{ theme: Theme; climbing: Climbing | null } | null> {
-  const { data, error } = await supabase.from('programs').select('theme, climbing').eq('user_id', await me()).eq('status', 'completed')
+/** The last finished block: its phase, and the goal of its cycle. */
+export async function lastBlock(): Promise<{ theme: Theme; climbing: Climbing | null; goal: string } | null> {
+  const { data, error } = await supabase.from('programs').select('theme, climbing, goal').eq('user_id', await me()).eq('status', 'completed')
     .order('completed_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
-  return data as { theme: Theme; climbing: Climbing | null } | null;
+  return data as { theme: Theme; climbing: Climbing | null; goal: string } | null;
 }
 
 /** Last block's exercises and their latest targets, to prefill the next block. */

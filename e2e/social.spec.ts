@@ -36,7 +36,7 @@ test('public friends see each other, comment; going private hides everything', a
   // Bob opens Alice's profile: goal and this week's logged hang.
   await bob.getByRole('button', { name: `Alice ${t}` }).first().click();
   bob.on('pageerror', (e) => { throw e; });
-  await expect(bob.getByText('Goal: Send my 7C project')).toBeVisible();
+  await expect(bob.getByText('Goal of the cycle: Send my 7C project')).toBeVisible();
   await expect(bob.locator('.card', { hasText: 'Max hangs' }).first().getByText('RPE 7')).toBeVisible();
 
   // Alice sees Bob's comment; Bob is private so Alice doesn't see his block.

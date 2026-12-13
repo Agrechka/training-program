@@ -70,7 +70,7 @@
 
 {#if week && stats}
   <h1>{isLast ? 'Block review' : `Week ${week.weekNo} review`}</h1>
-  <p><strong>Goal:</strong> {week.program.goal}</p>
+  <p><strong>Goal of the cycle:</strong> {week.program.goal}</p>
 
   <div class="card">
     <div class="spread"><span>Completed</span><strong>{stats.completed} / {stats.planned}</strong></div>
@@ -91,7 +91,7 @@
 
   {#if isLast}
     <h2>Block finished</h2>
-    <p class="muted">Did you reach the goal? Next: a rest week. These targets will prefill your next block.</p>
+    <p class="muted">{week.program.theme === 'performance' ? 'Did you reach your goal? ' : ''}Next: a rest week. These targets will prefill your next block.</p>
   {:else}
     <h2>Next week</h2>
   {/if}

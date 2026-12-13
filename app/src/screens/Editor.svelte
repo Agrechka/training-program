@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, CLIMBING_LABEL, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, CLIMBING_LABEL, isOptional, nextPhase, PHASE_ORDER, PHASES, THEME_LABEL,
     type Climbing, type ExType, type Theme, type Values,
   } from 'coach-core';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, saveWeekExercises, type NewExercise, type Week } from '../lib/data.svelte.ts';
-  import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
-  import { slug } from '../lib/slug.ts';
+  import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, saveWeekExercises, updateGoal, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { addFromCatalog, asBlockExercise, copyExercise, entryFor, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
+  import ExerciseForm from './ExerciseForm.svelte';
+  import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
+  import Icon from './Icon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
@@ -37,12 +39,16 @@
   const typed = new Map<string, Values>();
   let confirming = $state(false);
   let opened = $state<NewExercise | null>(null);
-
+  let picking = $state(false);
+  // The exercise form, open in place: for an exercise of the block, or (no ex) a new one.
+  let form = $state<{ id: string; name: string; ex: NewExercise | null } | null>(null);
+  let last: Awaited<ReturnType<typeof lastBlock>> = null;
 
   onMount(async () => {
     try {
       week = await loadWeek();
       if (week) {
+        goal = week.program.goal;
         library = await myExercises();
         exercises = week.exercises.map((e) => ({
           id: e.id, name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
@@ -50,10 +56,13 @@
           target: { ...week!.items.find((i) => i.exercise_id === e.id)!.target },
         }));
       } else {
-        const [prev, lib, last] = await Promise.all([previousExercises(), myExercises(), lastBlock()]);
+        const [prev, lib, before] = await Promise.all([previousExercises(), myExercises(), lastBlock()]);
+        last = before;
         library = lib;
         previous = prev;
-        if (last) theme = nextPhase(last.theme);
+        if (last) theme = nextPhase(last.theme, last.climbing);
+        // One goal for the whole cycle: a new one only after Performance.
+        if (last && last.theme !== 'performance') goal = last.goal;
         // Same climbing volume as the last block.
         const n = prev.filter((e) => e.type === 'SESSION').reduce((sum, e) => sum + e.sessions_per_week, 0);
         if (last?.climbing && n) climbs = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, n));
@@ -77,8 +86,10 @@
     return { description, image_path: own?.image_path ?? null, short: shortOf({ ...e, description }) };
   }
 
+  let phasePicked = false;
   async function choose(c: Climbing) {
     climbing = c;
+    if (last && !phasePicked) theme = nextPhase(last.theme, c);
     await fill('new');
   }
   function own(list: NewExercise[]) {
@@ -141,44 +152,61 @@
     }
   }
 
-  /** A typed name that matches one of my exercises (or a recommended one) is that exercise, not a new one. */
-  function keyFor(ex: NewExercise): string {
-    const same = [...library, ...CATALOG].find((e) => e.type === ex.type && slug(e.name) === slug(ex.name));
-    return same?.movement_key ?? slug(ex.name);
-  }
-
-  function addExercise() {
-    exercises.push({ name: '', movement_key: '', type: 'REPS', coach_enabled: true, sessions_per_week: 1, target: { sets: 3, reps: 5, added_kg: 0 } });
-    opened = exercises[exercises.length - 1];
-  }
-
-  async function addFromLibrary(select: HTMLSelectElement) {
-    const value = select.value;
-    select.value = '';
+  async function attempt(f: () => Promise<void>) {
     error = '';
     busy = true;
     try {
-      if (value.startsWith('catalog:')) {
-        const c = CATALOG[Number(value.slice('catalog:'.length))];
-        // It joins my exercises when the block starts.
-        exercises.push(...await protocolExercises([{ exercise: c, sessions_per_week: 1, target: c.target }], []));
-        return;
-      }
-      const e = library.find((x) => x.id === value);
-      if (!e) return;
-      exercises.push(await asBlockExercise($state.snapshot(e), defaultTarget(e.type)));
+      await f();
     } catch (err) {
       error = (err as Error).message;
-    } finally {
-      busy = false;
     }
+    busy = false;
   }
 
-  function setType(ex: NewExercise, t: ExType) {
-    ex.type = t;
-    ex.discipline = t === 'SESSION' ? 'bouldering' : null;
-    ex.grip = t === 'HANG' ? 'half_crimp' : null;
-    ex.target = defaultTarget(t);
+  /** Adds it to the block, or opens it if it's already there. */
+  function add(ex: NewExercise) {
+    const there = exercises.find((e) => idOf(e) === idOf(ex));
+    if (!there) exercises.push(ex);
+    opened = there ?? exercises[exercises.length - 1];
+    picking = false;
+    void show(opened);
+  }
+  async function show(ex: NewExercise | null) {
+    await tick();
+    const i = ex ? exercises.indexOf(ex) : -1;
+    if (i >= 0) document.querySelector(`[data-ex="${i}"]`)?.scrollIntoView({ block: 'center' });
+  }
+  const pick = (p: Pick) => attempt(async () => {
+    // A recommended exercise joins my exercises when the block is saved.
+    if (p.from === 'catalog') return add((await protocolExercises([{ exercise: p.e, sessions_per_week: 1, target: p.e.target }], []))[0]);
+    const mine = p.from === 'climber' ? await copyExercise($state.snapshot(p.e) as typeof p.e) : p.e;
+    if (p.from === 'climber') library.push(mine);
+    add(await asBlockExercise($state.snapshot(mine) as LibraryExercise, defaultTarget(mine.type)));
+  });
+
+  const edit = (ex: NewExercise) => attempt(async () => {
+    const e = await entryFor($state.snapshot(ex) as NewExercise, $state.snapshot(library) as LibraryExercise[]);
+    library = await myExercises();
+    form = { id: e.id, name: '', ex };
+    scrollTo(0, 0);
+  });
+  function openNew(name: string) {
+    form = { id: 'new', name, ex: null };
+    scrollTo(0, 0);
+  }
+  const saved = (e: LibraryExercise) => attempt(async () => {
+    const ex = form!.ex;
+    library = [...library.filter((l) => l.id !== e.id), e];
+    if (ex) ex.name = e.name;
+    const added = ex ? null : await asBlockExercise(e, defaultTarget(e.type));
+    form = null;
+    if (added) add(added);
+    else void show(ex);
+  });
+  function closeForm() {
+    const ex = form?.ex ?? null;
+    form = null;
+    void show(ex);
   }
 
   function defaultTarget(t: ExType): Values {
@@ -201,7 +229,7 @@
   const num = (v: string) => (v === '' ? null : Number(v));
 
   function valid(): boolean {
-    if (exercises.some((e) => !e.name.trim())) error = 'Every exercise needs a name.';
+    if (!goal.trim()) error = 'Set the goal of your cycle.';
     else if (exercises.some((e) => !(e.sessions_per_week >= 1 && e.sessions_per_week <= 7))) error = 'Times a week must be 1 to 7.';
     else if (!exercises.length) error = 'Add at least one exercise.';
     else return true;
@@ -209,7 +237,7 @@
   }
   /** Recommended exercises first join my exercises, with their description and icon. */
   async function prepared(): Promise<NewExercise[]> {
-    const rows = ($state.snapshot(exercises) as NewExercise[]).map((e) => ({ ...e, movement_key: e.movement_key || keyFor(e) }));
+    const rows = $state.snapshot(exercises) as NewExercise[];
     const mine = $state.snapshot(library) as LibraryExercise[];
     const added = new Set(rows.filter((e) => !e.id).flatMap((e) => catalogOf(e) ?? []));
     await Promise.all([...added].map((c) => addFromCatalog(c, mine)));
@@ -229,7 +257,6 @@
 
   async function create() {
     error = '';
-    if (!goal.trim()) return void (error = 'Set a goal for the block.');
     if (!valid()) return;
     busy = true;
     try {
@@ -255,6 +282,7 @@
     const rows = await prepared().catch((e) => void (error = (e as Error).message));
     if (rows) {
       try {
+        if (goal.trim() !== week.program.goal) await updateGoal(week.program.id, goal.trim());
         await saveWeekExercises($state.snapshot(week) as Week, rows);
         location.hash = '/';
       } catch (e) {
@@ -269,7 +297,7 @@
 {#snippet list()}
   {#each exercises as ex, i}
     {@const info = infoOf(ex)}
-    <div class="card">
+    <div class="card" data-ex={i}>
       <div class="head">
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
@@ -288,34 +316,6 @@
       {/if}
       {#if opened === ex}
       <ExerciseInfo name={ex.name} description={info.description} image_path={info.image_path} />
-      {#if !ex.id}
-      <label for={`n-${i}-name`}>Name</label>
-      <input id={`n-${i}-name`} style="margin-bottom:8px" bind:value={ex.name} />
-      <div class="row">
-        <select value={ex.type} onchange={(e) => setType(ex, (e.currentTarget as HTMLSelectElement).value as ExType)} aria-label="Type">
-          <option value="HANG">Hang</option>
-          <option value="REPS">Reps</option>
-          <option value="TIMED">Time</option>
-          <option value="SESSION">Climbing session</option>
-        </select>
-        {#if ex.type === 'SESSION'}
-          <select bind:value={ex.discipline} aria-label="Discipline">
-            <option value="bouldering">Bouldering</option>
-            <option value="rope">Rope</option>
-          </select>
-        {/if}
-        {#if ex.type === 'HANG'}
-          <select bind:value={ex.grip} aria-label="Grip">
-            <option value="half_crimp">Half crimp</option>
-            <option value="open_hand">Open hand</option>
-            <option value="full_crimp">Full crimp</option>
-            <option value="pinch">Pinch</option>
-            <option value="other">Other</option>
-          </select>
-          <button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>
-        {/if}
-      </div>
-      {/if}
       <div class="row">
         {#each fieldsFor(ex.type, ex.target) as f}
           <span>
@@ -330,31 +330,37 @@
         </span>
       </div>
       <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>
+      <div class="row">
+        <button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Name, icon, description</span></button>
+        {#if !ex.id && ex.type === 'HANG'}<button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>{/if}
+      </div>
       {/if}
     </div>
   {/each}
-  <div class="row">
-    <button onclick={addExercise}>+ New</button>
-    <select style="flex:1" disabled={busy} onchange={(e) => addFromLibrary(e.currentTarget)} aria-label="Choose an exercise">
-      <option value="">Choose…</option>
-      {#if library.length}
-        <optgroup label="My exercises">
-          {#each library as e (e.id)}<option value={e.id}>{e.name} ({kindOf(e)})</option>{/each}
-        </optgroup>
-      {/if}
-      <optgroup label="Recommended">
-        {#each CATALOG as e, i}{#if !library.some((l) => isSame(l, e))}<option value={`catalog:${i}`}>{e.name}</option>{/if}{/each}
-      </optgroup>
-    </select>
-  </div>
+  {#if picking}
+    <ExercisePicker mine={library} {busy} failed={error} onpick={pick} onnew={openNew} onclose={() => (picking = false)} />
+  {:else}
+    <button class="wide" onclick={() => { error = ''; picking = true; }}>+ Add exercise</button>
+  {/if}
 {/snippet}
 
+{#snippet goalField()}
+  <label for="goal">Goal of the cycle</label>
+  <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Send my 7C project" aria-describedby="goal-hint"></textarea>
+  <p class="muted" id="goal-hint">What you want to do in the Performance phase. It stays the same for every block until then.</p>
+{/snippet}
+
+{#if form}
+  {#key form}<ExerciseForm id={form.id} name={form.name} onsaved={saved} oncancel={closeForm} />{/key}
+{:else}
 <button class="link" onclick={() => (location.hash = '/')}>‹ Back</button>
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if week}
   <h1>Edit week {week.weekNo}</h1>
   <p class="muted">From this week on. Past weeks don’t change.</p>
+  {@render goalField()}
+  <h2>Exercises</h2>
   {@render list()}
   {#if confirming}
     <div class="card">
@@ -381,10 +387,10 @@
     <button class="link" onclick={() => own([])}>Empty block</button>
   {:else}
   <div class="row" role="group" aria-label="Phase" style="gap:6px">
-    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy} onclick={() => { theme = t; void fill('new'); }}>{THEME_LABEL[t]}</button>{/each}
+    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy} onclick={() => { theme = t; phasePicked = true; void fill('new'); }}>{THEME_LABEL[t]}{isOptional(t, climbing) ? ' (optional)' : ''}</button>{/each}
   </div>
   {#if climbing !== 'own'}
-    <p class="muted">{PHASES[theme].how}</p>
+    <p class="muted">{isOptional(theme, climbing) ? 'For bouldering, only if your goal is a long boulder (10+ hard moves) or a competition. ' : ''}{PHASES[theme].how}</p>
     <div class="slider">
       <label for="climbs">Climbing <strong>{climbs}× a week</strong></label>
       <input id="climbs" type="range" min={CLIMB_MIN} max={CLIMB_MAX} step="1" bind:value={climbs} oninput={() => fill('adjust')}
@@ -392,8 +398,7 @@
       <div class="spread muted"><span>More exercises</span><span>More climbing</span></div>
     </div>
   {/if}
-  <label for="goal">Goal of the block</label>
-  <textarea id="goal" rows="2" bind:value={goal} placeholder="e.g. Send my 7C project"></textarea>
+  {@render goalField()}
   <div class="row">
     <span style="flex:1"><label for="name">Name (optional)</label><input id="name" bind:value={name} placeholder="Strength – winter" /></span>
     <span><label for="weeks">Weeks</label><input id="weeks" type="number" min="1" max="12" bind:value={weeks} /></span>
@@ -414,8 +419,10 @@
   {/if}
 {/if}
 {#if error && week}<p class="error">{error}</p>{/if}
+{/if}
 
 <style>
+  .with-icon { display: inline-flex; align-items: center; gap: 8px; }
   .slider { margin: 14px 0; }
   .slider label { color: var(--text); font-size: 15px; }
   .slider input { padding: 0; background: none; border: 0; accent-color: var(--text); }
