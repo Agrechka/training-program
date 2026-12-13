@@ -6,3 +6,4 @@ export * from './timeline.ts';
 export * from './stats.ts';
 export * from './catalog.ts';
 export * from './protocol.ts';
+export * from './guide.ts';

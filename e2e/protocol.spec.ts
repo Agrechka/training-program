@@ -8,7 +8,7 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await signUp(page, email);
   await createProgram(page, 'Mix', 'Hang +20 kg');
   await page.screenshot({ path: 'test-results/p-start.png' });
-  await expect(page.getByRole('button', { name: 'General fitness' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'General fitness', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
 
   const names = () => page.locator('.card strong').allInnerTexts();

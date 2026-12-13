@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signUpWithBlock, sql } from './helpers.ts';
 
@@ -14,48 +16,90 @@ async function swipe(page: Page, from: Locator, to: Locator) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('plan the week by dragging or tapping', async ({ page }) => {
+test('plan the week on My week, by dragging or tapping; export it to Excel', async ({ page }) => {
   const email = `plan+${Date.now()}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await signUpWithBlock(page, email, 'Goal');
-  await page.getByRole('button', { name: 'Plan your week' }).click();
   const day = (name: string) => page.getByRole('group', { name, exact: true });
+  await page.getByRole('button', { name: 'Plan your week' }).click();
   const tray = day('Not planned');
-  await expect(tray.locator('.tile')).toHaveCount(11);
-  await page.screenshot({ path: 'test-results/plan-start.png', fullPage: true });
+  await expect(tray.locator('.item')).toHaveCount(11);
+  await page.screenshot({ path: 'test-results/plan-start.png' });
 
-  await swipe(page, tray.getByRole('button', { name: 'Max hangs 1/2' }), day('Monday'));
+  // A finger on the icon drags to the bar; a finger on the name scrolls the page.
+  const hang = tray.getByRole('button', { name: 'Max hangs 1/2' });
+  await swipe(page, hang.locator('.grab').first(), page.getByRole('button', { name: 'Move to Monday' }));
   await expect(day('Monday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
-  await expect(tray.locator('.tile')).toHaveCount(10);
+  await expect(tray.locator('.item')).toHaveCount(10);
+  const before = await page.evaluate(() => scrollY);
+  await swipe(page, tray.getByRole('button', { name: 'Rope climbing' }).locator('.text'), page.getByRole('button', { name: 'Done', exact: true }));
+  await expect(tray.locator('.item')).toHaveCount(10);
+  expect(await page.evaluate(() => scrollY)).not.toBe(before);
 
-  // Mouse, then tap + tap.
-  const a = await center(tray.getByRole('button', { name: 'Bouldering 1/2' })), b = await center(day('Monday'));
+  // Mouse into the list, then tap + tap.
+  await day('Monday').scrollIntoViewIfNeeded();
+  await tray.locator('.item').last().evaluate((e) => e.scrollIntoView({ block: 'start' }));
+  const last = tray.getByRole('button', { name: 'Stretching 3/3' });
+  const a = await center(last), b = await center(day('Monday'));
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.mouse.up();
-  await expect(day('Monday').locator('.tile')).toHaveCount(2);
+  await expect(day('Monday').locator('.item')).toHaveCount(2);
   await tray.getByRole('button', { name: 'Weighted pull-ups' }).click();
   await page.getByRole('button', { name: 'Move to Thursday' }).click();
-  await expect(day('Thursday').locator('.tile')).toHaveCount(1);
+  await expect(day('Thursday').locator('.item')).toHaveCount(1);
   // And back off the plan.
-  await day('Monday').getByRole('button', { name: 'Bouldering 1/2' }).click();
-  await page.getByRole('button', { name: 'Move to Not planned' }).click();
-  await expect(day('Monday').locator('.tile')).toHaveCount(1);
-  await page.screenshot({ path: 'test-results/plan.png', fullPage: true });
+  await day('Monday').getByRole('button', { name: 'Stretching 3/3' }).click();
+  await page.getByRole('button', { name: 'Remove from the plan' }).click();
+  await expect(day('Monday').locator('.item')).toHaveCount(1);
+  await page.screenshot({ path: 'test-results/plan.png' });
 
   await expect.poll(() => sql(`select string_agg(e.name || ' ' || w.day, ', ' order by w.day) from public.week_items w join public.exercises e on e.id = w.exercise_id
     join public.programs p on p.id = w.program_id join auth.users u on u.id = p.user_id where u.email = '${email}' and w.day is not null`)).toBe('Max hangs 1, Weighted pull-ups 4');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+  // The exercises to check off are now arranged by day, the rest last.
+  const groups = () => page.locator('main [role=group] > h2').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0]));
   await page.reload();
-  await expect(day('Thursday').getByRole('button', { name: 'Weighted pull-ups' })).toBeVisible();
-  await page.getByRole('button', { name: '‹ Back' }).click();
-  await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('Thu');
+  await expect.poll(groups).toEqual(['Monday', 'Thursday', 'Any day']);
+  await expect(day('Thursday').locator('.card')).toHaveCount(1);
+  await expect(day('Any day').locator('.card')).toHaveCount(9);
+  await day('Monday').locator('.card button.body').click();
+  await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
+  await expect(day('Monday').getByText('RPE 7')).toBeVisible();
+  await page.screenshot({ path: 'test-results/week-days.png', fullPage: true });
+
+  // What the block is for.
+  await page.getByRole('button', { name: 'About the strength block' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Plan your week' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/guide.png' });
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Next week starts from the same plan.
   await page.getByRole('button', { name: 'Finish week' }).click();
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of')).toBeVisible();
-  await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('Thu');
+  await expect.poll(groups).toEqual(['Monday', 'Thursday', 'Any day']);
+
+  // Excel: a sheet per week of the block, even those to come, and the exercises.
+  await page.goto('/#/logbook/programs');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export to Excel' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^Winter \d{4}-\d\d-\d\d\.xlsx$/);
+  await file.saveAs('test-results/program.xlsx');
+  const zip = unzipSync(readFileSync('test-results/program.xlsx'));
+  const part = (name: string) => strFromU8(zip[name]);
+  const names = [...part('xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]+)"/g)].map((m) => m[1]);
+  expect(names).toHaveLength(6);
+  expect(names[0]).toMatch(/^Week 1 - \d+ \w+ \d{4}$/);
+  expect(names[4]).toMatch(/^Week 5 - /);
+  expect(names[5]).toBe('Exercises');
+  const text = part('xl/sharedStrings.xml');
+  for (const t of ['Max hangs', 'Monday', 'Thursday', 'Added weight (kg)', 'Yes', 'Not started']) expect(text).toContain(t);
+  expect(text).not.toContain('RPE 7<'); // no results
   expect(errors).toEqual([]);
 });

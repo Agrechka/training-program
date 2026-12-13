@@ -3,20 +3,24 @@ import { me, supabase } from './data.svelte.ts';
 import type { Achievement } from './social.ts';
 import { readValues } from './values.ts';
 
-interface Shown { name: string; movement_key: string; discipline: string | null; library: { description: string | null; image_path: string | null; icon: string | null; color: string | null } | null }
+interface Shown { name: string; movement_key: string; discipline: string | null; grip: string | null; library: { description: string | null; image_path: string | null; icon: string | null; color: string | null } | null }
 
 /** One planned session and what I logged for it. */
 export interface Entry {
-  item_id: string; week_no: number; session_no: number; type: ExType; target: Values; exercise: Shown;
+  item_id: string; exercise_id: string; week_no: number; session_no: number; type: ExType; target: Values; exercise: Shown;
+  /** Planned day, 1 = Monday. */
+  day: number | null;
+  /** In the Excel file: in a week that hasn't started. */
+  upcoming?: boolean;
   log: { done: boolean; rpe: number | null; note: string | null; flexibility: number | null; actual: Values; logged_at: string } | null;
   block: { id: string; theme: Theme; program: string };
 }
 
-const EX = 'name, movement_key, discipline, sort_order, library:exercise_library(description, image_path, icon, color)';
+const EX = 'name, movement_key, discipline, grip, sort_order, library:exercise_library(description, image_path, icon, color)';
 type Row = Record<string, unknown>;
 const toEntry = (item: Row, exercise: unknown, log: Row | null, block: Entry['block']): Entry => ({
-  item_id: item.id as string, week_no: item.week_no as number, session_no: item.session_no as number,
-  type: item.type as ExType, target: readValues(item, 'target_'), exercise: exercise as Shown, block,
+  item_id: item.id as string, exercise_id: item.exercise_id as string, week_no: item.week_no as number, session_no: item.session_no as number,
+  type: item.type as ExType, target: readValues(item, 'target_'), exercise: exercise as Shown, block, day: (item.day as number) ?? null,
   log: log && {
     done: log.done as boolean, rpe: log.rpe as number | null, note: log.note as string | null,
     flexibility: log.flexibility as number | null, actual: readValues(log, 'actual_'), logged_at: log.logged_at as string,

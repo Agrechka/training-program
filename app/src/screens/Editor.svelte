@@ -5,6 +5,7 @@
     type ExType, type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
+  import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import { createProgram, currentCycle, deleteBlock, finishBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
@@ -345,6 +346,7 @@
     {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy || !open.includes(t)} onclick={() => setPhase(t)}>{THEME_LABEL[t]}{isOptional(t, cycle.climbing) ? ' (optional)' : ''}</button>{/each}
   </div>
   <p class="muted">Choose any open phase. Later you can repeat it or move on, but not go back.</p>
+  <div class="about"><strong>{THEME_LABEL[theme]}</strong><BlockGuide {theme} /></div>
   {#if !own}
     <p class="muted">{isOptional(theme, cycle.climbing) ? 'For bouldering, only if your goal is a long boulder (10+ hard moves) or a competition. ' : ''}{PHASES[theme].how}</p>
     <div class="slider">
@@ -379,6 +381,7 @@
 
 <style>
   .with-icon { display: inline-flex; align-items: center; gap: 8px; }
+  .about { display: flex; align-items: center; }
   .slider { margin: 14px 0; }
   .slider label { color: var(--text); font-size: 15px; }
   .slider input { padding: 0; background: none; border: 0; accent-color: var(--text); }

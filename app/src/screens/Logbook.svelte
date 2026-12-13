@@ -13,6 +13,7 @@
   import { lookOf } from '../lib/look.ts';
   import type { Achievement } from '../lib/social.ts';
   import Achieved from './Achieved.svelte';
+  import ExportButton from './ExportButton.svelte';
   import Icon from './Icon.svelte';
   import LogEntry from './LogEntry.svelte';
   import Nav from './Nav.svelte';
@@ -114,6 +115,7 @@
           <span class="muted">{b.status === 'active' ? 'now' : new Date(`${b.start_date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
         </button>
       {:else}<p class="muted">No blocks yet.</p>{/each}
+      {#if p.blocks.length}<ExportButton load={() => p} />{/if}
     </div>
   {:else}
     <p class="muted">No training programs yet.</p>

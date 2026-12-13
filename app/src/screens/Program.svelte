@@ -3,6 +3,8 @@
   import { CLIMBING_LABEL, THEME_LABEL, type Climbing } from 'coach-core';
   import { currentCycle, deleteCycle, finishCycle, saveCycle, type Cycle } from '../lib/data.svelte.ts';
   import Danger from './Danger.svelte';
+  import { programs } from '../lib/logbook.ts';
+  import ExportButton from './ExportButton.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
 
   let cycle = $state<Cycle | null>(null);
@@ -65,6 +67,7 @@
   <button class="primary wide" style="margin-top:18px" disabled={busy} onclick={save}>{cycle ? 'Save' : 'Create training program'}</button>
   {#if cycle}
     {@const c = cycle}
+    {#if c.blocks.length}<ExportButton load={async () => (await programs()).find((p) => p.id === c.id)} />{/if}
     <Danger actions={[
       { label: 'End training program', ask: 'End this training program? Your logs stay, and you can start a new program.', run: () => finishCycle(c) },
       { label: 'Delete training program', ask: 'Delete this training program with all its blocks, logs and comments? Your exercises stay.', run: () => deleteCycle(c.id) },
