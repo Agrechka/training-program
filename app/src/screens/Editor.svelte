@@ -6,8 +6,9 @@
   } from 'coach-core';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import { createProgram, finishBlock, lastBlock, loadWeek, previousExercises, saveWeekExercises, type NewExercise, type Week } from '../lib/data.svelte.ts';
-  import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, protocolExercises, type LibraryExercise } from '../lib/library.ts';
+  import { addFromCatalog, asBlockExercise, isSame, kindOf, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import { slug } from '../lib/slug.ts';
+  import ExerciseInfo from './ExerciseInfo.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
   let week = $state<Week | null>(null);
@@ -58,6 +59,14 @@
 
   const idOf = (e: { movement_key: string; type: string; grip?: string | null }) => [e.movement_key, e.type, e.grip ?? ''].join('|');
   const catalogOf = (e: NewExercise) => CATALOG.find((c) => idOf(c) === idOf(e));
+
+  /** My own description and image if I have any, else the recommended ones. */
+  function infoOf(ex: NewExercise) {
+    const e = { ...ex, grip: ex.grip ?? null };
+    const own = ex.movement_key ? library.find((l) => isSame(l, e)) : undefined;
+    const description = own?.description ?? catalogOf(ex)?.description ?? null;
+    return { description, image_path: own?.image_path ?? null, short: shortOf({ ...e, description }) };
+  }
 
   async function choose(c: Climbing) {
     climbing = c;
@@ -230,12 +239,14 @@
 
 {#snippet list()}
   {#each exercises as ex, i}
+    {@const info = infoOf(ex)}
     <div class="card">
       <div class="head">
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].join(' · ')}</span></span>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].join(' · ')}</span>
+            {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         <button class="icon" onclick={() => remove(ex)} aria-label={`Remove ${ex.name}`}>✕</button>
       </div>
@@ -247,6 +258,7 @@
         </div>
       {/if}
       {#if opened === ex}
+      <ExerciseInfo name={ex.name} description={info.description} image_path={info.image_path} />
       {#if !ex.id}
       <label for={`n-${i}-name`}>Name</label>
       <input id={`n-${i}-name`} style="margin-bottom:8px" bind:value={ex.name} />
@@ -288,7 +300,7 @@
           <input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />
         </span>
       </div>
-      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Auto-progress</label>
+      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>
       {/if}
     </div>
   {/each}
@@ -372,6 +384,7 @@
   .head { display: flex; align-items: center; }
   .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; border-radius: 12px; }
   .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  .short { font-size: 13px; overflow-wrap: anywhere; }
   .text { min-width: 0; display: flex; flex-direction: column; }
   .text strong { font-weight: 500; overflow-wrap: anywhere; }
   .pick { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px; margin: 12px 0; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; font-size: 17px; }

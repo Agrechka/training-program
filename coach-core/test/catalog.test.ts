@@ -11,6 +11,8 @@ describe('catalog', () => {
     expect(e.movement_key).toMatch(/^[a-z0-9-]+$/);
     expect(e.grip !== null).toBe(e.type === 'HANG');
     expect(e.discipline !== null).toBe(e.type === 'SESSION');
+    expect(e.short.length).toBeGreaterThan(10);
+    expect(e.short.length).toBeLessThanOrEqual(60);
     expect(e.focus.length).toBeGreaterThan(0);
     expect(e.description.length).toBeLessThanOrEqual(2000);
     expect(e.description).toContain(`RPE ${e.rpe}`);

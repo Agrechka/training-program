@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
-  import { addFromCatalog, copyExercise, isSame, myExercises, searchExercises, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import { addFromCatalog, copyExercise, isSame, myExercises, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Icon from './Icon.svelte';
@@ -64,7 +64,7 @@
     <div class="item">
       <button class="body" aria-expanded={opened === key} onclick={() => (opened = opened === key ? '' : key)}>
         <ExerciseIcon of={e} />
-        <span class="text"><strong>{e.name}</strong><span class="muted">{sub}</span></span>
+        <span class="text"><strong>{e.name}</strong><span class="muted">{sub}</span>{#if opened !== key && shortOf(e)}<span class="short">{shortOf(e)}</span>{/if}</span>
       </button>
       {#if owned}
         <span class="have" role="img" aria-label="In my exercises" title="In my exercises"><Icon name="check" /></span>
@@ -92,7 +92,7 @@
     <div class="card">
       <button class="body" onclick={() => (location.hash = `/exercise/${e.id}`)}>
         <ExerciseIcon of={e} />
-        <span class="text"><strong>{e.name}</strong><span class="muted">{subtitle(e)}</span></span>
+        <span class="text"><strong>{e.name}</strong><span class="muted">{subtitle(e)}</span>{#if shortOf(e)}<span class="short">{shortOf(e)}</span>{/if}</span>
       </button>
     </div>
   {/each}
@@ -129,6 +129,7 @@
   .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
   .text { min-width: 0; display: flex; flex-direction: column; }
   .text strong { font-weight: 500; overflow-wrap: anywhere; }
+  .short { font-size: 13px; overflow-wrap: anywhere; }
   .have { width: 44px; display: grid; place-items: center; color: #2e7d4f; flex: none; }
   .search { position: relative; }
   .search :global(svg) { position: absolute; left: 14px; top: 13px; color: var(--muted); pointer-events: none; }

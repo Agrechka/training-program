@@ -16,7 +16,12 @@ test('start a protocol, shuffle it, and go on to the next phase', async ({ page 
   await expect.poll(names).toContain('Half-crimp max dead hangs');
   const first = await names();
   expect(first).toEqual(expect.arrayContaining(['Open-hand max dead hangs', 'Limit bouldering', 'Easy continuous climbing', 'Weighted pull-ups']));
-  await page.screenshot({ path: 'test-results/p-strength.png' });
+  const limit = page.locator('.card', { hasText: 'Limit bouldering' });
+  await expect(limit).toContainText('A few very hard problems, with long rests.');
+  await limit.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/p-strength.png', fullPage: true });
+  await limit.locator('button.body').click();
+  await expect(limit).toContainText('Rest 3–5 min between tries.');
 
   // My own weight and my own addition survive a shuffle; the random picks change.
   const pull = page.locator('.card').nth(first.indexOf('Weighted pull-ups'));

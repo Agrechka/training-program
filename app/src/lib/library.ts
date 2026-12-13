@@ -24,6 +24,14 @@ export const kindOf = (e: Pick<LibraryExercise, 'type' | 'grip' | 'discipline'>)
 export const subtitle = (e: Pick<LibraryExercise, 'type' | 'grip' | 'discipline' | 'focus'>) =>
   e.focus.length ? e.focus.map((f) => FOCUS_LABEL[f]).join(' · ') : kindOf(e);
 
+/** One line for lists: the first line of my own description, or the recommended exercise's summary. */
+export function shortOf(e: Identity & { description?: string | null }): string {
+  const c = CATALOG.find((x) => isSame(x, e));
+  if (c && (!e.description || e.description === c.description)) return c.short;
+  const line = (e.description ?? '').trim().split('\n')[0];
+  return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
+}
+
 type Identity = Pick<LibraryExercise, 'movement_key' | 'type' | 'grip'>;
 export const isSame = (a: Identity, b: Identity) =>
   a.movement_key === b.movement_key && a.type === b.type && a.grip === b.grip;
