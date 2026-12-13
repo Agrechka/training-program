@@ -8,3 +8,4 @@ supabase/.branches/
 .DS_Store
 test-results/
 playwright-report/
+CLAUDE.local.md

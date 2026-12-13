@@ -1,0 +1,73 @@
+# GetStrong
+
+A climbing training tracker for phone and computer, built by and for a professional climber and friends. It replaces a Google Sheet.
+
+- **Live:** https://agrechka.github.io/training-program/ (GitHub Pages) with a Supabase project called GetStrong.
+- **What's done, what's missing, what's next:** `TODOS.md`. Read it first and keep it up to date.
+- **Private notes** (design documents, backups, account details): `CLAUDE.local.md`, on the owner's Mac only.
+
+The owner is not a programmer. Explain in plain words, say what was and wasn't tested, and show screenshots of changes.
+
+## Rules
+
+- **This repository is public.** No emails, names of users, keys or backups in files or commits.
+- **Never mention an outside coach or coaching brand** in the app, prompts, texts or code. Principles are in our own words.
+- **Ask before changing the live database or pushing to `main`.** Pushing publishes the app. A yes covers only what the question named.
+- **Back up the live data first** if an update removes or rewrites anything.
+- Never change a migration that is already live: add a new one.
+- Secrets (email key, Supabase token, API keys) are entered by the owner, never pasted in chat.
+- No hangs with negative weight: if it's too hard, the hold should be bigger.
+- Max hangs have about 3 minutes' rest after every hang. 7 s on with short rests is repeaters, a different exercise.
+- Easy climbing belongs only in General fitness. Other blocks use limit or project sessions.
+- Style: minimalist, light, few words, details on tap.
+
+## Words
+
+| In the app | In the code |
+|---|---|
+| Training program (name, final goal, bouldering / sport / Mix) | table `cycles` |
+| Block (General fitness, Strength, Power, Power endurance, Performance) | table `programs` |
+| An exercise on a given week | `week_items` |
+| Mix | `climbing = 'both'` |
+| The account that starts as everyone's friend | table `founder` (set by hand, see `supabase/README.md`) |
+
+Blocks can repeat a phase or go forward, never back. The same exercise = same `movement_key` + `type` + `grip`.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `coach-core/src/` | Coaching logic without any screen: `catalog.ts` (recommended exercises), `protocol.ts` (ready-made blocks), `guide.ts` (the "i" texts), `limits.ts` (every coaching number), `suggest.ts` (next week's targets) |
+| `app/src/screens/` | One file per screen or part of one (Svelte 5) |
+| `app/src/lib/` | Data access: `data.svelte.ts` (training), `social.ts`, `friends.svelte.ts`, `library.ts`, `logbook.ts`, `excel.ts`, `account.ts`, `outbox.ts` (logging offline) |
+| `supabase/migrations/` | The database, in order. Privacy is decided here, in `can_view()` |
+| `supabase/tests/` | Database tests, mostly who can see what |
+| `e2e/` | Tests that click through the app; `demo.mts` opens a demo |
+| `.claude/skills/invitefriend/` | `/invitefriend <email>` |
+
+## Commands
+
+Needs Docker for the local database. Add `</dev/null` to `supabase` and `psql` commands: they can wait for input.
+
+```sh
+npx supabase start            # local database
+npm run dev -w app -- --host 127.0.0.1 --port 5173 --strictPort
+npm run demo                  # a phone-sized window with made-up people (needs both of the above)
+
+npm test                      # coaching logic and app parts
+npx supabase test db          # database
+npx playwright test           # clicks through the app
+(cd app && npx svelte-check --tsconfig ./tsconfig.json)
+npm run build
+```
+
+`npx supabase db reset` empties the local database, including an open demo. `npx supabase migration up --local` doesn't.
+
+## Publishing
+
+1. All the tests above pass. GitHub only runs `npm test` and the build.
+2. `npx supabase db push --remote --yes </dev/null`, then check with `npx supabase db query --remote --yes "select …"`.
+3. `git push origin main`, then `gh run watch`.
+4. Check that the live page contains the change.
+
+The database goes first: the new app needs it. Keep updates working with the old app for the few minutes in between when possible.

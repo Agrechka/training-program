@@ -10,7 +10,8 @@
     "test:db": "supabase test db",
     "test:e2e": "playwright test",
     "dev": "npm run dev -w app",
-    "build": "npm run build -w app"
+    "build": "npm run build -w app",
+    "demo": "node --experimental-strip-types e2e/demo.mts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
