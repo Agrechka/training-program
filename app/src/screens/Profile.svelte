@@ -51,9 +51,9 @@
       <strong>Public profile</strong>
     </label>
     {#if isPublic}
-      <p class="muted">Everyone in the app (only people invited) can see your block, goal, weekly exercises, logs, notes and achievements, and comment on them. Your weekly reviews stay private.</p>
+      <p class="muted">Everyone in the app (only people invited) can see your block, goal, weekly exercises, logs, notes and achievements, and comment on them. They can also search your exercises, and copy them with their description and image. Your weekly reviews stay private.</p>
     {:else}
-      <p class="muted">Private: nobody else sees your plan, logs or achievements, nobody can comment on them, and you don’t appear in the Friends feed. You can still see and comment on public friends.</p>
+      <p class="muted">Private: nobody else sees your plan, logs, exercises or achievements, nobody can comment on them, and you don’t appear in the Friends feed. You can still see and comment on public friends.</p>
     {/if}
   </div>
   <div class="row">

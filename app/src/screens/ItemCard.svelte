@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Values } from 'coach-core';
   import { saveLog, clearLog, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
+  import ExerciseInfo from './ExerciseInfo.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
   let { week, item, exercise, lastNote }: { week: Week; item: Item; exercise: Exercise; lastNote?: string } = $props();
@@ -70,6 +71,12 @@
     </div>
   {:else}
     <div class="edit">
+      <ExerciseInfo name={exercise.name} {...exercise.library} />
+      {#if exercise.library_id}
+        <button class="link" onclick={() => (location.hash = `/exercise/${exercise.library_id}`)}>
+          {exercise.library?.description || exercise.library?.image_path ? 'Edit description or image' : '+ Description or image'}
+        </button>
+      {/if}
       <div class="row">
         {#each fields as f}
           <span>

@@ -1,7 +1,8 @@
 <script lang="ts">
-  let { current }: { current: 'week' | 'friends' | 'profile' } = $props();
+  let { current }: { current: 'week' | 'exercises' | 'friends' | 'profile' } = $props();
   const tabs = [
     { id: 'week', label: 'My week', path: '/' },
+    { id: 'exercises', label: 'Exercises', path: '/exercises' },
     { id: 'friends', label: 'Friends', path: '/friends' },
     { id: 'profile', label: 'Profile', path: '/profile' },
   ] as const;

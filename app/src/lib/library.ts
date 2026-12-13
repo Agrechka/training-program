@@ -1,0 +1,139 @@
+import type { ExType, Values } from 'coach-core';
+import { me, supabase, type NewExercise } from './data.svelte.ts';
+import { slug } from './slug.ts';
+import { readValues } from './values.ts';
+
+const BUCKET = 'exercise-images';
+
+export interface LibraryExercise {
+  id: string; name: string; movement_key: string; type: ExType; discipline: string | null; grip: string | null;
+  description: string | null; image_path: string | null;
+}
+export interface FoundExercise extends LibraryExercise {
+  user_id: string; owner_name: string; climbers: number; mine: boolean;
+}
+
+export const TYPE_LABEL: Record<ExType, string> = { HANG: 'Hang', REPS: 'Reps', TIMED: 'Time', SESSION: 'Climbing session' };
+export const GRIP_LABEL: Record<string, string> = {
+  half_crimp: 'Half crimp', open_hand: 'Open hand', full_crimp: 'Full crimp', pinch: 'Pinch', other: 'Other',
+};
+/** "Hang · half crimp" */
+export const kindOf = (e: Pick<LibraryExercise, 'type' | 'grip' | 'discipline'>) =>
+  [TYPE_LABEL[e.type], e.grip && GRIP_LABEL[e.grip]?.toLowerCase(), e.discipline].filter(Boolean).join(' · ');
+
+const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path';
+
+export async function myExercises(): Promise<LibraryExercise[]> {
+  const { data, error } = await supabase.from('exercise_library').select(COLS).eq('user_id', await me()).order('name');
+  if (error) throw error;
+  return (data ?? []) as LibraryExercise[];
+}
+
+export async function myExercise(id: string): Promise<LibraryExercise | null> {
+  const { data, error } = await supabase.from('exercise_library').select(COLS).eq('user_id', await me()).eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data as LibraryExercise | null;
+}
+
+/** Public exercises of other climbers; an empty query lists the most recent. */
+export async function searchExercises(q: string): Promise<FoundExercise[]> {
+  const { data, error } = await supabase.rpc('search_exercises', { q });
+  if (error) throw error;
+  return (data ?? []) as FoundExercise[];
+}
+
+export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description'>;
+
+/** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
+export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null) {
+  const image_path = image ? await upload(image) : image;
+  const fields = { name: d.name.trim(), description: d.description?.trim() || null, ...(image_path !== undefined && { image_path }) };
+  const { error } = old
+    ? await supabase.from('exercise_library').update(fields).eq('id', old.id)
+    : await supabase.from('exercise_library').insert({ ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: slug(d.name) });
+  if (error) {
+    if (image_path) await removeImage(image_path);
+    throw error.code === '23505' ? new Error('You already have this exercise in My exercises.') : error;
+  }
+  if (old?.image_path && image !== undefined) await removeImage(old.image_path);
+}
+
+export async function deleteExercise(e: LibraryExercise) {
+  const { error } = await supabase.from('exercise_library').delete().eq('id', e.id);
+  if (error) throw error;
+  if (e.image_path) await removeImage(e.image_path);
+}
+
+/** Copies someone's exercise into mine, keeping its identity (movement_key). The photo is copied too. */
+export async function copyExercise(e: FoundExercise) {
+  let image_path: string | null = null;
+  if (e.image_path) {
+    image_path = `${await me()}/${crypto.randomUUID()}.jpg`;
+    const { error } = await supabase.storage.from(BUCKET).copy(e.image_path, image_path);
+    if (error) throw error;
+  }
+  const { error } = await supabase.from('exercise_library').insert({
+    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+    description: e.description, image_path,
+  });
+  if (error) {
+    if (image_path) await removeImage(image_path);
+    throw error;
+  }
+}
+
+/** My library entry as a block exercise, starting from the last target I had for it. */
+export async function asBlockExercise(e: LibraryExercise, fallback: Values): Promise<NewExercise> {
+  const { data, error } = await supabase.from('exercises')
+    .select('coach_enabled, sessions_per_week, programs!inner(created_at), week_items(*)').eq('library_id', e.id);
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as {
+    coach_enabled: boolean; sessions_per_week: number; programs: { created_at: string }; week_items: Record<string, unknown>[];
+  }[];
+  const last = rows.sort((a, b) => b.programs.created_at.localeCompare(a.programs.created_at))[0];
+  const item = last?.week_items.sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
+  return {
+    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+    coach_enabled: last?.coach_enabled ?? true, sessions_per_week: last?.sessions_per_week ?? 1,
+    target: item ? readValues(item, 'target_') : fallback,
+  };
+}
+
+// ------------------------------------------------------------------ images
+/** Shrinks a photo to a JPEG of at most 1400 px. Re-encoding also drops location data. */
+export async function shrink(file: Blob): Promise<Blob> {
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    throw new Error('This image can’t be read. Try a JPEG or PNG.');
+  }
+  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bmp.width * k));
+  canvas.height = Math.max(1, Math.round(bmp.height * k));
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff'; // transparent PNGs
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return new Promise((ok, fail) =>
+    canvas.toBlob((b) => (b ? ok(b) : fail(new Error('This image can’t be read. Try a JPEG or PNG.'))), 'image/jpeg', 0.82));
+}
+
+async function upload(image: Blob): Promise<string> {
+  const path = `${await me()}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, image, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return path;
+}
+
+/** Best effort: a leftover file is harmless. */
+async function removeImage(path: string) {
+  await supabase.storage.from(BUCKET).remove([path]);
+}
+
+export async function imageUrl(path: string): Promise<string | null> {
+  const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
+  return data?.signedUrl ?? null;
+}

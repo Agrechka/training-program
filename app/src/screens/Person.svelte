@@ -4,6 +4,7 @@
   import { me, supabase } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
   import { formatTarget } from '../lib/values.ts';
+  import ExerciseInfo from './ExerciseInfo.svelte';
   import Comments from './Comments.svelte';
 
   let { id }: { id: string } = $props();
@@ -49,6 +50,12 @@
           <span class="muted">{it.log ? (it.log.done ? `✓ RPE ${it.log.rpe}` : 'skipped') : 'not yet'}</span>
         </div>
         <div>{formatTarget(it.type, { ...it.target, ...(it.log?.actual ?? {}) })}</div>
+        {#if it.session_no === 1 && (it.library?.description || it.library?.image_path)}
+          <details>
+            <summary class="muted">How to</summary>
+            <ExerciseInfo name={it.name} {...it.library} />
+          </details>
+        {/if}
         {#if it.log?.note}<div class="muted">“{it.log.note}”</div>{/if}
         {#if it.log}
           <Comments target={{ log_id: it.log.id }} ownerId={id} {myId} bind:comments={comments[it.log.id]} />

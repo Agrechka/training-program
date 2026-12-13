@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import type { ExType, Theme, Values } from 'coach-core';
   import { createProgram, loadWeek, previousExercises, updateTarget, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { asBlockExercise, kindOf, myExercises, type LibraryExercise } from '../lib/library.ts';
+  import { slug } from '../lib/slug.ts';
   import { fieldsFor, LABEL } from '../lib/values.ts';
 
   let week = $state<Week | null>(null);
@@ -16,6 +18,7 @@
   let weeks = $state(5);
   let startDate = $state(new Date().toISOString().slice(0, 10));
   let exercises = $state<NewExercise[]>([]);
+  let library = $state<LibraryExercise[]>([]);
 
   // Editing the current week: one target per exercise (applies to all its sessions)
   let edits = $state<Record<string, Values>>({});
@@ -38,7 +41,8 @@
           if (it) edits[ex.id] = { ...it.target };
         }
       } else {
-        const prev = await previousExercises();
+        const [prev, lib] = await Promise.all([previousExercises(), myExercises()]);
+        library = lib;
         exercises = prev.length ? prev : structuredClone(STARTER);
       }
     } catch (e) {
@@ -47,17 +51,37 @@
     loaded = true;
   });
 
-  const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'exercise';
+  /** A typed name that matches one of my exercises (or a starter) is that exercise, not a new one. */
+  function keyFor(ex: NewExercise): string {
+    const same = [...library, ...STARTER].find((e) => e.type === ex.type && slug(e.name) === slug(ex.name));
+    return same?.movement_key ?? slug(ex.name);
+  }
 
   function addExercise() {
     exercises.push({ name: '', movement_key: '', type: 'REPS', coach_enabled: true, sessions_per_week: 1, target: { sets: 3, reps: 5, added_kg: 0 } });
+  }
+
+  async function addFromLibrary(select: HTMLSelectElement) {
+    const e = library.find((x) => x.id === select.value);
+    select.value = '';
+    if (!e) return;
+    error = '';
+    try {
+      exercises.push(await asBlockExercise($state.snapshot(e), defaultTarget(e.type)));
+    } catch (err) {
+      error = (err as Error).message;
+    }
   }
 
   function setType(ex: NewExercise, t: ExType) {
     ex.type = t;
     ex.discipline = t === 'SESSION' ? 'bouldering' : null;
     ex.grip = t === 'HANG' ? 'half_crimp' : null;
-    ex.target = t === 'HANG' ? { sets: 5, seconds: 10, added_kg: 0, edge_mm: 20 } : t === 'REPS' ? { sets: 3, reps: 5, added_kg: 0 } : t === 'TIMED' ? { minutes: 20 } : {};
+    ex.target = defaultTarget(t);
+  }
+
+  function defaultTarget(t: ExType): Values {
+    return t === 'HANG' ? { sets: 5, seconds: 10, added_kg: 0, edge_mm: 20 } : t === 'REPS' ? { sets: 3, reps: 5, added_kg: 0 } : t === 'TIMED' ? { minutes: 20 } : {};
   }
 
   function toggleRepeaters(ex: NewExercise) {
@@ -78,7 +102,7 @@
       await createProgram({
         name: name.trim() || `${theme[0].toUpperCase()}${theme.slice(1)} block`,
         theme, goal: goal.trim(), weeks, start_date: startDate,
-        exercises: $state.snapshot(exercises).map((e) => ({ ...e, movement_key: e.movement_key || slug(e.name) })),
+        exercises: $state.snapshot(exercises).map((e) => ({ ...e, movement_key: e.movement_key || keyFor(e) })),
       });
       location.hash = '/';
     } catch (e) {
@@ -194,7 +218,15 @@
       <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> AI trainer on</label>
     </div>
   {/each}
-  <button onclick={addExercise}>+ Add exercise</button>
+  <div class="row">
+    <button onclick={addExercise}>+ Add exercise</button>
+    {#if library.length}
+      <select onchange={(e) => addFromLibrary(e.currentTarget)} aria-label="Add from my exercises">
+        <option value="">+ From my exercises</option>
+        {#each library as e (e.id)}<option value={e.id}>{e.name} ({kindOf(e)})</option>{/each}
+      </select>
+    {/if}
+  </div>
   {#if error}<p class="error">{error}</p>{/if}
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={create}>Start block</button></div></div>
 {/if}

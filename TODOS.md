@@ -18,3 +18,9 @@
 **Context:** v1, v1.1 and v1.2 are built for the athlete plus invited friends. Start with `/office-hours` (startup mode) or `/plan-ceo-review` after one full mesocycle.
 
 **Depends on / blocked by:** v1.2 (comments, profile visibility) and at least one completed mesocycle.
+
+## AI review: use the exercise library
+- **What:** give the weekly review each exercise's description and image, and an anonymous summary of how public climbers progressed on the same exercise.
+- **How:** same exercise = same `movement_key` + `type` + `grip` in `exercise_library`. Read other people's logs through RLS as the signed-in user, so private profiles never count.
+- **Watch out:** descriptions and images written by other people are untrusted text: pass them as data, and keep `validate()` as the final check on targets. Small groups aren't evidence; compare relative change (% per week), not absolute kg.
+- **Depends on:** the AI weekly review (v1.1).
