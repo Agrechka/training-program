@@ -1,16 +1,16 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { me } from '../lib/data.svelte.ts';
-  import { commentsFor, feed, people, type Comment, type FeedItem, type Profile } from '../lib/social.ts';
+  import { commentsFor, feed, type Comment, type FeedItem } from '../lib/social.ts';
   import { formatTarget } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import Icon from './Icon.svelte';
+  import FriendList from './FriendList.svelte';
+  import { requests } from '../lib/friends.svelte.ts';
   import Nav from './Nav.svelte';
   import Comments from './Comments.svelte';
 
   let { tab }: { tab: 'activity' | 'list' } = $props();
   let items = $state<FeedItem[]>([]);
-  let friends = $state<Profile[]>([]);
   let comments = $state<Record<string, Comment[]>>({});
   let myId = $state('');
   let loaded = $state(false);
@@ -19,8 +19,7 @@
   onMount(async () => {
     try {
       myId = await me();
-      if (tab === 'list') friends = await people();
-      else {
+      if (tab === 'activity') {
         items = await feed();
         comments = await commentsFor(
           items.flatMap((i) => i.week_item_id ?? []),
@@ -44,17 +43,13 @@
 <h1>Friends</h1>
 <div class="tabs">
   <button class:on={tab === 'activity'} onclick={() => (location.hash = '/friends')}>Activity</button>
-  <button class:on={tab === 'list'} onclick={() => (location.hash = '/friends/list')}>Friends</button>
+  <button class:on={tab === 'list'} onclick={() => (location.hash = '/friends/list')}>Friends{#if requests.count}<span class="badge" aria-label={`${requests.count} friend request${requests.count > 1 ? 's' : ''}`}>{requests.count}</span>{/if}</button>
 </div>
 {#if error}<p class="error">{error}</p>{/if}
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if tab === 'list'}
-  {#each friends as f (f.id)}
-    <button class="friend" onclick={() => (location.hash = `/person/${f.id}`)}><Icon name="user" /><span>{f.display_name || 'Climber'}</span></button>
-  {:else}
-    {#if !error}<p class="muted">No friends here yet. They appear once they join and make their profile public.</p>{/if}
-  {/each}
+  <FriendList />
 {:else}
   {#each items as it (it.kind + it.id)}
     <div class="card">
@@ -81,7 +76,7 @@
         bind:comments={comments[it.week_item_id ?? it.id]} />
     </div>
   {:else}
-    {#if !error}<p class="muted">No activity yet. When friends with a public profile log training or an achievement, it shows up here.</p>{/if}
+    {#if !error}<p class="muted">No activity yet. What your friends log shows up here.</p><button onclick={() => (location.hash = '/friends/list')}>Find friends</button>{/if}
   {/each}
 {/if}
 
@@ -89,7 +84,7 @@
   .tabs { display: flex; background: var(--field); border-radius: 14px; padding: 4px; margin-bottom: 16px; }
   .tabs button { flex: 1; background: none; color: var(--muted); padding: 8px; font-size: 14px; }
   .tabs button.on { background: #fff; color: var(--text); box-shadow: var(--shadow); }
-  .friend { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin: 8px 0; background: var(--card); box-shadow: var(--shadow); border-radius: 16px; text-align: left; }
+  .badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: #c62f2f; color: #fff; font-size: 12px; line-height: 20px; }
   .item { display: flex; gap: 12px; align-items: center; }
   .text { flex: 1; min-width: 0; }
   .text strong, .right strong { display: block; font-weight: 500; }

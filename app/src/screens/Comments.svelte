@@ -24,7 +24,7 @@
       body = '';
     } catch (err) {
       error = (err as Error).message.includes('row-level security')
-        ? 'This profile is private now, so it can’t take comments.'
+        ? 'You can’t comment here any more.'
         : (err as Error).message;
     }
     busy = false;
@@ -39,7 +39,7 @@
 <div class="comments">
   {#each list as c (c.id)}
     <div class="c">
-      <strong>{c.author_name}</strong> {c.body}
+      {#if c.author_id === myId}<strong>{c.author_name}</strong>{:else}<button class="link by" onclick={() => (location.hash = `/person/${c.author_id}`)}>{c.author_name}</button>{/if} {c.body}
       {#if c.author_id === myId || ownerId === myId}
         <button class="link" onclick={() => remove(c.id)} aria-label="Delete comment">✕</button>
       {/if}
@@ -59,5 +59,6 @@
 <style>
   .cta { display: inline-flex; gap: 6px; align-items: center; }
   .comments { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .by { color: var(--text); font-weight: 600; padding: 0; text-align: left; }
   .c { font-size: 14px; margin: 4px 0; }
 </style>

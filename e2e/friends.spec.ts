@@ -1,0 +1,90 @@
+import { expect, test } from '@playwright/test';
+import { signUpWithBlock } from './helpers.ts';
+
+test('find, ask, accept; public without being friends; block and unblock', async ({ browser }) => {
+  const t = Date.now();
+  const alice = await (await browser.newContext()).newPage();
+  const bob = await (await browser.newContext()).newPage();
+  const errors: string[] = [];
+  for (const p of [alice, bob]) p.on('pageerror', (e) => errors.push(e.message));
+  await signUpWithBlock(alice, `fa+${t}@example.com`, 'Goal of Ann');
+  await signUpWithBlock(bob, `fb+${t}@example.com`, 'Goal of Ben');
+  await alice.goto('/#/profile');
+  await alice.getByLabel('My name').fill(`Ann ${t}`);
+  await expect(alice.getByRole('button', { name: /^Private/ })).toHaveAttribute('aria-pressed', 'true');
+  await alice.screenshot({ path: 'test-results/f-profile.png' });
+  await alice.getByRole('button', { name: 'Save' }).click();
+  await expect(alice.getByText('Saved')).toBeVisible();
+
+  // Bob needs a name before he can ask.
+  await bob.goto('/#/friends/list');
+  await expect(bob.getByText('Friends can’t find you yet.')).toBeVisible();
+  await bob.getByLabel('Search climbers').fill(`ann ${t}`);
+  await bob.getByRole('button', { name: `Add Ann ${t} as a friend` }).click();
+  await expect(bob.getByText(/Add your name in your profile first/)).toBeVisible();
+  await bob.goto('/#/profile');
+  await bob.getByLabel('My name').fill(`Ben ${t}`);
+  await bob.getByRole('button', { name: 'Save' }).click();
+  await expect(bob.getByText('Saved')).toBeVisible();
+
+  // Private: he sees a name, nothing more, until she accepts.
+  await bob.goto('/#/friends/list');
+  await bob.getByLabel('Search climbers').fill(`ann ${t}`);
+  await bob.locator('.person button.who').click();
+  await expect(bob.getByText('This profile is private.')).toBeVisible();
+  await expect(bob.getByText('Goal of Ann')).toHaveCount(0);
+  await bob.getByRole('button', { name: /^Add Ann/ }).click();
+  await expect(bob.getByText('Request sent')).toBeVisible();
+
+  await alice.getByRole('button', { name: 'My week' }).click();
+  await expect(alice.getByTestId('requests')).toBeVisible();
+  await alice.getByRole('button', { name: 'Friends' }).click();
+  await expect(alice.getByLabel('1 friend request')).toBeVisible();
+  await alice.locator('.tabs button').last().click();
+  await alice.screenshot({ path: 'test-results/f-request.png' });
+  await alice.getByRole('button', { name: `Accept Ben ${t}` }).click();
+  await expect(alice.getByRole('heading', { name: 'Friend requests' })).toHaveCount(0);
+  await expect(alice.getByTestId('requests')).toHaveCount(0);
+
+  await bob.reload();
+  await expect(bob.getByText('Goal of Ann')).toBeVisible();
+  const pull = bob.locator('.card', { hasText: 'Weighted pull-ups' });
+  await pull.getByRole('button', { name: 'Comment' }).click();
+  await pull.getByLabel('Comment').fill(`Rude ${t}`);
+  await pull.getByRole('button', { name: 'Send' }).click();
+  await expect(pull.getByText(`Rude ${t}`)).toBeVisible();
+
+  // She opens his profile from his comment, and blocks him.
+  await alice.getByRole('button', { name: 'My week' }).click();
+  const mine = alice.locator('.card', { hasText: 'Weighted pull-ups' });
+  await mine.locator('button.body').click();
+  await mine.getByRole('button', { name: `Ben ${t}` }).click();
+  await alice.getByRole('button', { name: 'Block', exact: true }).click();
+  await alice.screenshot({ path: 'test-results/f-block.png', fullPage: true });
+  await alice.getByRole('button', { name: 'Yes, block' }).click();
+  await expect(alice.getByText('You blocked this person.')).toBeVisible();
+  await alice.goto('/#/');
+  await expect(mine.getByText('3×3')).toBeVisible();
+  await expect(mine.getByLabel('1 comment')).toHaveCount(0);
+  // Public now, but not for him.
+  await alice.goto('/#/profile');
+  await alice.getByRole('button', { name: /^Public/ }).click();
+  await alice.getByRole('button', { name: 'Save' }).click();
+  await expect(alice.getByText('Saved')).toBeVisible();
+  await bob.reload();
+  await expect(bob.getByText('This profile isn’t available.')).toBeVisible();
+  await bob.goto('/#/friends/list');
+  await bob.getByLabel('Search climbers').fill(`ann ${t}`);
+  await expect(bob.getByText('Nobody found.')).toBeVisible();
+
+  // Unblocked: not friends again, but her profile is public, so he sees it. It stays out of his activity.
+  await alice.goto('/#/friends/list');
+  await alice.getByRole('button', { name: `Unblock Ben ${t}` }).click();
+  await expect(alice.getByRole('heading', { name: 'Blocked' })).toHaveCount(0);
+  await bob.getByLabel('Search climbers').fill(`ann ${t} `);
+  await bob.locator('.person button.who').click();
+  await expect(bob.getByText('Goal of Ann')).toBeVisible();
+  await bob.goto('/#/friends');
+  await expect(bob.getByText('No activity yet.')).toBeVisible();
+  expect(errors).toEqual([]);
+});

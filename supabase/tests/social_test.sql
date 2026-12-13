@@ -44,8 +44,11 @@ select is((select count(*)::int from public.week_items), 1, 'Carol sees Alice''s
 select is((select count(*)::int from public.logs), 1, 'Carol sees Alice''s log, not Bob''s');
 select is((select count(*)::int from public.week_reviews), 0, 'weekly reviews stay private even for public profiles');
 select is((select count(*)::int from public.profiles where display_name = 'Bob'), 0, 'private Bob''s profile is hidden');
+reset role;
+insert into public.friendships (requester_id, addressee_id, accepted) values ('33333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', true);
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select is((select string_agg(kind || ':' || title, ',' order by kind) from public.feed), 'achievement:The Mandala,log:Max hangs',
-  'feed shows only public users'' logs and achievements');
+  'feed shows only friends'' logs and achievements');
 
 select lives_ok($$ insert into public.comments (week_item_id, body) select id, 'Strong! 💪' from public.week_items $$,
   'Carol comments on Alice''s exercise');
@@ -70,7 +73,9 @@ select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select is((select count(*)::int from public.comments), 3, 'Carol sees all comments on Alice''s items');
 select is((select count(*)::int from public.comments where author_name = 'Bob'), 1, 'Bob''s comment shows his name');
 
--- Alice goes private: everything disappears for others, including comments.
+-- Alice goes private: everything disappears for people who aren't friends, including comments.
+reset role;
+delete from public.friendships;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 update public.profiles set visibility = 'private' where id = '11111111-1111-1111-1111-111111111111';
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');

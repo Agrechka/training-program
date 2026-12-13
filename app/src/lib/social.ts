@@ -15,14 +15,6 @@ export async function updateProfile(p: Pick<Profile, 'display_name' | 'visibilit
   if (error) throw error;
 }
 
-/** Other people whose profile is public (everyone in the app is invited). */
-export async function people(): Promise<Profile[]> {
-  const { data, error } = await supabase.from('profiles').select('id, display_name, visibility')
-    .neq('id', await me()).order('display_name');
-  if (error) throw error;
-  return (data ?? []) as Profile[];
-}
-
 // ------------------------------------------------------------------ achievements
 export interface Achievement {
   id: string; user_id: string; date: string; discipline: 'boulder' | 'route'; name: string; grade: string;

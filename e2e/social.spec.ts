@@ -1,17 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { signUpWithBlock } from './helpers.ts';
+import { befriend, signUpWithBlock } from './helpers.ts';
 
-test('public friends see each other, comment; going private hides everything', async ({ browser }) => {
+test('friends see each other’s training and comment; only friends, even when private', async ({ browser }) => {
   const t = Date.now();
   const alice = await (await browser.newContext()).newPage();
   const bob = await (await browser.newContext()).newPage();
   await signUpWithBlock(alice, `alice+${t}@example.com`, 'Send my 7C project');
   await signUpWithBlock(bob, `bob+${t}@example.com`, 'Secret goal');
+  befriend(`bob+${t}@example.com`, `alice+${t}@example.com`);
 
-  // Alice names herself, goes public, logs a hang and an achievement.
+  // Alice names herself, stays private, logs a hang and an achievement.
   await alice.getByRole('button', { name: 'Profile' }).click();
-  await alice.getByLabel('Name shown to friends').fill(`Alice ${t}`);
-  await alice.getByLabel('Public profile').check();
+  await alice.getByLabel('My name').fill(`Alice ${t}`);
   await alice.getByRole('button', { name: 'Save' }).click();
   await expect(alice.getByText('Saved')).toBeVisible();
   await alice.getByRole('button', { name: 'My week' }).click();
@@ -34,7 +34,7 @@ test('public friends see each other, comment; going private hides everything', a
 
   // Bob opens Alice's profile from the friends list: goal and this week's logged hang.
   await bob.getByRole('button', { name: 'Friends', exact: true }).last().click();
-  await bob.locator('.friend', { hasText: `Alice ${t}` }).click();
+  await bob.locator('.person button.who', { hasText: `Alice ${t}` }).click();
   bob.on('pageerror', (e) => { throw e; });
   await expect(bob.getByText('Goal: Send my 7C project')).toBeVisible();
   await expect(bob.locator('.card', { hasText: 'Max hangs' }).first().getByText('RPE 7')).toBeVisible();
@@ -46,15 +46,11 @@ test('public friends see each other, comment; going private hides everything', a
   await pull.getByRole('button', { name: 'Send' }).click();
   await expect(pull.getByText(`Go heavy ${t}`)).toBeVisible();
 
-  // Her own training isn't in her feed, and private Bob isn't listed.
+  // Her own training isn't in her feed.
   await alice.getByRole('button', { name: 'Friends' }).click();
   await expect(alice.getByRole('heading', { name: 'Friends' })).toBeVisible();
   await expect(alice.getByText('Loading…')).toHaveCount(0);
   await expect(alice.locator('.card', { hasText: `The Mandala ${t}` })).toHaveCount(0);
-  await expect(alice.getByText('Secret goal')).toHaveCount(0);
-  await alice.goto('/#/friends/list');
-  await expect(alice.getByText('Loading…')).toHaveCount(0);
-  await expect(alice.locator('.friend', { hasText: /^Climber$/ })).toHaveCount(0);
   // She finds the comments on her week and on her achievement, and answers.
   await alice.getByRole('button', { name: 'My week' }).click();
   const mine = alice.locator('.card', { hasText: 'Weighted pull-ups' });
@@ -78,13 +74,12 @@ test('public friends see each other, comment; going private hides everything', a
   await expect(hers.first()).toContainText('The Mandala');
   await bob.screenshot({ path: 'test-results/s-feed.png' });
 
-  // Alice goes private: Bob's feed and her profile page go empty.
-  await alice.getByRole('button', { name: 'Profile' }).click();
-  await alice.getByLabel('Public profile').uncheck();
-  await alice.getByRole('button', { name: 'Save' }).click();
-  await expect(alice.getByText('Saved')).toBeVisible();
+  // No longer friends: private means nothing is left to see.
+  await bob.goto('/#/friends/list');
+  await bob.locator('.person button.who', { hasText: `Alice ${t}` }).click();
+  await bob.getByRole('button', { name: 'Remove friend' }).click();
+  await bob.getByRole('button', { name: 'Yes, remove friend' }).click();
+  await expect(bob.getByText('This profile is private.')).toBeVisible();
   await bob.goto('/#/friends');
-  await bob.reload();
-  await expect(bob.getByRole('heading', { name: 'Friends' })).toBeVisible();
-  await expect(bob.getByText(`The Mandala ${t}`)).toHaveCount(0);
+  await expect(bob.getByText('No activity yet.')).toBeVisible();
 });

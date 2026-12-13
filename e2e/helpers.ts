@@ -70,3 +70,7 @@ export async function signUpWithBlock(page: Page, email: string, goal: string) {
   await signUp(page, email);
   await startFixedBlock(page, email, goal);
 }
+
+/** Makes two accounts friends, without the screens. */
+export const befriend = (a: string, b: string) =>
+  sql(`insert into public.friendships (requester_id, addressee_id, accepted) select x.id, y.id, true from auth.users x, auth.users y where x.email = '${a}' and y.email = '${b}'`);

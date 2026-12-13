@@ -5,3 +5,11 @@ This directory holds the local configuration for your Supabase project, along wi
 Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
+
+## Everyone's first friend
+
+New accounts start as friends with the account in the `founder` table. Set it once, by hand, in the SQL editor (don't put the email in this repository):
+
+```sql
+insert into public.founder select id from auth.users where email = '<the email>';
+```

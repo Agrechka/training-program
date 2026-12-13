@@ -1,0 +1,112 @@
+-- pgTAP: friends, requests, blocking, and the founder.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(45);
+
+update public.profiles set visibility = 'private';
+delete from public.founder;
+insert into auth.users (id, email) values
+  ('11111111-1111-1111-1111-111111111111', 'alice@example.com'),
+  ('22222222-2222-2222-2222-222222222222', 'bob@example.com'),
+  ('33333333-3333-3333-3333-333333333333', 'carol@example.com'),
+  ('44444444-4444-4444-4444-444444444444', 'noname@example.com');
+update public.profiles set display_name = 'Zalice Q' where id = '11111111-1111-1111-1111-111111111111'; -- private
+update public.profiles set display_name = 'Zbob Q' where id = '22222222-2222-2222-2222-222222222222'; -- private
+update public.profiles set display_name = 'Zcarol Q', visibility = 'public' where id = '33333333-3333-3333-3333-333333333333';
+
+create function pg_temp.as_user(uid text) returns void language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+end $$;
+create function pg_temp.alice() returns uuid language sql as $$ select '11111111-1111-1111-1111-111111111111'::uuid $$;
+create function pg_temp.bob() returns uuid language sql as $$ select '22222222-2222-2222-2222-222222222222'::uuid $$;
+create function pg_temp.carol() returns uuid language sql as $$ select '33333333-3333-3333-3333-333333333333'::uuid $$;
+
+-- Alice (private) and Carol (public) each have an achievement.
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into public.achievements (discipline, name, grade, style) values ('boulder', 'Alice send', '7C', 'flash');
+insert into public.pauses (reason) values ('finger injury');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+insert into public.achievements (discipline, name, grade, style) values ('route', 'Carol send', '8a', 'redpoint');
+
+-- ---- Bob finds and asks
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select is((select string_agg(name || ':' || relation, ',' order by name) from public.search_people('q') ), null, 'one letter finds nobody');
+select is((select string_agg(name || ':' || relation, ',') from public.search_people('zAlice')), 'Zalice Q:none', 'a private person can be found by name');
+select is((select count(*)::int from public.search_people('%%')), 0, 'wildcards are plain text');
+select is((select count(*)::int from public.achievements), 1, 'Bob sees only public Carol''s achievement');
+select is((select count(*)::int from public.feed), 0, 'but she isn''t in his activity: not a friend');
+select is((select visible from public.person(pg_temp.alice())), false, 'Alice''s profile is private');
+select is(public.ask_friend(pg_temp.alice()), 'asked', 'Bob asks');
+select is(public.ask_friend(pg_temp.alice()), 'asked', 'twice is fine');
+select is((select count(*)::int from public.achievements), 1, 'asking shows nothing yet');
+select throws_ok($$ select public.accept_friend(pg_temp.alice()) $$, 'This request was withdrawn.', 'he can''t accept his own request');
+select throws_ok($$ insert into public.friendships (requester_id, addressee_id, accepted) values (pg_temp.alice(), pg_temp.bob(), true) $$,
+  '42501', null, 'nor write a friendship himself');
+select throws_ok($$ update public.friendships set accepted = true $$, '42501', null, 'nor change one');
+select throws_ok($$ select public.ask_friend(pg_temp.bob()) $$, 'You can’t add this person.', 'nobody befriends themselves');
+
+-- ---- Alice accepts
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select is((select string_agg(name || ':' || relation, ',') from public.my_people()), 'Zbob Q:asks_me', 'Alice sees the request');
+select is(public.accept_friend(pg_temp.bob()), 'friend', 'and accepts');
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select is((select string_agg(title, ',') from public.feed), 'Alice send', 'now Alice is in Bob''s activity, though private');
+select is((select count(*)::int from public.pauses), 0, 'but not why she paused');
+select lives_ok($$ insert into public.comments (achievement_id, body) select id, 'Wow' from public.achievements where name = 'Alice send' $$, 'and he can comment');
+select lives_ok($$ insert into public.comments (achievement_id, body) select id, 'Nice' from public.achievements where name = 'Carol send' $$, 'also on a public profile');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select is((select count(*)::int from public.achievements), 1, 'Carol still doesn''t see private Alice');
+select is((select count(*)::int from public.friendships), 0, 'nor who is friends with whom');
+
+-- ---- A request both ways is a friendship
+select is(public.ask_friend(pg_temp.alice()), 'asked', 'Carol asks Alice');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select is(public.ask_friend(pg_temp.carol()), 'friend', 'Alice asks back: friends');
+select is(public.remove_friend(pg_temp.carol()), 'none', 'and removes her');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select is((select count(*)::int from public.achievements), 1, 'a removed friend no longer sees a private profile');
+
+-- ---- Alice blocks Bob
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into public.comments (achievement_id, body) select id, 'Go Carol' from public.achievements where name = 'Carol send';
+select is(public.block_person(pg_temp.bob()), 'blocked', 'Alice blocks Bob');
+select is((select count(*)::int from public.comments where body = 'Wow'), 0, 'his comments on her profile are gone');
+select is((select string_agg(body, ',') from public.comments), 'Go Carol', 'and she no longer sees the ones he wrote elsewhere');
+select is((select string_agg(name || ':' || relation, ',') from public.my_people()), 'Zbob Q:blocked', 'he is in her blocked list, not her friends');
+update public.profiles set visibility = 'public' where id = pg_temp.alice();
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select is((select string_agg(name, ',') from public.achievements), 'Carol send', 'Bob doesn''t see her, even public');
+select is((select string_agg(body, ',') from public.comments), 'Nice', 'nor her comments elsewhere; his own stay');
+select is((select count(*)::int from public.search_people('zalice')) + (select count(*)::int from public.person(pg_temp.alice()))
+  + (select count(*)::int from public.my_people()), 0, 'she doesn''t exist for him');
+select throws_ok($$ select public.ask_friend(pg_temp.alice()) $$, 'You can’t add this person.', 'he can''t ask');
+select throws_ok($$ select * from public.user_blocks $$, '42501', null, 'nor look up blocks');
+select throws_ok($$ select public.blocked_between(pg_temp.alice(), pg_temp.bob()) $$, '42501', null, 'in any way');
+reset role;
+select set_config('test.alice_send', (select id::text from public.achievements where name = 'Alice send'), false);
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select throws_ok($$ insert into public.comments (achievement_id, body) values (current_setting('test.alice_send')::uuid, 'x') $$, '42501', null, 'or comment');
+select is(public.unblock_person(pg_temp.alice()), 'none', 'unblocking from his side does nothing');
+select is((select count(*)::int from public.person(pg_temp.alice())), 0, 'he is still blocked');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select is(public.unblock_person(pg_temp.bob()), 'none', 'Alice unblocks: not friends again');
+
+-- ---- Names and the founder
+select pg_temp.as_user('44444444-4444-4444-4444-444444444444');
+select throws_like($$ select public.ask_friend(pg_temp.carol()) $$, 'Add your name%', 'asking needs a name');
+select throws_ok($$ insert into public.founder values (auth.uid()) $$, '42501', null, 'nobody makes themselves the founder');
+reset role;
+insert into public.founder values (pg_temp.carol());
+insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'new@example.com');
+select is((select count(*)::int from public.friendships where accepted and requester_id = pg_temp.carol() and addressee_id in
+  (pg_temp.alice(), pg_temp.bob(), '44444444-4444-4444-4444-444444444444', '55555555-5555-5555-5555-555555555555')), 4, 'everyone is the founder''s friend, new people too');
+select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
+select is((select string_agg(title, ',') from public.feed), 'Carol send', 'and sees their activity');
+select is(public.remove_friend(pg_temp.carol()), 'none', 'anyone can remove the founder');
+set local role anon;
+select throws_ok($$ select * from public.search_people('zalice') $$, '42501', null, 'signed-out visitors can''t search');
+
+select * from finish();
+rollback;

@@ -46,20 +46,15 @@
 <Nav current="profile" />
 <h1>Profile</h1>
 {#if profile}
-  <label for="name">Name shown to friends</label>
+  <label for="name">My name</label>
   <input id="name" bind:value={name} maxlength="40" />
 
-  <div class="card">
-    <label class="row" style="margin:0;color:var(--text)">
-      <input type="checkbox" style="width:auto" bind:checked={isPublic} />
-      <strong>Public profile</strong>
-    </label>
-    {#if isPublic}
-      <p class="muted">Everyone in the app can see and comment on your training, notes and achievements, and copy your exercises. Weekly reviews stay private.</p>
-    {:else}
-      <p class="muted">Only you can see your training.</p>
-    {/if}
+  <p class="label" id="who">Who can see my training?</p>
+  <div class="choice" role="group" aria-labelledby="who">
+    <button class:on={!isPublic} aria-pressed={!isPublic} onclick={() => (isPublic = false)}><strong>Private</strong><span class="muted">Only my friends</span></button>
+    <button class:on={isPublic} aria-pressed={isPublic} onclick={() => (isPublic = true)}><strong>Public</strong><span class="muted">Everyone in the app</span></button>
   </div>
+  <p class="muted">{isPublic ? 'Everyone except people you block' : 'Only your friends'} can see and comment on your training, notes and achievements, and copy your exercises. Your weekly reviews stay yours. Anyone can find your name to ask to be your friend.</p>
   <div class="row">
     <button class="primary" onclick={save}>Save</button>
     {#if saved}<span class="muted">{saved}</span>{/if}
@@ -82,3 +77,10 @@
   <button onclick={logout}>Log out</button>
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
+
+<style>
+  .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .choice button { display: grid; gap: 2px; padding: 14px; text-align: left; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; }
+  .choice button.on { box-shadow: 0 0 0 2px var(--text); }
+</style>

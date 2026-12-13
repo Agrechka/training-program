@@ -1,15 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { THEME_LABEL } from 'coach-core';
-  import { me, supabase } from '../lib/data.svelte.ts';
+  import { me } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
   import { formatTarget } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Comments from './Comments.svelte';
+  import Danger from './Danger.svelte';
+  import FriendButtons from './FriendButtons.svelte';
+  import { act, person, type Person } from '../lib/friends.svelte.ts';
 
   let { id }: { id: string } = $props();
-  let name = $state('');
+  let who = $state<Person | null>(null);
   let week = $state<FriendWeek | null>(null);
   let achievements = $state<Achievement[]>([]);
   let comments = $state<Record<string, Comment[]>>({});
@@ -17,26 +20,32 @@
   let hidden = $state(false);
   let error = $state('');
 
-  onMount(async () => {
+  onMount(load);
+  async function load() {
+    error = '';
     try {
       myId = await me();
-      const { data: p } = await supabase.from('profiles').select('display_name').eq('id', id).maybeSingle();
-      if (!p) return void (hidden = true);
-      name = p.display_name || 'Climber';
+      const p = await person(id);
+      who = p;
+      hidden = !p?.visible;
+      if (hidden) return void (week = null);
       [week, achievements] = await Promise.all([friendWeek(id), achievementsOf(id)]);
       comments = await commentsFor(week.items.map((i) => i.id), achievements.map((a) => a.id));
     } catch (e) {
       error = (e as Error).message;
     }
-  });
+  }
+  const run = (a: 'remove' | 'block') => async () => { await act(a, id); };
 </script>
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
+{#if who}
+  <div class="spread"><h1>{who.name}</h1><FriendButtons person={who} onchange={load} /></div>
+{/if}
 {#if hidden}
-  <h1>Private profile</h1>
-  <p class="muted">This climber keeps their training private.</p>
+  <p class="muted">{!who ? 'This profile isn’t available.' : who.relation === 'blocked' ? 'You blocked this person. You don’t see each other’s profiles, activity or comments.'
+    : who.relation === 'asked' ? 'This profile is private. You’ll see their training once they accept.' : 'This profile is private. Only friends see their training.'}</p>
 {:else if week}
-  <h1>{name}</h1>
   {#if week.program}
     <h2>{week.program.cycle.name}</h2>
     <p><strong>Goal:</strong> {week.program.cycle.goal}</p>
@@ -75,5 +84,11 @@
   {/each}
 {:else if !error}
   <p class="muted">Loading…</p>
+{/if}
+{#if who && who.relation !== 'me' && who.relation !== 'blocked'}
+  <Danger after={load} actions={[
+    ...(who.relation === 'friend' ? [{ label: 'Remove friend', ask: `Remove ${who.name}? You’ll both need to ask again to be friends.`, run: run('remove') }] : []),
+    { label: 'Block', ask: `Block ${who.name}? They can’t see you, comment, or ask to be your friend, and you won’t see them. Their comments on your profile are deleted for good.`, run: run('block') },
+  ]} />
 {/if}
 {#if error}<p class="error">{error}</p>{/if}

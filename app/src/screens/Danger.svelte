@@ -1,7 +1,11 @@
 <script lang="ts">
-  // Red actions at the bottom of a page. Each asks first, because none can be undone.
+  // Red actions at the bottom of a page. Each asks first.
   import { deletedCache } from '../lib/data.svelte.ts';
-  let { actions }: { actions: { label: string; ask: string; run: () => Promise<void> }[] } = $props();
+  let { actions, after }: {
+    actions: { label: string; ask: string; run: () => Promise<void> }[];
+    /** Runs instead of going to My week, for actions that can be undone later. */
+    after?: () => void | Promise<void>;
+  } = $props();
   let asking = $state(-1);
   let busy = $state(false);
   let error = $state('');
@@ -11,6 +15,12 @@
     error = '';
     try {
       await f();
+      if (after) {
+        asking = -1;
+        await after();
+        busy = false;
+        return;
+      }
       deletedCache();
       if (['', '#/'].includes(location.hash)) location.reload(); // already there: show the new state
       else location.hash = '/';
@@ -21,10 +31,10 @@
   }
 </script>
 
-<section aria-label="Can’t be undone">
+<section aria-label={after ? 'More' : 'Can’t be undone'}>
   {#each actions as a, i}
     {#if asking === i}
-      <p>{a.ask} <strong>This can’t be undone.</strong></p>
+      <p>{a.ask}{#if !after} <strong>This can’t be undone.</strong>{/if}</p>
       <div class="row">
         <button class="red" disabled={busy} onclick={() => go(a.run)}>Yes, {a.label.toLowerCase()}</button>
         <button class="link" onclick={() => (asking = -1)}>Cancel</button>
