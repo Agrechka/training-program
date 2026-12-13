@@ -48,13 +48,14 @@ test('start a protocol, shuffle it, and go on to the next phase', async ({ page 
   await page.getByRole('button', { name: 'End this block and start a new one' }).click();
   await page.getByRole('button', { name: 'End block' }).click();
   await expect(page.getByRole('button', { name: 'Power', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(names).toContain('Campus ladders');
+  const campus = async () => (await names()).some((n) => n.startsWith('Campus'));
+  await expect.poll(campus).toBe(true);
   expect(await names()).not.toContain('Finger rolls');
   await page.getByRole('button', { name: 'Power endurance' }).click();
   await expect.poll(names).toContain('Bouldering 4×4s');
   const pe = await names();
   expect(pe).toContain('Back-to-back routes');
-  expect(pe).not.toContain('Campus ladders');
+  expect(await campus()).toBe(false);
   await expect(page.locator('.card', { hasText: 'Weighted pull-ups' })).toContainText('2×3 +20kg');
   expect(sql(`select p.climbing || ':' || p.status from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}'`)).toBe('both:completed');
   expect(errors).toEqual([]);

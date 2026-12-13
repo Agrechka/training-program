@@ -212,6 +212,76 @@ export const CATALOG: CatalogExercise[] = [
     description:
       'RPE 4 · 30 min\n\nEasy enough to talk. Cycling or a fast uphill walk works too.',
   },
+  {
+    id: 'body-saw', short: 'A moving plank with your feet in straps.',
+    name: 'TRX body saw', movement_key: 'trx-body-saw', type: 'REPS', grip: null, discipline: null,
+    focus: ['core', 'strength'], icon: 'plank', color: 'red', rpe: 8, target: { sets: 3, reps: 8 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 8 reps\nRest 2 min between sets.\n\nPlank with your feet in the straps. Slide your body back, then pull forward again. Keep a hollow body: if your lower back dips, you went too far.\n\nStart on your elbows. Too easy? Move your arms further forward, then go onto your hands.',
+  },
+  {
+    id: 'block-pull', short: 'Lift a heavy weight with your fingertips.',
+    name: 'Block pulls', movement_key: 'block-pull', type: 'REPS', grip: null, discipline: null,
+    focus: ['fingers', 'strength'], icon: 'weight', color: 'blue', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps per hand\nRest 3–5 min between sets.\n\nLift a weight from the floor by a small edge, in half crimp. Back straight, legs do the lifting. Easier on shoulders and elbows than hanging.\n\nThe kg is the weight you lift with one hand.',
+  },
+  {
+    id: 'pinch-lift', short: 'Lift a heavy weight with a pinch grip.',
+    name: 'Pinch block lifts', movement_key: 'pinch-block-lift', type: 'REPS', grip: null, discipline: null,
+    focus: ['fingers', 'strength'], icon: 'hand-grab', color: 'green', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps per hand\nRest 3–5 min between sets.\n\nLift a weight from the floor by a pinch block, thumb against fingers. Wrist straight, hold each rep for a second at the top.\n\nThe kg is the weight you lift with one hand.',
+  },
+  {
+    id: 'campus-touch', short: 'Reach high, touch the rung, drop back.',
+    name: 'Campus touches', movement_key: 'campus-touch', type: 'REPS', grip: null, discipline: null,
+    focus: ['power', 'fingers'], icon: 'campus', color: 'blue', rpe: 8, target: { sets: 3, reps: 4 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 4 reps per arm\nRest 3 min between sets.\n\nBoth hands on a low rung, no feet. Pull up fast, touch a high rung with one hand without holding it, and drop back under control.\n\nOnly when fresh, with healthy fingers and elbows.\nToo easy? Touch a higher rung.',
+  },
+  {
+    id: 'scapular-pull-up', short: 'Small pull with straight arms, for shoulders.',
+    name: 'Scapular pull-ups', movement_key: 'scapular-pull-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'general'], icon: 'hang', color: 'green', rpe: 6, target: { sets: 3, reps: 8 }, coach: false,
+    description:
+      'RPE 6 · 3 sets of 8 reps\nRest 1–2 min between sets.\n\nFrom a relaxed hang, pull your shoulder blades down and together with straight arms. Hold 1 s at the top.\n\nToo easy? Add weight or use one arm.',
+  },
+  {
+    id: 'inverted-row', short: 'Pull your chest to a low bar, body straight.',
+    name: 'Inverted rows', movement_key: 'inverted-row', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'core'], icon: 'front-lever', color: 'green', rpe: 8, target: { sets: 3, reps: 6 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 6 reps\nRest 2 min between sets.\n\nHang under a bar or rings, body straight from heels to shoulders. Pull your chest to the bar and hold 1–2 s.\n\nToo easy? Raise your feet, then take them off: front lever rows.',
+  },
+  {
+    id: 'lower-and-hold', short: 'Lower on one arm and stop halfway for 5 s.',
+    name: 'One-arm lower and hold', movement_key: 'one-arm-lower-hold', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'one-arm-pull-up', color: 'yellow', rpe: 8, target: { sets: 6, reps: 1 }, coach: false,
+    description:
+      'RPE 8 · 6 sets of 1 rep per arm\nRest 2–3 min between sets.\n\nStart at the top on one arm, lower to 90° and hold for 5 s, then lower slowly to the bottom. Use a band if you need it. Stop if an elbow hurts.',
+  },
+  {
+    id: 'typewriter', short: 'Pull up, then slide from side to side.',
+    name: 'Typewriter pull-ups', movement_key: 'typewriter-pull-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'pull-up', color: 'green', rpe: 8, target: { sets: 3, reps: 3 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 3 reps per side\nRest 3 min between sets.\n\nWide grip. Pull up towards one hand, then slide across to the other with your chin above the bar.\n\nToo easy? Straighten the free arm completely.',
+  },
+  {
+    id: 'board-session', short: 'Hard, short problems on a steep board.',
+    name: 'Board session', movement_key: 'board-session', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['power', 'strength', 'fingers'], icon: 'bouldering', color: 'blue', rpe: 8, target: {}, coach: false,
+    description:
+      'RPE 8 · 8–10 problems, up to 3 tries each\nRest 3 min between tries.\n\nMoonBoard, Kilter, Tension or a spray wall. Keep your feet on and hips close. Choose problems you can do in a few tries, not projects.',
+  },
+  {
+    id: 'arnold-press', short: 'Turning dumbbell press, for healthy shoulders.',
+    name: 'Arnold press', movement_key: 'arnold-press', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'strength'], icon: 'barbell', color: 'green', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps\nRest 2 min between sets.\n\nStart with the dumbbells in front of your face, palms towards you. Press up while turning your palms forward.\n\nThe kg is the weight of one dumbbell.',
+  },
 ];
 
 export const catalogById = (id: string): CatalogExercise => {

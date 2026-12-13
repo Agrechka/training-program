@@ -20,9 +20,11 @@ interface Slot {
 const slot = (of: string | string[], x = 1, target?: Values): Slot => ({ of: [of].flat(), x, target });
 
 const HANGS = ['half-crimp-hang', 'open-hand-hang'];
-const CORE = ['leg-raise', 'front-lever'];
+const CORE = ['body-saw', 'leg-raise', 'front-lever'];
+const PUSH = ['ring-dip', 'arnold-press'];
+const CAMPUS = ['campus-ladder', 'campus-touch'];
 const LEGS = ['pistol-squat', 'single-leg-deadlift', 'hamstring-curl'];
-const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock-off'];
+const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock-off', 'lower-and-hold', 'typewriter'];
 
 interface Phase {
   weeks: number;
@@ -44,7 +46,7 @@ export const PHASES: Record<Theme, Phase> = {
       sport: [slot('easy-mileage', 2), slot('volume-bouldering')],
       both: [slot('volume-bouldering', 2), slot('easy-mileage')],
     },
-    after: [slot('weighted-pull-up', 1, { sets: 3, reps: 5 }), slot('ring-dip'), slot(LEGS), slot(CORE, 2), slot('easy-run'), slot('mobility', 2)],
+    after: [slot('weighted-pull-up', 1, { sets: 3, reps: 5 }), slot(PUSH), slot(LEGS), slot(CORE, 2), slot('easy-run'), slot('mobility', 2)],
   },
   strength: {
     weeks: 4,
@@ -55,18 +57,18 @@ export const PHASES: Record<Theme, Phase> = {
       sport: [slot('limit-bouldering'), slot('easy-mileage')],
       both: [slot('limit-bouldering'), slot('easy-mileage')],
     },
-    after: [slot('weighted-pull-up'), slot(ONE_ARM), slot('ring-dip'), slot(LEGS), slot(CORE), slot('mobility', 2)],
+    after: [slot('weighted-pull-up'), slot(ONE_ARM), slot(PUSH), slot(LEGS), slot(CORE), slot('mobility', 2)],
   },
   power: {
     weeks: 4,
     how: 'Fast and fresh: stop when you slow down. Never campus the day after hard climbing.',
-    before: [slot('campus-ladder'), slot(HANGS, 1, { sets: 2 })],
+    before: [slot(CAMPUS), slot(HANGS, 1, { sets: 2 })],
     climbing: {
       bouldering: [slot('limit-bouldering', 2), slot('volume-bouldering')],
       sport: [slot('limit-bouldering'), slot('route-project'), slot('easy-mileage')],
       both: [slot('limit-bouldering', 2), slot('easy-mileage')],
     },
-    after: [slot('explosive-pull-up'), slot('ring-dip'), slot(CORE), slot('mobility', 2)],
+    after: [slot('explosive-pull-up'), slot(PUSH), slot(CORE), slot('mobility', 2)],
   },
   power_endurance: {
     weeks: 4,

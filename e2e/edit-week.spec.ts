@@ -12,7 +12,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: 'Bouldering', exact: true }).click();
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
   await page.getByLabel('Goal of the block').fill('Goal');
-  await expect(card('Ring dips')).toBeVisible();
+  await expect(card('Limit bouldering')).toBeVisible();
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('0/11 done')).toBeVisible();
 
@@ -23,8 +23,8 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit week' }).click();
 
-  await page.getByRole('button', { name: 'Remove Ring dips' }).click();
-  await expect(card('Ring dips')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove Limit bouldering' }).click();
+  await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: /^Remove Open-hand/ }).click(); // logged: asks first
   await card('Open-hand').getByRole('button', { name: 'Keep' }).click();
   await card('Mobility').locator('button.body').click();
@@ -37,9 +37,9 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.locator('.card').last().getByLabel('Name').fill('Wrist curls');
   await page.getByRole('button', { name: 'Save this week' }).click();
 
-  // 11 − dips + 1 mobility + campus + wrist curls
+  // 11 − limit + 1 mobility + campus + wrist curls
   await expect(page.getByText('1/13 done')).toBeVisible();
-  await expect(card('Ring dips')).toHaveCount(0);
+  await expect(card('Limit bouldering')).toHaveCount(0);
   await expect(card('Mobility')).toHaveCount(3);
   await expect(card('Weighted pull-ups')).toContainText('+22kg');
   await card('Campus ladders').locator('button.body').click();
@@ -48,7 +48,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   // The next week carries the changes on, and the protocol itself is untouched.
   await page.getByRole('button', { name: 'Finish week' }).click();
   await expect(card('Wrist curls')).toBeVisible();
-  await expect(card('Ring dips')).toHaveCount(0);
+  await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of 4')).toBeVisible();
   await expect(page.getByText('0/13 done')).toBeVisible();

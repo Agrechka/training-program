@@ -14,7 +14,7 @@ describe('protocols', () => {
       const ids = week.map((e) => e.exercise.id);
       expect(new Set(ids).size).toBe(ids.length);
       // Finger load: at most 2 fingerboard/campus sessions, 2 max-hang, 3 hard climbing sessions, 2 limit.
-      expect(count((e) => e.exercise.type === 'HANG' || e.exercise.id === 'campus-ladder')).toBeLessThanOrEqual(2);
+      expect(count((e) => e.exercise.type === 'HANG' || e.exercise.id.startsWith('campus'))).toBeLessThanOrEqual(2);
       expect(count((e) => e.exercise.type === 'SESSION' && e.exercise.rpe >= 8)).toBeLessThanOrEqual(3);
       expect(count((e) => e.exercise.id === 'limit-bouldering')).toBeLessThanOrEqual(2);
       // Climbing is at least 2 sessions, and the whole week stays doable.
