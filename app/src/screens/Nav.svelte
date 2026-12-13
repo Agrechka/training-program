@@ -5,10 +5,10 @@
   let { current }: { current: 'week' | 'logbook' | 'exercises' | 'friends' | 'profile' } = $props();
   const tabs = [
     { id: 'week', label: 'My week', path: '/', icon: 'home' },
+    { id: 'logbook', label: 'LogBook', path: '/logbook', icon: 'calendar' },
     { id: 'exercises', label: 'Exercises', path: '/exercises', icon: 'barbell' },
     { id: 'friends', label: 'Friends', path: '/friends', icon: 'users' },
     { id: 'profile', label: 'Profile', path: '/profile', icon: 'user' },
-    { id: 'logbook', label: 'LogBook', path: '/logbook', icon: 'calendar' },
   ] as const;
   onMount(() => void refreshRequests().catch(() => {}));
 </script>
