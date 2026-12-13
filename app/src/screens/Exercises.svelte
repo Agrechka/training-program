@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
-  import { addFromCatalog, copyExercise, isPlainCopy, isSame, myExercises, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import { copyExercise, inMyList, isRecommended, isSame, keepRecommended, myExercises, recommendedOf, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Icon from './Icon.svelte';
@@ -27,14 +27,16 @@
       error = (e as Error).message;
     }
   }
-  const loadMine = async () => { mine = await myExercises(); };
+  const loadMine = async () => { mine = (await myExercises()).filter(inMyList); };
+  const own = $derived(mine?.filter((e) => !isRecommended(e)) ?? []);
+  const kept = $derived(mine?.flatMap((e) => recommendedOf(e) ?? []) ?? []);
 
   let timer: ReturnType<typeof setTimeout>;
   let run = 0;
   async function search() {
     const n = ++run;
     const r = await searchExercises(q);
-    if (n === run) found = r.filter((e) => !isPlainCopy(e)); // ignore answers to older queries
+    if (n === run) found = r; // ignore answers to older queries
   }
   function typed() {
     clearTimeout(timer);
@@ -42,14 +44,13 @@
   }
 
   const recommended = $derived(searchCatalog(q));
-  /** I have it, with its description: nothing left to add. */
-  const have = (e: CatalogExercise) => mine?.some((m) => isSame(m, e) && m.description) ?? false;
+  const have = (e: CatalogExercise) => mine?.some((m) => isSame(m, e)) ?? false;
 
-  async function add(f: () => Promise<unknown>) {
+  async function change(f: () => Promise<unknown>) {
     busy = true;
     await attempt(async () => {
       await f();
-      await Promise.all([loadMine(), search()]);
+      await Promise.all([loadMine(), tab === 'search' ? search() : null]);
     });
     busy = false;
   }
@@ -73,6 +74,12 @@
         <p class="muted">By <button class="link" onclick={() => (location.hash = `/person/${e.user_id}`)}>{e.owner_name}</button>{e.climbers > 1 ? ` · ${e.climbers} climbers do this` : ''}</p>
       {/if}
       <ExerciseInfo name={e.name} description={e.description} image_path={image} />
+      {#if !('user_id' in e)}
+        <div class="row">
+          <button onclick={() => (location.hash = `/exercise/new/${e.id}`)}>Make my own version</button>
+          {#if owned}<button class="link" disabled={busy} onclick={() => change(() => keepRecommended(e, false))}>Remove from my exercises</button>{/if}
+        </div>
+      {/if}
     {/if}
   </div>
 {/snippet}
@@ -84,7 +91,8 @@
 </div>
 
 {#if tab === 'mine'}
-  {#each mine ?? [] as e (e.id)}
+  {#if own.length}<h2>Made by me</h2>{/if}
+  {#each own as e (e.id)}
     <div class="card">
       <button class="body" onclick={() => (location.hash = `/exercise/${e.id}`)}>
         <ExerciseIcon of={e} />
@@ -92,8 +100,21 @@
       </button>
     </div>
   {/each}
+  {#if kept.length}
+    <h2>Saved from recommended</h2>
+    {#each kept as e (e.id)}
+      {@render result(e.id, e, e.focus.map((f) => FOCUS_LABEL[f]).join(' · '), true, null, () => {})}
+    {/each}
+  {/if}
   {#if mine}
-    <button class="wide" onclick={() => (location.hash = '/exercise/new')}>+ New exercise</button>
+    {#if !mine.length}
+      <h1>Nothing here yet</h1>
+      <p class="muted">Create your own exercises, or keep the ones you like from Search exercises.</p>
+    {/if}
+    <div class="actions">
+      <button class="wide" onclick={() => (location.hash = '/exercise/new')}>+ New exercise</button>
+      <button class="wide" onclick={() => (location.hash = '/exercises/search')}>Find exercises to add</button>
+    </div>
   {:else if !error}
     <p class="muted">Loading…</p>
   {/if}
@@ -101,14 +122,14 @@
   <div class="search"><Icon name="search" size={20} /><input type="search" placeholder="Pull-ups, fingers, legs…" bind:value={q} oninput={typed} aria-label="Search exercises" /></div>
   {#if recommended.length}
     <h2>Recommended</h2>
-    {#each recommended as e (e.name)}
-      {@render result(e.name, e, e.focus.map((f) => FOCUS_LABEL[f]).join(' · '), have(e), null, () => add(() => addFromCatalog(e)))}
+    {#each recommended as e (e.id)}
+      {@render result(e.id, e, e.focus.map((f) => FOCUS_LABEL[f]).join(' · '), have(e), null, () => change(() => keepRecommended(e, true)))}
     {/each}
   {/if}
   {#if found?.length}
     <h2>From climbers</h2>
     {#each found as e (e.id)}
-      {@render result(e.id, e, `${subtitle(e)} · ${e.owner_name}`, e.mine, e.image_path, () => add(() => copyExercise(e)))}
+      {@render result(e.id, e, `${subtitle(e)} · ${e.owner_name}`, e.mine, e.image_path, () => change(() => copyExercise(e)))}
     {/each}
   {:else if found && !recommended.length}
     <p class="muted">Nothing found.</p>
@@ -120,6 +141,7 @@
   .tabs { display: flex; background: var(--field); border-radius: 14px; padding: 4px; margin-bottom: 16px; }
   .tabs button { flex: 1; background: none; color: var(--muted); padding: 8px; font-size: 14px; }
   .tabs button.on { background: #fff; color: var(--text); box-shadow: var(--shadow); }
+  .actions { display: grid; gap: 10px; margin-top: 16px; }
   .item { display: flex; align-items: center; }
   .body { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; flex: 1; min-width: 0; cursor: pointer; border-radius: 12px; }
   .body:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }

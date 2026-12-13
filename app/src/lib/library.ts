@@ -8,8 +8,10 @@ export const BUCKET = 'exercise-images';
 export interface LibraryExercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null; grip: string | null;
   description: string | null; image_path: string | null; icon: string | null; color: string | null; focus: Focus[];
+  /** A recommended exercise I added to my exercises. */
+  saved: boolean;
 }
-export interface FoundExercise extends LibraryExercise {
+export interface FoundExercise extends Omit<LibraryExercise, 'saved'> {
   user_id: string; owner_name: string; climbers: number; mine: boolean;
 }
 
@@ -44,14 +46,20 @@ type Identity = Pick<LibraryExercise, 'movement_key' | 'type' | 'grip'>;
 export const isSame = (a: Identity, b: Identity) =>
   a.movement_key === b.movement_key && a.type === b.type && a.grip === b.grip;
 
-/** A recommended exercise without a description or photo of its owner's: already in the recommended list. */
-export function isPlainCopy(e: LibraryExercise): boolean {
-  const c = CATALOG.find((x) => isSame(x, e));
-  return !!c && !e.image_path && (!e.description || e.description === c.description);
+export const recommendedOf = (e: Identity) => CATALOG.find((c) => isSame(c, e));
+/** Recommended exercises are the same for everyone and can't be edited. */
+export const isRecommended = (e: { movement_key: string; type: ExType; grip?: string | null }) => !!recommendedOf({ ...e, grip: e.grip ?? null });
+/** How to do a block's exercise: always the original text for a recommended one. */
+export function howTo(e: { movement_key: string; type: ExType; grip?: string | null }, own?: { description: string | null; image_path: string | null } | null) {
+  const c = recommendedOf({ ...e, grip: e.grip ?? null });
+  return c ? { description: c.description, image_path: null } : { description: own?.description ?? null, image_path: own?.image_path ?? null };
 }
+/** My exercises: what I made or copied, and the recommended ones I chose to keep. Blocks add entries too; those don't count. */
+export const inMyList = (e: LibraryExercise) => e.saved || !isRecommended(e);
 
-const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path, icon, color, focus';
+const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path, icon, color, focus, saved';
 
+/** All my entries, also those only my blocks use. See inMyList. */
 export async function myExercises(): Promise<LibraryExercise[]> {
   const { data, error } = await supabase.from('exercise_library').select(COLS).eq('user_id', await me()).order('name');
   if (error) throw error;
@@ -64,9 +72,10 @@ export async function myExercise(id: string): Promise<LibraryExercise | null> {
   return data as LibraryExercise | null;
 }
 
-/** Public exercises of other climbers; an empty query lists the most recent. */
+const SKIP = CATALOG.map((c) => [c.movement_key, c.type, c.grip ?? ''].join('|'));
+/** Exercises other climbers made; an empty query lists the most recent. */
 export async function searchExercises(q: string): Promise<FoundExercise[]> {
-  const { data, error } = await supabase.rpc('search_exercises', { q });
+  const { data, error } = await supabase.rpc('search_exercises', { q, skip: SKIP });
   if (error) throw error;
   return (data ?? []) as FoundExercise[];
 }
@@ -75,14 +84,14 @@ export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip
 
 /** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
 export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null): Promise<LibraryExercise> {
+  // Recommended exercises stay as they are: mine needs its own name.
+  if (CATALOG.some((c) => slug(c.name) === slug(d.name))) throw new Error(`“${d.name.trim()}” is a recommended exercise. Give yours another name.`);
   const image_path = image ? await upload(image) : image;
   const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, color: d.color, focus: d.focus, ...(image_path !== undefined && { image_path }) };
-  // A name that matches a recommended exercise is that exercise.
-  const known = CATALOG.find((c) => c.type === d.type && slug(c.name) === slug(d.name));
   const { data, error } = old
     ? await supabase.from('exercise_library').update(fields).eq('id', old.id).select(COLS).single()
     : await supabase.from('exercise_library').insert({
-        ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: known?.movement_key ?? slug(d.name),
+        ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: slug(d.name),
       }).select(COLS).single();
   if (error) {
     if (image_path) await removeImage(image_path);
@@ -117,13 +126,11 @@ export async function copyExercise(e: FoundExercise): Promise<LibraryExercise> {
   return data as LibraryExercise;
 }
 
-/** My entry for a block exercise, so it can be edited. Created when there is none yet. */
+/** My entry for an exercise of mine in a block, so it can be edited. Created when there is none yet. */
 export async function entryFor(ex: NewExercise, mine: LibraryExercise[]): Promise<LibraryExercise> {
   const e = { ...ex, grip: ex.grip ?? null };
   const own = mine.find((m) => isSame(m, e));
   if (own) return own;
-  const known = CATALOG.find((c) => isSame(c, e));
-  if (known) return addFromCatalog(known, mine);
   const { data, error } = await supabase.from('exercise_library').insert({
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline ?? null, grip: e.grip,
   }).select(COLS).single();
@@ -131,10 +138,14 @@ export async function entryFor(ex: NewExercise, mine: LibraryExercise[]): Promis
   return data as LibraryExercise;
 }
 
-/**
- * Adds a recommended exercise to mine. If I already have it (from a block), only fills in what I left
- * empty: my own name, description and icon win.
- */
+/** Adds a recommended exercise to my exercises, or takes it out. Blocks that use it don't change. */
+export async function keepRecommended(e: CatalogExercise, saved: boolean) {
+  const { id } = await addFromCatalog(e);
+  const { error } = await supabase.from('exercise_library').update({ saved }).eq('id', id);
+  if (error) throw error;
+}
+
+/** My entry for a recommended exercise, for a block: creates it, or fills in what is empty. */
 export async function addFromCatalog(e: CatalogExercise, mine?: LibraryExercise[]): Promise<LibraryExercise> {
   const old = (mine ?? await myExercises()).find((m) => isSame(m, e));
   const { data, error } = old

@@ -1,3 +1,4 @@
+import { howTo } from './library.ts';
 import type { ExType, Theme, Values } from 'coach-core';
 import { me, supabase } from './data.svelte.ts';
 import { readValues } from './values.ts';
@@ -98,7 +99,7 @@ export async function friendWeek(userId: string): Promise<FriendWeek> {
   const { data: program } = await supabase.from('programs').select('id, theme, weeks, cycle:cycles(name, goal)')
     .eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (!program) return { program: null, weekNo: 0, items: [] };
-  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, library:exercise_library(description, image_path, icon, color))').eq('program_id', program.id);
+  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, color))').eq('program_id', program.id);
   const weekNo = Math.max(0, ...(items ?? []).map((i) => i.week_no as number));
   const cur = (items ?? []).filter((i) => i.week_no === weekNo);
   const { data: logs } = await supabase.from('logs').select('*').in('week_item_id', cur.map((i) => i.id));
@@ -111,7 +112,7 @@ export async function friendWeek(userId: string): Promise<FriendWeek> {
         const l = (logs ?? []).find((x) => x.week_item_id === i.id);
         return {
           id: i.id, name: i.exercises.name, type: i.type, session_no: i.session_no, target: readValues(i, 'target_'),
-          library: i.exercises.library ?? null, movement_key: i.exercises.movement_key, discipline: i.exercises.discipline,
+          library: i.exercises.library && { ...i.exercises.library, ...howTo({ movement_key: i.exercises.movement_key, type: i.type, grip: i.exercises.grip }, i.exercises.library) }, movement_key: i.exercises.movement_key, discipline: i.exercises.discipline,
           log: l ? { id: l.id, done: l.done, rpe: l.rpe, note: l.note, actual: readValues(l, 'actual_') } : null,
         };
       }),

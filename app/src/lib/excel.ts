@@ -1,12 +1,12 @@
 // A training program as an Excel file: one sheet per week, and one that explains the exercises.
 // It holds the plan and whether each session was done, never the logged results.
 
-import { CATALOG, THEME_LABEL } from 'coach-core';
+import { THEME_LABEL } from 'coach-core';
 import type { Cell, Row, Sheet } from 'write-excel-file/browser';
 import { DAYS, outbox } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
 import { saveFile } from './file.ts';
-import { isSame, kindOf } from './library.ts';
+import { howTo, kindOf } from './library.ts';
 import { block, type Entry, type PastBlock, type PastProgram } from './logbook.ts';
 
 const bold = (value: string): Cell => ({ value, fontWeight: 'bold' });
@@ -73,7 +73,7 @@ export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[
     const key = Object.values(identity(e)).join('|');
     if (!seen.has(key)) seen.set(key, e);
   }
-  const about = (e: Entry) => e.exercise.library?.description ?? CATALOG.find((c) => isSame(c, identity(e)))?.description;
+  const about = (e: Entry) => howTo(identity(e), e.exercise.library).description;
   sheets.push({
     sheet: 'Exercises', columns: [{ width: 32 }, { width: 24 }, { width: 90 }], stickyRowsCount: 1, orientation: 'landscape',
     data: [

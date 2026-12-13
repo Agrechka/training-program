@@ -9,7 +9,7 @@
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import { createProgram, currentCycle, deleteBlock, finishBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
-  import { addFromCatalog, asBlockExercise, copyExercise, entryFor, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
+  import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
   import Icon from './Icon.svelte';
@@ -76,12 +76,11 @@
   const idOf = (e: { movement_key: string; type: string; grip?: string | null }) => [e.movement_key, e.type, e.grip ?? ''].join('|');
   const catalogOf = (e: NewExercise) => CATALOG.find((c) => idOf(c) === idOf(e));
 
-  /** My own description and image if I have any, else the recommended ones. */
+  /** The recommended description, or my own with its image. */
   function infoOf(ex: NewExercise) {
     const e = { ...ex, grip: ex.grip ?? null };
-    const own = ex.movement_key ? library.find((l) => isSame(l, e)) : undefined;
-    const description = own?.description ?? catalogOf(ex)?.description ?? null;
-    return { description, image_path: own?.image_path ?? null, short: shortOf({ ...e, description }) };
+    const info = howTo(ex, ex.movement_key ? library.find((l) => isSame(l, e)) : null);
+    return { ...info, short: shortOf({ ...e, description: info.description }) };
   }
 
   const open = $derived(cycle ? openPhases(cycle.blocks.at(-1)?.theme ?? null) : []);
@@ -169,8 +168,7 @@
     if (i >= 0) document.querySelector(`[data-ex="${i}"]`)?.scrollIntoView({ block: 'center' });
   }
   const pick = (p: Pick) => attempt(async () => {
-    // A recommended exercise joins my exercises when the block is saved.
-    if (p.from === 'catalog') return add((await protocolExercises([{ exercise: p.e, sessions_per_week: 1, target: p.e.target }], []))[0]);
+    if (p.from === 'catalog') return add((await protocolExercises([{ exercise: p.e, sessions_per_week: 1, target: p.e.target }], $state.snapshot(library) as LibraryExercise[]))[0]);
     const mine = p.from === 'climber' ? await copyExercise($state.snapshot(p.e) as typeof p.e) : p.e;
     if (p.from === 'climber') library.push(mine);
     add(await asBlockExercise($state.snapshot(mine) as LibraryExercise, defaultTarget(mine.type)));
@@ -220,7 +218,7 @@
     else return true;
     return false;
   }
-  /** Recommended exercises first join my exercises, with their description and icon. */
+  /** Recommended exercises first get an entry with their description and icon. It isn't added to my exercises. */
   async function prepared(): Promise<NewExercise[]> {
     const rows = $state.snapshot(exercises) as NewExercise[];
     const mine = $state.snapshot(library) as LibraryExercise[];
@@ -311,7 +309,7 @@
       </div>
       <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>
       <div class="row">
-        <button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Name, icon, description</span></button>
+        {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Name, icon, description</span></button>{/if}
         {#if !ex.id && ex.type === 'HANG'}<button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>{/if}
       </div>
       {/if}

@@ -3,6 +3,7 @@
   import { saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Comments from './Comments.svelte';
@@ -81,7 +82,7 @@
     <div class="edit">
       {#if exercise.coach_enabled && item.reason}<p class="muted">{item.reason}</p>{/if}
       {#if lastNote}<p class="muted">Last week: {lastNote}</p>{/if}
-      <ExerciseInfo name={exercise.name} {...exercise.library} />
+      <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
 
       <div class="spread"><span class="muted">How hard was it?</span><span class="muted">RPE</span></div>
       <div class="chips" role="group" aria-label="RPE">
@@ -120,7 +121,7 @@
         {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add note' : 'Numbers & note'}</button>{/if}
         <button class="link" onclick={skip}>Skip</button>
         {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
-        {#if exercise.library_id}
+        {#if exercise.library_id && !isRecommended(exercise)}
           <button class="link edit-ex" aria-label={`Edit ${exercise.name}`} title="Edit exercise"
             onclick={() => (location.hash = `/exercise/${exercise.library_id}`)}><Icon name="pencil" size={18} /></button>
         {/if}

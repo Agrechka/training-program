@@ -1,7 +1,7 @@
 -- pgTAP: exercise library, search, images.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(30);
 
 -- Ignore whatever is already in the local database (rolled back at the end).
 update public.profiles set visibility = 'private';
@@ -67,6 +67,8 @@ select is((select count(*)::int from public.search_exercises('heavy banana')), 0
 select is((select name || ':' || icon from public.search_exercises('pull strength')), 'Heavy pull-ups:weighted-pull-up', 'search matches what an exercise trains');
 select is((select count(*)::int from public.search_exercises('secret')), 0, 'private descriptions are not searchable');
 select is((select count(*)::int from public.search_exercises('100%')), 1, 'wildcard characters are plain text');
+select is((select count(*)::int from public.search_exercises('', array['weighted-pullup|REPS|'])), 2, 'recommended exercises can be left out');
+select is((select count(*)::int from public.search_exercises('heavy', array['weighted-pullup|HANG|half_crimp'])), 1, 'but only the exact same exercise');
 select is((select climbers from public.search_exercises('heavy')), 1, 'the climber count leaves out private people');
 select is((select count(*)::int from storage.objects where bucket_id = 'exercise-images'), 1, 'Carol sees Alice''s image, not Bob''s');
 

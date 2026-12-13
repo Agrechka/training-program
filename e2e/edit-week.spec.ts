@@ -52,19 +52,18 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card('Wrist curls').locator('button.body > span').first()).toHaveAttribute('style', /--red/);
   await page.screenshot({ path: 'test-results/e-card.png' });
-  // So can one that was already there.
+  // Recommended ones stay as they are.
   await card('Weighted pull-ups').locator('button.body').click();
-  await page.getByRole('button', { name: 'Edit Weighted pull-ups' }).click();
-  await page.getByLabel('Name').fill('Heavy weighted pull-ups');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card('Heavy weighted pull-ups')).toContainText('+22kg'); // typed numbers stay
+  await expect(card('Weighted pull-ups').getByText('Suggest next week’s target')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit Weighted pull-ups' })).toHaveCount(0);
+  await expect(card('Weighted pull-ups')).toContainText('+22kg'); // typed numbers stay
   await page.getByRole('button', { name: 'Save this week' }).click();
 
   // 12 − 3 limit + 1 mobility + campus + wrist curls
   await expect(page.getByText('1/12 done')).toBeVisible();
   await expect(card('Limit bouldering')).toHaveCount(0);
   await expect(card('Mobility')).toHaveCount(3);
-  await expect(card('Heavy weighted pull-ups')).toContainText('+22kg');
+  await expect(card('Weighted pull-ups')).toContainText('+22kg');
   await card('Campus ladders').locator('button.body').click();
   await expect(card('Campus ladders').getByText(/RPE 8 · 4 sets of 1 ladder/)).toBeVisible();
 

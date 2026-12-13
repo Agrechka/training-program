@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { CatalogExercise } from 'coach-core';
-  import { isSame, matches, searchCatalog, searchExercises, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
+  import { inMyList, isSame, matches, searchCatalog, searchExercises, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import Icon from './Icon.svelte';
 
@@ -36,9 +36,9 @@
     return () => clearTimeout(timer);
   });
 
-  const own = $derived(mine.filter((e) => matches(q, e)));
-  const recommended = $derived(searchCatalog(q).filter((e) => !mine.some((m) => isSame(m, e))));
-  const others = $derived(found.filter((e) => !e.mine && !recommended.some((r) => isSame(r, e))));
+  const own = $derived(mine.filter((e) => inMyList(e) && matches(q, e)));
+  const recommended = $derived(searchCatalog(q).filter((e) => !mine.some((m) => m.saved && isSame(m, e))));
+  const others = $derived(found.filter((e) => !e.mine));
 </script>
 
 {#snippet hit(p: Pick, sub: string)}

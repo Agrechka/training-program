@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { endBlock, signUpWithBlock, sql } from './helpers.ts';
+import { endBlock, signUp, signUpWithBlock, sql } from './helpers.ts';
 
 test('describe an exercise with an image, find and copy a friend’s, use it in a block', async ({ browser }) => {
   const t = Date.now();
@@ -15,10 +15,10 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await shot(alice, 'week');
 
   // Alice gives an exercise of her block an icon, a colour, a focus, a description and an image.
-  const card = alice.locator('.card', { hasText: 'Weighted pull-ups' });
+  const card = alice.locator('.card', { hasText: 'Rope climbing' });
   await card.locator('button.body').click();
   await shot(alice, 'week-open');
-  await card.getByRole('button', { name: 'Edit Weighted pull-ups' }).click();
+  await card.getByRole('button', { name: 'Edit Rope climbing' }).click();
   await alice.getByRole('button', { name: 'Choose icon' }).click();
   await expect(alice.getByRole('group', { name: 'Icons' }).getByRole('button')).toHaveCount(40);
   await alice.getByRole('button', { name: 'One-arm pull-up', exact: true }).click();
@@ -27,11 +27,11 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await alice.getByRole('button', { name: 'Pull', exact: true }).click();
   await alice.getByLabel('Description').fill(`Pause at the top ${t}`);
   await alice.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await alice.screenshot() });
-  await expect(alice.getByAltText('How to do Weighted pull-ups')).toBeVisible();
+  await expect(alice.getByAltText('How to do Rope climbing')).toBeVisible();
   await alice.getByRole('button', { name: 'Save', exact: true }).click();
   await card.locator('button.body').click();
   await expect(card.getByText(`Pause at the top ${t}`)).toBeVisible();
-  await expect(card.getByAltText('How to do Weighted pull-ups')).toBeVisible();
+  await expect(card.getByAltText('How to do Rope climbing')).toBeVisible();
   expect(sql(`select icon, color, focus from public.exercise_library where description = 'Pause at the top ${t}'`)).toBe('one-arm-pull-up|red|{pull}');
 
   // And creates one that isn't in a block; icon and focus are optional.
@@ -56,7 +56,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   // He finds Alice's, copies it, and keeps it after she goes private.
   await bob.getByLabel('Search exercises').fill(`pause ${t}`);
   await expect(bob.locator('.card')).toHaveCount(1);
-  await expect(bob.locator('.card', { hasText: 'Weighted pull-ups' }).getByLabel('In my exercises')).toBeVisible();
+  await expect(bob.locator('.card', { hasText: 'Rope climbing' }).getByLabel('In my exercises')).toBeVisible();
   await bob.getByLabel('Search exercises').fill(`dragonflag ${t}`);
   await expect(bob.locator('.card')).toHaveCount(1);
   const hit = bob.locator('.card', { hasText: `Dragon flag ${t}` });
@@ -114,4 +114,45 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await expect(bob.getByRole('button', { name: '+ New exercise' })).toBeVisible();
   await expect(used).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('my exercises start empty, and recommended ones are kept or turned into my own', async ({ page }) => {
+  const t = Date.now();
+  await signUp(page, `own+${t}@example.com`);
+  await page.getByRole('button', { name: 'Exercises' }).click();
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/x-empty.png' });
+
+  // An exercise my blocks use isn't mine because of that.
+  sql(`insert into public.exercise_library (user_id, name, movement_key, type, description)
+    select id, 'Weighted pull-ups', 'weighted-pullup', 'REPS', 'typo' from auth.users where email = 'own+${t}@example.com'`);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Find exercises to add' }).click();
+  const pulls = page.locator('.card', { has: page.getByText('Weighted pull-ups', { exact: true }) });
+  await pulls.getByRole('button', { name: 'Add Weighted pull-ups to my exercises' }).click();
+  await expect(pulls.getByLabel('In my exercises')).toBeVisible();
+  await page.getByRole('button', { name: 'My exercises', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Saved from recommended' })).toBeVisible();
+  await pulls.locator('button.body').click();
+  await expect(pulls.getByText(/RPE 9/)).toBeVisible();
+  await expect(page.getByText('typo')).toHaveCount(0);
+
+  // My own version needs its own name.
+  await pulls.getByRole('button', { name: 'Make my own version' }).click();
+  await expect(page.getByLabel('Name')).toHaveValue('My weighted pull-ups');
+  await page.getByLabel('Name').fill('weighted Pull-ups');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('is a recommended exercise')).toBeVisible();
+  await page.getByLabel('Name').fill('Asymmetric pull-ups');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Made by me' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/x-mine.png' });
+
+  await pulls.locator('button.body').click();
+  await page.screenshot({ path: 'test-results/x-open.png' });
+  await pulls.getByRole('button', { name: 'Remove from my exercises' }).click();
+  await expect(pulls).toHaveCount(0);
+  await expect(page.getByText('Asymmetric pull-ups')).toBeVisible();
 });

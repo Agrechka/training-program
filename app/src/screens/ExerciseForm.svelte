@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { FOCUS, FOCUS_LABEL, type ExType, type Focus } from 'coach-core';
+  import { CATALOG, FOCUS, FOCUS_LABEL, type ExType, type Focus } from 'coach-core';
   import { EXERCISE_ICONS } from '../lib/icons.ts';
   import { COLORS, lookOf } from '../lib/look.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -10,6 +10,8 @@
   let { id, name = '', onsaved, oncancel }: {
     id: string; name?: string; onsaved?: (e: LibraryExercise) => void; oncancel?: () => void;
   } = $props();
+  /** 'new/<recommended exercise>': my own version of it. */
+  const from = $derived(id.startsWith('new/') ? CATALOG.find((c) => c.id === id.slice(4)) : undefined);
   const close = () => (oncancel ? oncancel() : history.back());
   let old = $state<LibraryExercise | null>(null);
   let d = $state<Draft>({ name: '', type: 'REPS', discipline: null, grip: null, description: '', icon: null, color: null, focus: [] });
@@ -26,6 +28,7 @@
   onMount(async () => {
     try {
       if (id === 'new') d.name = name;
+      else if (from) d = { name: `My ${from.name.charAt(0).toLowerCase()}${from.name.slice(1)}`, type: from.type, discipline: from.discipline, grip: from.grip, description: from.description, icon: from.icon, color: from.color, focus: [...from.focus] };
       else {
         old = await myExercise(id);
         if (!old) throw new Error('This exercise isn’t in your list any more.');
@@ -96,7 +99,7 @@
 </script>
 
 <button class="link" onclick={close}>‹ Back</button>
-<h1>{id === 'new' ? 'New exercise' : 'Edit exercise'}</h1>
+<h1>{id === 'new' ? 'New exercise' : from ? 'My own version' : 'Edit exercise'}</h1>
 {#if loaded}
   <div class="head">
     <button class="tile" aria-label="Choose icon" aria-expanded={picking} onclick={() => (picking = !picking)}>
@@ -155,7 +158,7 @@
     <input id="ex-image" type="file" accept="image/*" onchange={pick} />
     {#if preview}<button class="link" onclick={() => { image = null; show(null); }}>Remove image</button>{/if}
   </div>
-  <p class="muted">With a public profile, other climbers can find and copy this.</p>
+  <p class="muted">Friends can find and copy this, and everyone if your profile is public.</p>
 
   <div class="row">
     <button class="primary" disabled={busy} onclick={save}>Save</button>
