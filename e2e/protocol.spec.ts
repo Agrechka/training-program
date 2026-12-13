@@ -56,8 +56,20 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await expect(page.getByLabel('Name')).toHaveValue('Finger rolls');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('[data-ex]').last()).toContainText('Finger rolls');
-  await page.getByRole('button', { name: 'Swap extras' }).click();
-  await expect.poll(async () => JSON.stringify(await names())).not.toBe(JSON.stringify([...first, 'Finger rolls']));
+  // Each exercise with alternatives can be swapped on its own; main ones can't.
+  await expect(page.getByRole('button', { name: 'Swap Weighted pull-ups for another' })).toHaveCount(0);
+  const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges'];
+  const at = first.findIndex((n) => LEGS.includes(n));
+  await page.getByRole('button', { name: `Swap ${first[at]} for another` }).click();
+  const next = LEGS[(LEGS.indexOf(first[at]) + 1) % LEGS.length];
+  await expect.poll(names).toEqual([...first.map((n, i) => (i === at ? next : n)), 'Finger rolls']);
+  await page.getByRole('button', { name: `Swap ${next} for another` }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/p-swap.png' });
+  await slider.fill('2');
+  await expect.poll(climbs).toBe(1); // sport climbing was removed
+  expect(await names()).toContain(next); // the slider keeps it
+  await slider.fill('3');
+  await expect.poll(climbs).toBe(2);
   const second = await names();
   expect(second).toContain('Finger rolls');
   expect(second).toHaveLength(first.length + 1);

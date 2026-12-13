@@ -289,6 +289,83 @@ export const CATALOG: CatalogExercise[] = [
     description:
       'RPE 8 · 3 sets of 5 reps\nRest 2 min between sets.\n\nStart with the dumbbells in front of your face, palms towards you. Press up while turning your palms forward.\n\nThe kg is the weight of one dumbbell.',
   },
+  {
+    id: 'finger-curl', short: 'Roll a heavy weight up with your fingers.',
+    name: 'Finger curls on an edge', movement_key: 'finger-curl', type: 'REPS', grip: null, discipline: null,
+    focus: ['fingers', 'strength'], icon: 'fingerboard', color: 'green', rpe: 8, target: { sets: 4, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 4 sets of 5 reps\nRest 3 min between sets.\n\nHang a weight from a 20 mm edge and hold it with both hands, arms and back straight. Let the fingers open slowly, then curl them back to a half crimp. Only the fingers move.\n\nOnly with healthy fingers, not the day after hard hangs.\nThe kg is the weight you lift.',
+  },
+  {
+    id: 'intervals-30-30', short: 'Climb hard for 30 s, rest 30 s, six times.',
+    name: '30/30 intervals', movement_key: 'climbing-intervals-30-30', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['power_endurance'], icon: 'stopwatch', color: 'red', rpe: 9, target: {}, coach: false,
+    description:
+      'RPE 9 · 2 sets of 6 intervals\nClimb hard for 30 s, rest 30 s. Rest 5–10 min between sets.\n\nOn a steep wall or board, with moves you can keep up until the last interval. Change holds as you tire, not your technique.\n\nToo easy? Add a set, up to 4.',
+  },
+  {
+    id: 'on-the-minute', short: 'A new problem every minute, for 10 min.',
+    name: 'Boulders on the minute', movement_key: 'boulders-on-the-minute', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['power_endurance'], icon: 'stopwatch', color: 'yellow', rpe: 8, target: {}, coach: false,
+    description:
+      'RPE 8 · 10 problems in 10 min\nStart a new problem every minute. Rest only until the next minute starts.\n\nShort problems, 2–4 grades below your max. Falling? Choose an easier one and keep going.',
+  },
+  {
+    id: 'campus-sprint', short: 'Race up the rungs, again and again.',
+    name: 'Campus sprints', movement_key: 'campus-sprint', type: 'REPS', grip: null, discipline: null,
+    focus: ['power_endurance', 'power'], icon: 'campus', color: 'yellow', rpe: 8, target: { sets: 5, reps: 1 }, coach: false,
+    description:
+      'RPE 8 · 5 sets of 1 sprint\nRest 30 s between sets.\n\nHand over hand to the top without feet, in 3–8 s. Shoulders engaged all the way.\n\nOnly when fresh, with healthy fingers and elbows. Stop when you don\'t reach the top or your shoulders shrug up.\nToo easy? Add a sprint, up to 10.',
+  },
+  {
+    id: 'archer-pull-up', short: 'Pull to one hand while the other arm stays straight.',
+    name: 'Archer pull-ups', movement_key: 'archer-pull-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'one-arm-pull-up', color: 'blue', rpe: 8, target: { sets: 3, reps: 3 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 3 reps per side\nRest 3 min between sets.\n\nWide grip, on a bar or rings. Pull up to one hand while the other arm stays straight and helps as little as possible. Lower slowly.',
+  },
+  {
+    id: 'one-arm-shrug', short: 'Small pull on one straight arm, for shoulders.',
+    name: 'One-arm scapular shrugs', movement_key: 'one-arm-scapular-shrug', type: 'REPS', grip: null, discipline: null,
+    focus: ['pull', 'strength'], icon: 'hang', color: 'yellow', rpe: 7, target: { sets: 3, reps: 5 }, coach: false,
+    description:
+      'RPE 7 · 3 sets of 5 reps per arm\nRest 2 min between sets.\n\nHang from a bar on one straight arm. Pull the shoulder blade down and back, hold for 1 s, then lower with control.\n\nToo hard? Use a band, or keep a foot on a chair.',
+  },
+  {
+    id: 'external-rotation', short: 'Light turning lift for healthy shoulders.',
+    name: 'Shoulder external rotations', movement_key: 'shoulder-external-rotation', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'general'], icon: 'weight', color: 'green', rpe: 6, target: { sets: 1, reps: 20 }, coach: false,
+    description:
+      'RPE 6 · 1 set of 20 reps per side\n\nLie on your side, elbow bent at 90° and resting on your ribs. Slowly turn the forearm up with a light dumbbell, 1–2 kg. Lower slowly.\n\nKeep it light: never more than about 4 kg.',
+  },
+  {
+    id: 'reverse-wrist-curl', short: 'Lift the back of your hand, for healthy elbows.',
+    name: 'Reverse wrist curls', movement_key: 'reverse-wrist-curl', type: 'REPS', grip: null, discipline: null,
+    focus: ['general'], icon: 'hand-grab', color: 'yellow', rpe: 6, target: { sets: 3, reps: 20 }, coach: false,
+    description:
+      'RPE 6 · 3 sets of 20 reps per arm\nRest 1 min between sets.\n\nForearm on your knee or a bench, palm down. Lift the back of your hand with a light dumbbell, from straight to fully up. Lower slowly.\n\nOne set can be part of your warm-up.',
+  },
+  {
+    id: 'push-up', short: 'Classic push-ups, to balance the pulling.',
+    name: 'Push-ups', movement_key: 'push-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'general'], icon: 'push-up', color: 'green', rpe: 7, target: { sets: 2, reps: 20 }, coach: false,
+    description:
+      'RPE 7 · 2 sets of 20 reps\nRest 2 min between sets.\n\nBody straight from heels to shoulders, elbows close to the body.\n\nToo easy? Hands closer together, or on rings.',
+  },
+  {
+    id: 'hamstring-bridge', short: 'Lift your hips on one heel, for heel hooks.',
+    name: 'Single-leg hamstring bridges', movement_key: 'single-leg-hamstring-bridge', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'strength'], icon: 'exercise-ball', color: 'green', rpe: 8, target: { sets: 3, reps: 8 }, coach: false,
+    description:
+      'RPE 8 · 3 sets of 8 reps per leg\nRest 2 min between sets.\n\nOn your back, one heel on a box or chair, the leg almost straight. Push the heel down, lift your hips, then lower slowly.\n\nToo easy? Put your heel on a slider or hold a weight on your hips.',
+  },
+  {
+    id: 'hollow-hold', short: 'Hold your body tight and slightly curved.',
+    name: 'Hollow body holds', movement_key: 'hollow-body-hold', type: 'TIMED', grip: null, discipline: null,
+    focus: ['core', 'general'], icon: 'plank', color: 'green', rpe: 7, target: { sets: 3, seconds: 30 }, coach: false,
+    description:
+      'RPE 7 · 3 sets of 30 s\nRest 1 min between sets.\n\nOn your back, arms overhead, shoulders and legs just off the floor. Press your lower back into the floor the whole time.\n\nToo hard? Bend your knees or lift your legs higher.',
+  },
 ];
 
 export const catalogById = (id: string): CatalogExercise => {

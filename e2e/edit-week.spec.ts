@@ -69,7 +69,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
 
   // The next week carries the changes on, and the protocol itself is untouched.
   await page.getByRole('button', { name: 'Finish week' }).click();
-  await expect(card('Wrist curls')).toBeVisible();
+  await expect(card('Wrist curls').last()).toContainText('this week');
   await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of 4')).toBeVisible();

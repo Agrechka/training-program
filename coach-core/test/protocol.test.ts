@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProtocol, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, type Climbing, type Theme } from '../src/index.ts';
+import { buildProtocol, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, swapFor, type Climbing, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
 const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
@@ -69,6 +69,29 @@ describe('protocols', () => {
       expect(ids(buildProtocol('strength', 'both', { sessions: 2, keep: before }))).toEqual(expect.arrayContaining(before));
       for (const id of ids(buildProtocol('strength', 'both', { sessions: 4, keep: before }))) expect(before).toContain(id);
     }
+  });
+  it('swapping goes through every exercise of the same kind and comes back', () => {
+    const round = (t: Theme, id: string, others: string[] = []) => {
+      const seen = [id];
+      for (let next = swapFor(t, id, [id, ...others]); next && next.exercise.id !== id; next = swapFor(t, next.exercise.id, [next.exercise.id, ...others])) {
+        expect(seen.length).toBeLessThan(20);
+        seen.push(next.exercise.id);
+      }
+      return seen;
+    };
+    expect(round('strength', 'pistol-squat')).toHaveLength(4);
+    expect(round('strength', 'pistol-squat', ['hamstring-curl'])).not.toContain('hamstring-curl'); // never twice in a block
+    expect(round('power_endurance', 'bouldering-4x4')).toEqual(['bouldering-4x4', 'intervals-30-30', 'on-the-minute']);
+    expect(swapFor('power', 'half-crimp-hang', [])!.target.sets).toBe(2); // the phase's own volume
+    for (const main of ['weighted-pull-up', 'limit-bouldering', 'repeaters', 'mobility']) expect(swapFor('strength', main, [main])).toBeNull();
+  });
+  it('changing the sessions keeps what was swapped in', () => {
+    const ids = (keep: string[], sessions: number) => buildProtocol('strength', 'both', { sessions, keep }).map((e) => e.exercise.id);
+    const hangs = ids(['half-crimp-hang', 'finger-curl'], 2);
+    expect(hangs).toContain('finger-curl');
+    expect(hangs).toContain('half-crimp-hang');
+    expect(hangs).not.toContain('open-hand-hang');
+    expect(buildProtocol('power_endurance', 'bouldering', { sessions: 1, keep: ['on-the-minute'] }).map((e) => e.exercise.id)).toContain('on-the-minute');
   });
   it('avoids what the last block had, when there is a choice', () => {
     const last = ['pistol-squat', 'leg-raise', 'lock-off', 'weighted-pull-up'];

@@ -22,7 +22,7 @@ describe('catalog', () => {
     expect(e.description.length).toBeLessThanOrEqual(2000);
     expect(e.description).toContain(`RPE ${e.rpe}`);
     if (e.target.sets && e.target.seconds) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.seconds} s`);
-    else if (e.target.sets) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.reps_per_set ?? e.target.reps}`);
+    else if (e.target.sets) expect(e.description).toContain(`${e.target.sets} set${e.target.sets > 1 ? 's' : ''} of ${e.target.reps_per_set ?? e.target.reps}`);
     if (e.target.on_s) expect(e.description).toContain(`${e.target.on_s} s each`);
     if (e.target.off_s) expect(e.description).toContain(`Rest ${e.target.off_s >= 60 ? `${e.target.off_s / 60} min` : `${e.target.off_s} s`}`);
   });

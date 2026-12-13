@@ -1,7 +1,8 @@
 // Ready-made blocks for advanced and elite climbers, by phase, climbing style and how many times a
 // week you climb: the more climbing, the fewer exercises.
 // Main exercises are fixed so they can progress week to week. Extras (slots with several options)
-// are drawn at random when the block is created, preferring what the last block didn't have.
+// are drawn at random when the block is created, preferring what the last block didn't have, and can
+// be swapped one by one.
 // Within a block the exercises never change.
 
 import { catalogById, type CatalogExercise } from './catalog.ts';
@@ -31,12 +32,18 @@ const HANGS = ['half-crimp-hang', 'open-hand-hang'];
 const CORE = ['body-saw', 'leg-raise', 'front-lever'];
 const PUSH = ['ring-dip', 'arnold-press'];
 const CAMPUS = ['campus-ladder', 'campus-touch'];
-const LEGS = ['pistol-squat', 'single-leg-deadlift', 'hamstring-curl'];
-const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock-off', 'lower-and-hold', 'typewriter'];
+const LEGS = ['pistol-squat', 'single-leg-deadlift', 'hamstring-curl', 'hamstring-bridge'];
+const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock-off', 'lower-and-hold', 'typewriter', 'archer-pull-up'];
 
-const SHOULDERS = ['inverted-row', 'scapular-pull-up'];
+/** Small exercises that keep shoulders and elbows healthy. */
+const SHOULDERS = ['inverted-row', 'scapular-pull-up', 'one-arm-shrug', 'external-rotation', 'reverse-wrist-curl'];
 
 const V = 'volume-bouldering', L = 'limit-bouldering', H = 'limit-routes', X4 = 'bouldering-4x4', P = 'boulder-project';
+/** Never drawn, but someone can swap one for another. */
+const SWAPS = [
+  ['half-crimp-hang', 'open-hand-hang', 'finger-curl', 'block-pull', 'pinch-lift'],
+  [X4, 'intervals-30-30', 'on-the-minute'],
+];
 const E = 'sport-session', B2B = 'back-to-back-routes', R = 'route-project';
 
 interface Phase {
@@ -60,7 +67,7 @@ export const PHASES: Record<Theme, Phase> = {
     before: [slot(4, 'repeaters', 1, { sets: 2 })],
     climbing: { bouldering: [V, V, V, V, V], sport: [E, V, E, V, E], both: [V, E, V, E, V] },
     after: [
-      slot(5, 'weighted-pull-up', 1, { sets: 3, reps: 5 }), slot(4, PUSH), slot(3, LEGS), slot(5, CORE), slot(3, CORE),
+      slot(5, 'weighted-pull-up', 1, { sets: 3, reps: 5 }), slot(4, [...PUSH, 'push-up']), slot(3, LEGS), slot(5, [...CORE, 'hollow-hold']), slot(3, CORE),
       slot(2, SHOULDERS), slot(2, LEGS), slot(3, 'easy-run'), slot(5, 'mobility', 2),
     ],
   },
@@ -131,6 +138,24 @@ export interface ProtocolOptions {
   random?: () => number;
 }
 
+const swapsOf = (id: string) => SWAPS.find((g) => g.includes(id)) ?? [];
+
+/**
+ * What to put in place of an exercise when someone taps swap: the next of its kind that isn't in the
+ * block yet, round and round. Null for the main exercises, which stay so they can progress.
+ */
+export function swapFor(theme: Theme, id: string, inBlock: Iterable<string>): { exercise: CatalogExercise; target: Values } | null {
+  const phase = PHASES[theme];
+  const used = new Set(inBlock);
+  const its = [...phase.before, ...phase.after].find((s) => s.of.includes(id) || s.of.some((o) => swapsOf(o).includes(id)));
+  const all = [...new Set([...(its?.of.includes(id) ? its.of : []), ...swapsOf(id)])];
+  const i = all.indexOf(id);
+  const next = [...all.slice(i + 1), ...all.slice(0, Math.max(i, 0))].find((o) => !used.has(o));
+  if (i < 0 || !next) return null;
+  const exercise = catalogById(next);
+  return { exercise, target: { ...exercise.target, ...its?.target } };
+}
+
 export function buildProtocol(theme: Theme, climbing: Climbing, o: ProtocolOptions = {}): ProtocolExercise[] {
   const n = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, Math.round(o.sessions ?? CLIMB_DEFAULT)));
   const keep = new Set(o.keep);
@@ -142,9 +167,12 @@ export function buildProtocol(theme: Theme, climbing: Climbing, o: ProtocolOptio
   const climbs = [...new Set(sessions)].map((id) => slot(CLIMB_MAX, id, sessions.filter((s) => s === id).length));
 
   const used = new Set<string>();
-  return [...phase.before, ...climbs, ...phase.after].filter((s) => n <= s.upTo).map(({ of, x, target }) => {
+  const slots = [...phase.before, ...climbs, ...phase.after].filter((s) => n <= s.upTo);
+  const planned = new Set(slots.flatMap((s) => s.of));
+  return slots.map(({ of, x, target }) => {
     const free = of.filter((id) => !used.has(id));
-    const pool = [free.filter((id) => keep.has(id)), free.filter((id) => !avoid.has(id)), free].find((p) => p.length)!;
+    const swapped = of.flatMap(swapsOf).filter((id) => keep.has(id) && !planned.has(id) && !used.has(id));
+    const pool = [free.filter((id) => keep.has(id)), swapped, free.filter((id) => !avoid.has(id)), free].find((p) => p.length)!;
     const exercise = catalogById(pool[Math.floor(random() * pool.length)]);
     used.add(exercise.id);
     return { exercise, sessions_per_week: x, target: { ...exercise.target, ...target }, extra: of.length > 1 };

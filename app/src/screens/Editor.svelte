@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
     type ExType, type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -34,7 +34,6 @@
   let climbs = $state(CLIMB_DEFAULT); // climbing sessions a week
   // Exercises the protocol put there: it may replace them. What I added myself stays.
   let drawn: string[] = [];
-  let extras = $state<string[]>([]); // those drawn at random
   // Within one phase: what I removed doesn't come back, and typed weights are remembered.
   let filled = '';
   let removed = new Set<string>();
@@ -102,10 +101,10 @@
 
   let run = 0;
   /**
-   * Fills in the protocol. 'new': another phase or style; 'shuffle': other extras;
+   * Fills in the protocol. 'new': another phase or style;
    * 'adjust': only the number of climbing sessions changed, so everything that can stays.
    */
-  async function fill(why: 'new' | 'shuffle' | 'adjust') {
+  async function fill(why: 'new' | 'adjust') {
     if (!cycle || own) return;
     const { climbing } = cycle;
     const n = ++run;
@@ -134,7 +133,6 @@
       }
       const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((x) => idOf(x) === idOf(e)));
       drawn = next.map(idOf);
-      extras = plan.filter((p) => p.extra).map((p) => idOf(p.exercise));
       exercises = [...next, ...added];
       filled = phase;
     } catch (e) {
@@ -142,6 +140,24 @@
     }
     if (n === run) busy = false;
   }
+
+  function swapOf(ex: NewExercise) {
+    const c = catalogOf(ex);
+    return c ? swapFor(theme, c.id, exercises.flatMap((e) => catalogOf(e)?.id ?? [])) : null;
+  }
+  /** Another exercise of the same kind, in the same place and as often. */
+  const swap = (ex: NewExercise) => attempt(async () => {
+    const to = swapOf(ex);
+    if (!to) return;
+    typed.set(idOf(ex), $state.snapshot(ex.target) as Values);
+    const [next] = await protocolExercises([{ ...to, sessions_per_week: ex.sessions_per_week }], $state.snapshot(library) as LibraryExercise[]);
+    const before = typed.get(idOf(next));
+    if (before) next.target = { ...before };
+    removed.delete(idOf(next));
+    drawn = drawn.map((id) => (id === idOf(ex) ? idOf(next) : id));
+    const i = exercises.indexOf(ex);
+    if (i >= 0) exercises[i] = next;
+  });
 
   async function attempt(f: () => Promise<void>) {
     error = '';
@@ -280,9 +296,10 @@
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, !week && extras.includes(idOf(ex)) ? 'extra' : ''].filter(Boolean).join(' · ')}</span>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
+        {#if !week && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
         <button class="icon" onclick={() => remove(ex)} aria-label={`Remove ${ex.name}`}>✕</button>
       </div>
       {#if removing === ex}
@@ -361,8 +378,7 @@
 
   <div class="spread">
     <h2>Exercises</h2>
-    {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>
-    {:else}<button disabled={busy} onclick={() => fill('shuffle')}>Swap extras</button>{/if}
+    {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>{/if}
   </div>
   {@render list()}
   {#if !own}
