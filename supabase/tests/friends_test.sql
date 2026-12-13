@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(52);
+select plan(57);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -37,6 +37,7 @@ select is((select string_agg(name || ':' || relation, ',') from public.search_pe
 select is((select count(*)::int from public.search_people('%%')), 0, 'wildcards are plain text');
 select is((select count(*)::int from public.achievements), 1, 'Bob sees only public Carol''s achievement');
 select is((select count(*)::int from public.feed), 0, 'but she isn''t in his activity: not a friend');
+select is((select count(*)::int from public.activity()), 0, 'nor in the fast one');
 select is((select visible from public.person(pg_temp.alice())), false, 'Alice''s profile is private');
 select is(public.ask_friend(pg_temp.alice()), 'asked', 'Bob asks');
 select is(public.ask_friend(pg_temp.alice()), 'asked', 'twice is fine');
@@ -53,6 +54,7 @@ select is((select string_agg(name || ':' || relation, ',') from public.my_people
 select is(public.accept_friend(pg_temp.bob()), 'friend', 'and accepts');
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select is((select string_agg(title, ',') from public.feed), 'Alice send', 'now Alice is in Bob''s activity, though private');
+select is((select string_agg(title, ',') from public.activity()), 'Alice send', 'the fast one agrees');
 select is((select count(*)::int from public.pauses), 0, 'but not why she paused');
 select lives_ok($$ insert into public.comments (achievement_id, body) select id, 'Wow' from public.achievements where name = 'Alice send' $$, 'and he can comment');
 select lives_ok($$ insert into public.comments (achievement_id, body) select id, 'Nice' from public.achievements where name = 'Carol send' $$, 'also on a public profile');
@@ -78,6 +80,7 @@ select is((select string_agg(name || ':' || relation, ',') from public.my_people
 update public.profiles set visibility = 'public' where id = pg_temp.alice();
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select is((select string_agg(name, ',') from public.achievements), 'Carol send', 'Bob doesn''t see her, even public');
+select is((select count(*)::int from public.activity()), 0, 'nor in his activity');
 select is((select string_agg(body, ',') from public.comments), 'Nice', 'nor her comments elsewhere; his own stay');
 select is((select count(*)::int from public.search_people('zalice')) + (select count(*)::int from public.person(pg_temp.alice()))
   + (select count(*)::int from public.my_people()), 0, 'she doesn''t exist for him');
@@ -104,9 +107,11 @@ select is((select count(*)::int from public.friendships where accepted and reque
   (pg_temp.alice(), pg_temp.bob(), '44444444-4444-4444-4444-444444444444', '55555555-5555-5555-5555-555555555555')), 4, 'everyone is the founder''s friend, new people too');
 select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
 select is((select string_agg(title, ',') from public.feed), 'Carol send', 'and sees their activity');
+select is((select string_agg(title, ',') from public.activity()), 'Carol send', 'here too');
 select is(public.remove_friend(pg_temp.carol()), 'none', 'anyone can remove the founder');
 set local role anon;
 select throws_ok($$ select * from public.search_people('zalice') $$, '42501', null, 'signed-out visitors can''t search');
+select throws_ok($$ select * from public.activity() $$, '42501', null, 'or read activity');
 
 -- ---- Unique names, and the welcome
 reset role;

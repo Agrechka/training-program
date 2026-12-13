@@ -47,10 +47,10 @@ export interface FeedItem {
 
 /** What my friends did, most recent first. My own training is in My week. */
 export async function feed(limit = 60): Promise<FeedItem[]> {
-  const { data, error } = await supabase.from('feed').select('*').neq('user_id', await me()).order('at', { ascending: false }).limit(limit);
+  const { data, error } = await supabase.rpc('activity', { n: limit });
   if (error) throw error;
-  return (data ?? []).map((r) => ({
-    ...(r as FeedItem), actual: readValues(r, 'actual_'), target: readValues(r, 'target_'),
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    ...(r as unknown as FeedItem), actual: readValues(r, 'actual_'), target: readValues(r, 'target_'),
   }));
 }
 
