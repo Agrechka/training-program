@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { befriend, signUpWithBlock, sql } from './helpers.ts';
+import { befriend, signUp, signUpWithBlock, sql } from './helpers.ts';
 
 test('download my data, then delete my account', async ({ browser }) => {
   const t = Date.now();
@@ -57,4 +57,18 @@ test('download my data, then delete my account', async ({ browser }) => {
   await expect(other.getByRole('heading', { name: 'My friends' })).toBeVisible();
   await expect(other.getByText(`Gone ${t}`)).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('people can report a problem or write, also when they can’t log in', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Trouble logging in?' })).toHaveAttribute('href', /^mailto:.*login/);
+  await page.screenshot({ path: 'test-results/h-login.png' });
+  await signUp(page, `help+${Date.now()}@example.com`);
+  await page.goto('/#/profile');
+  const help = page.getByLabel('Help and contact');
+  await expect(help.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', /^mailto:.*problem.*App%20version/);
+  await expect(help.getByRole('link', { name: 'Send Asya a message' })).toHaveAttribute('href', /^mailto:/);
+  await expect(help.getByRole('link', { name: 'Support GetStrong' })).toHaveCount(0); // until there is a donation page
+  await help.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/h-contact.png' });
 });

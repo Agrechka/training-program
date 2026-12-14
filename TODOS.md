@@ -18,7 +18,8 @@ Decided by the owner on 2026-12-13: no consent step and no separate health conse
 - A small line under the note field: "No need to share medical details".
 - Delete people who asked to be erased from the backups too.
 - ✅ Download my data. ✅ Delete my account.
-- **Owner:** choose the contact address and how long backups are kept. Before opening to the public, have someone qualified check the page, the choice to skip consent, and whether a minimum age is needed.
+- ✅ Contact address, "Report a problem" and "Send Asya a message" in Profile, "Trouble logging in?" on the login screen. They open an email with a fixed subject; nothing is stored in the app.
+- **Owner:** choose how long backups are kept. Before opening to the public, have someone qualified check the page, the choice to skip consent, and whether a minimum age is needed.
 
 ### 2. From invited people to anyone
 Today `before_user_created_hook` refuses any email that isn't in `allowed_emails`.
@@ -35,7 +36,8 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - Terms of use: training advice is not medical advice, at your own risk.
 - ✅ Blocking. ✅ Unique names (but look-alike spellings are still possible).
 
-## Donations (idea)
+## Donations
+- ✅ The button is ready in Profile, hidden until `DONATE_URL` in `app/src/lib/contact.ts` has a link.
 - A discreet "Support GetStrong" link at the bottom of Profile, opening an outside page. The app never handles card details.
 - Keep it a gift: nothing in the app is unlocked by it, otherwise it becomes a sale with other rules.
 - **Owner:** choose a service (for example Ko-fi, Buy Me a Coffee, PayPal or GitHub Sponsors; compare fees and what they show donors about you), create the account, and check how donations are taxed. Then it's a small change: one link.

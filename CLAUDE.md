@@ -10,7 +10,7 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 
 ## Rules
 
-- **This repository is public.** No emails, names of users, keys or backups in files or commits.
+- **This repository is public.** No emails, names of users, keys or backups in files or commits. One exception: the public contact address on our own domain (`app/src/lib/contact.ts`).
 - **Never mention an outside coach or coaching brand** in the app, prompts, texts or code. Principles are in our own words.
 - **Ask before changing the live database or pushing to `main`.** Pushing publishes the app. A yes covers only what the question named.
 - **Back up the live data first** if an update removes or rewrites anything.

@@ -1,6 +1,6 @@
 {
-  "name": "Training log",
-  "short_name": "Training",
+  "name": "GetStrong",
+  "short_name": "GetStrong",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

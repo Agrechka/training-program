@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loginHelpLink } from '../lib/contact.ts';
   import { supabase } from '../lib/data.svelte.ts';
 
   let email = $state('');
@@ -29,7 +30,7 @@
   }
 </script>
 
-<h1>Training log</h1>
+<h1>GetStrong</h1>
 {#if !sent}
   <form onsubmit={sendCode}>
     <label for="email">Email</label>
@@ -52,3 +53,9 @@
   </form>
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
+<p class="help"><a href={loginHelpLink()}>Trouble logging in?</a></p>
+
+<style>
+  .help { margin-top: 28px; font-size: 13px; }
+  .help a { color: var(--muted); }
+</style>

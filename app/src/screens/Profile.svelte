@@ -3,6 +3,7 @@
   import { myProfile, updateProfile, achievementsOf, commentsFor, type Comment, type Profile, type Achievement } from '../lib/social.ts';
   import Account from './Account.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
+  import Contact from './Contact.svelte';
   import Comments from './Comments.svelte';
   import DeleteAchievement from './DeleteAchievement.svelte';
   import Nav from './Nav.svelte';
@@ -73,6 +74,7 @@
     <p class="muted">No sends logged yet.</p>
   {/each}
 
+  <Contact />
   <Account />
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
