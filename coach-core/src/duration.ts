@@ -31,8 +31,11 @@ export const TIMING: Record<string, Timing> = {
 
   'leg-raise': { rep: 4, rest: 2 }, 'body-saw': { rep: 4, rest: 2 },
   'pistol-squat': { rep: 4, rest: 3, sides: 2 }, 'single-leg-deadlift': { rep: 4, rest: 2, sides: 2 },
+  'split-squat': { rep: 4, rest: 2, sides: 2 }, 'step-up': { rep: 4, rest: 2, sides: 2 },
+  'cossack-squat': { rep: 4, rest: 1, sides: 2 }, 'calf-raise': { rep: 4, rest: 1, sides: 2 },
   'hamstring-curl': { rep: 4, rest: 2 }, 'hamstring-bridge': { rep: 4, rest: 2, sides: 2 },
   'ring-dip': { rep: 4, rest: 2 }, 'arnold-press': { rep: 4, rest: 2 }, 'push-up': { rep: 3, rest: 2 },
+  'bench-press': { rep: 4, rest: 2 }, 'narrow-push-up': { rep: 3, rest: 2 }, 'triceps-extension': { rep: 4, rest: 2 },
   'external-rotation': { rep: 3, rest: 0, sides: 2 }, 'reverse-wrist-curl': { rep: 2, rest: 1, sides: 2 },
 
   mobility: { minutes: 15 }, 'easy-run': { minutes: 30 },

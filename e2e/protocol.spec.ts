@@ -71,13 +71,13 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   // What it trains decides the swaps; the form says which.
   await expect(page.getByRole('button', { name: 'Strength', exact: true })).toHaveCount(0); // no phase to fill in
   await page.getByRole('group', { name: 'Body part' }).getByRole('button', { name: 'Legs' }).click();
-  await expect(page.getByText('Can be swapped with Pistol squats, Single-leg deadlifts, Hamstring curls and 1 more.')).toBeVisible();
+  await expect(page.getByText('Can be swapped with Pistol squats, Single-leg deadlifts, Hamstring curls and 5 more.')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-trains.png', fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('[data-ex]', { hasText: 'Finger rolls' })).toBeVisible();
   // Each exercise with alternatives can be swapped on its own; main ones can't.
   await expect(page.getByRole('button', { name: 'Swap Weighted pull-ups for another' })).toHaveCount(0);
-  const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges'];
+  const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges', 'Bulgarian split squats', 'Step-ups', 'Cossack squats', 'Single-leg calf raises'];
   const at = first.findIndex((n) => LEGS.includes(n));
   await page.getByRole('button', { name: `Swap ${first[at]} for another` }).click();
   const next = LEGS[(LEGS.indexOf(first[at]) + 1) % LEGS.length];
@@ -205,11 +205,11 @@ test('an exercise I made can be swapped in and out of a block', async ({ page })
   const list = page.locator('[data-ex] .text strong');
   await expect(list.filter({ hasText: 'Max' }).or(list.filter({ hasText: 'max' })).first()).toBeVisible();
   const names = () => list.allTextContents();
-  const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges'];
+  const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges', 'Bulgarian split squats', 'Step-ups', 'Cossack squats', 'Single-leg calf raises'];
   await expect.poll(async () => (await names()).filter((n) => LEGS.includes(n)).length).toBe(1);
   const before = await names();
   const at = before.findIndex((n) => LEGS.includes(n));
-  for (let i = 0; i < 5 && (await names())[at] !== 'Shrimp squats'; i++) {
+  for (let i = 0; i < LEGS.length && (await names())[at] !== 'Shrimp squats'; i++) {
     const now = (await names())[at];
     await page.getByRole('button', { name: `Swap ${now} for another` }).click();
     await expect.poll(async () => (await names())[at]).not.toBe(now);

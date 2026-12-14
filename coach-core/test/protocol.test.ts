@@ -83,9 +83,13 @@ describe('protocols', () => {
       }
       return seen;
     };
-    expect(round('strength', 'pistol-squat')).toHaveLength(4);
+    expect(round('strength', 'pistol-squat')).toHaveLength(8);
     expect(round('strength', 'pistol-squat', ['hamstring-curl'])).not.toContain('hamstring-curl'); // never twice in a block
     expect(round('power_endurance', 'bouldering-4x4')).toEqual(['bouldering-4x4', 'intervals-30-30', 'on-the-minute']);
+    for (const t of PHASE_ORDER) {
+      expect(round(t, 'arnold-press').sort()).toEqual(['arnold-press', 'bench-press', 'narrow-push-up', 'push-up', 'ring-dip', 'triceps-extension']);
+      expect(round(t, 'front-lever')).toHaveLength(4);
+    }
     expect(round('general', 'easy-run')).toEqual(['easy-run', 'steady-run', 'bike-ride', 'swimming', 'uphill-walk']);
     expect(swapFor('power', 'half-crimp-hang', [])).toMatchObject({ target: { sets: 2 } }); // the phase's own volume
     for (const main of ['weighted-pull-up', 'limit-bouldering', 'repeaters', 'mobility']) expect(swapFor('strength', main, [main])).toBeNull();
@@ -132,6 +136,12 @@ describe('protocols', () => {
   });
   it('changing the sessions keeps what was swapped in', () => {
     const ids = (keep: string[], sessions: number) => buildProtocol('strength', 'both', { sessions, keep }).map((e) => e.exercise.id);
+    // Two leg exercises with more climbing days left: the swapped one was first, so it's the one that stays.
+    for (let i = 0; i < 20; i++) {
+      const two = ids(['calf-raise'], 2);
+      expect(two).toContain('calf-raise');
+      expect(ids(two, 3)).toContain('calf-raise');
+    }
     const hangs = ids(['half-crimp-hang', 'finger-curl'], 2);
     expect(hangs).toContain('finger-curl');
     expect(hangs).toContain('half-crimp-hang');

@@ -383,11 +383,60 @@ export const CATALOG: CatalogExercise[] = [
       'RPE 7 · 2 sets of 20 reps\nRest 2 min between sets.\n\nBody straight from heels to shoulders, elbows close to the body.\n\nToo easy? Hands closer together, or on rings.',
   },
   {
+    id: 'bench-press', short: 'Press two dumbbells up, lying on a bench.',
+    name: 'Dumbbell bench press', movement_key: 'dumbbell-bench-press', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'strength'], icon: 'barbell', rpe: 8, target: { sets: 3, reps: 5, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 5 reps\nRest 2 min between sets.\n\nLie on a bench, feet flat on the floor. Pull your shoulder blades back and down. Lower the dumbbells slowly to the middle of your chest, elbows near your sides, then press up. Keep your back from arching.\n\nThe kg is the weight of one dumbbell. Going heavy? Ask someone to spot you.',
+  },
+  {
+    id: 'narrow-push-up', short: 'Push-ups with elbows close, for the triceps.',
+    name: 'Narrow push-ups', movement_key: 'narrow-push-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'strength'], icon: 'push-up', rpe: 7, target: { sets: 3, reps: 8 }, coach: false,
+    description:
+      'RPE 7 · 3 sets of 8 reps\nRest 2 min between sets.\n\nHands no wider than your shoulders. Keep your elbows close to your body all the way down and up.\n\nToo easy? Put your feet on a box.\nToo hard? Knees on the floor, or hands on a wall.',
+  },
+  {
+    id: 'triceps-extension', short: 'Bend and straighten your elbows, lying down.',
+    name: 'Lying triceps extensions', movement_key: 'lying-triceps-extension', type: 'REPS', grip: null, discipline: null,
+    focus: ['push', 'strength'], icon: 'weight', rpe: 7, target: { sets: 3, reps: 10 }, coach: false,
+    description:
+      'RPE 7 · 3 sets of 10 reps\nRest 2 min between sets.\n\nLie on a bench with two light dumbbells above your chest. Only your elbows move: lower the dumbbells slowly beside your ears, then straighten your arms.\n\nStart light. Stop if your elbows hurt.',
+  },
+  {
     id: 'hamstring-bridge', short: 'Lift your hips on one heel, for heel hooks.',
     name: 'Single-leg hamstring bridges', movement_key: 'single-leg-hamstring-bridge', type: 'REPS', grip: null, discipline: null,
     focus: ['legs', 'strength'], icon: 'exercise-ball', rpe: 8, target: { sets: 3, reps: 8 }, coach: false,
     description:
       'RPE 8 · 3 sets of 8 reps per leg\nRest 2 min between sets.\n\nOn your back, one heel on a box or chair, the leg almost straight. Push the heel down, lift your hips, then lower slowly.\n\nToo easy? Put your heel on a slider or hold a weight on your hips.',
+  },
+  {
+    id: 'split-squat', short: 'One-leg squats with your back foot on a bench.',
+    name: 'Bulgarian split squats', movement_key: 'bulgarian-split-squat', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'strength'], icon: 'pistol-squat', rpe: 8, target: { sets: 3, reps: 8, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 8 reps per leg\nRest 2 min between sets.\n\nBack foot on a bench at knee height or lower, front foot well forward. Go down until your front thigh is about level, then push up through the front foot. The back leg only helps you balance.\n\nThe kg is the total weight you hold.',
+  },
+  {
+    id: 'step-up', short: 'Step onto a box on one leg, for high feet.',
+    name: 'Step-ups', movement_key: 'step-up', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'strength'], icon: 'stairs-up', rpe: 8, target: { sets: 3, reps: 8, added_kg: 0 }, coach: true,
+    description:
+      'RPE 8 · 3 sets of 8 reps per leg\nRest 2 min between sets.\n\nOne foot on a solid box, a little below knee height. Stand up on that leg and balance for a moment, then step down slowly. Don\'t push off with the foot on the floor, and keep your knee in line with your toes.\n\nThe kg is the total weight you hold.',
+  },
+  {
+    id: 'cossack-squat', short: 'Deep side-to-side squats, for strong open hips.',
+    name: 'Cossack squats', movement_key: 'cossack-squat', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'general'], icon: 'stretching-2', rpe: 6, target: { sets: 2, reps: 10 }, coach: false,
+    description:
+      'RPE 6 · 2 sets of 10 reps per leg\nRest 1 min between sets.\n\nStand with your feet wide. Sit down over one leg while the other stays straight, then change sides. Keep both heels on the ground.\n\nToo hard? Hold on to something, or go less deep.',
+  },
+  {
+    id: 'calf-raise', short: 'Rise on one foot, for standing on small holds.',
+    name: 'Single-leg calf raises', movement_key: 'single-leg-calf-raise', type: 'REPS', grip: null, discipline: null,
+    focus: ['legs', 'strength'], icon: 'weight', rpe: 7, target: { sets: 3, reps: 10 }, coach: false,
+    description:
+      'RPE 7 · 3 sets of 10 reps per leg\nRest 1 min between sets.\n\nFront of one foot on a step. Let your heel drop, rise as high as you can and hold for 1 s. Lower slowly.\n\nToo easy? Hold a dumbbell.',
   },
   {
     id: 'hollow-hold', short: 'Hold your body tight and slightly curved.',

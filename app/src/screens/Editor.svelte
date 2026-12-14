@@ -126,9 +126,11 @@
     const here = $state.snapshot(exercises) as NewExercise[];
     for (const e of here) typed.set(idOf(e), e.target);
     const ids = (list: NewExercise[]) => list.flatMap((e) => catalogOf(e)?.id ?? standIn.get(idOf(e)) ?? []);
+    const place = (e: NewExercise) => (drawn.includes(idOf(e)) ? drawn.indexOf(idOf(e)) : drawn.length);
     const plan = buildProtocol(theme, climbing, {
       sessions: climbs,
-      keep: why === 'adjust' ? ids(here) : [],
+      // As planned, not as shown: the list is sorted by kind.
+      keep: why === 'adjust' ? ids([...here].sort((a, b) => place(a) - place(b))) : [],
       avoid: [...ids(previous), ...(why === 'adjust' ? [] : ids(here))],
     }).filter((p) => !removed.has(idOf(p.exercise)));
     try {
@@ -141,8 +143,8 @@
         for (const f of ['added_kg', 'edge_mm'] as const) if (e.target[f] != null && before?.[f] != null) e.target[f] = before[f];
       }
       if (why === 'adjust') for (const h of here) {
-        const place = standIn.get(idOf(h));
-        const i = place ? next.findIndex((e) => catalogOf(e)?.id === place) : -1;
+        const of = standIn.get(idOf(h));
+        const i = of ? next.findIndex((e) => catalogOf(e)?.id === of) : -1;
         if (i >= 0) next[i] = { ...h, sessions_per_week: next[i].sessions_per_week };
       }
       const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((x) => idOf(x) === idOf(e)));

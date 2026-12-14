@@ -40,10 +40,13 @@ const ONE_ARM = ['assisted-one-arm', 'one-arm-negative', 'offset-pull-up', 'lock
 const SHOULDERS = ['inverted-row', 'scapular-pull-up', 'one-arm-shrug', 'external-rotation', 'reverse-wrist-curl'];
 
 const V = 'volume-bouldering', L = 'limit-bouldering', H = 'limit-routes', X4 = 'bouldering-4x4', P = 'boulder-project';
-/** Never drawn, but someone can swap one for another. */
+/** What someone can swap one for another. Only those in a phase's slots are drawn by the app. */
 const SWAPS = [
   ['half-crimp-hang', 'open-hand-hang', 'finger-curl', 'block-pull', 'pinch-lift'],
   [X4, 'intervals-30-30', 'on-the-minute'],
+  [...PUSH, 'push-up', 'bench-press', 'narrow-push-up', 'triceps-extension'],
+  [...LEGS, 'split-squat', 'step-up', 'cossack-squat', 'calf-raise'],
+  [...CORE, 'hollow-hold'],
   ['easy-run', 'steady-run', 'bike-ride', 'swimming', 'uphill-walk'],
 ];
 const E = 'sport-session', B2B = 'back-to-back-routes', R = 'route-project';
@@ -133,7 +136,7 @@ export interface ProtocolExercise {
 export interface ProtocolOptions {
   /** Climbing sessions a week, 1 to 5. */
   sessions?: number;
-  /** Catalog ids to prefer where they fit (when only the number of sessions changes). */
+  /** Catalog ids to prefer where they fit (when only the number of sessions changes), in the order they were planned. */
   keep?: Iterable<string>;
   /** Catalog ids to leave out when a slot has something else to offer. */
   avoid?: Iterable<string>;
@@ -189,10 +192,10 @@ export function buildProtocol(theme: Theme, climbing: Climbing, o: ProtocolOptio
   const planned = new Set(slots.flatMap((s) => s.of));
   return slots.map(({ of, x, target }) => {
     const free = of.filter((id) => !used.has(id));
-    const swapped = of.flatMap(swapsOf).filter((id) => keep.has(id) && !planned.has(id) && !used.has(id));
-    // What was there first stays: more climbing and back gives the same block.
-    const kept = [...keep].find((id) => free.includes(id));
-    const pool = [kept ? [kept] : [], swapped, free.filter((id) => !avoid.has(id)), free].find((p) => p.length)!;
+    const swapped = of.flatMap(swapsOf).filter((id) => !planned.has(id) && !used.has(id));
+    // What was there first stays, swapped in or not: more climbing and back gives the same block.
+    const kept = [...keep].find((id) => free.includes(id) || swapped.includes(id));
+    const pool = [kept ? [kept] : [], free.filter((id) => !avoid.has(id)), free].find((p) => p.length)!;
     const exercise = catalogById(pool[Math.floor(random() * pool.length)]);
     used.add(exercise.id);
     return { exercise, sessions_per_week: x, target: { ...exercise.target, ...target }, extra: of.length > 1 };
