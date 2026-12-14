@@ -24,6 +24,9 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   const day = (name: string) => page.getByRole('group', { name, exact: true });
   await expect(page.getByText('11 exercises · about 2 h 30')).toBeVisible(); // not planned yet: one total
   await page.screenshot({ path: 'test-results/t-home.png' });
+  // Climbing, then what the block is for, then mobility and cardio.
+  const order = await page.locator('.card strong').allInnerTexts();
+  expect([...new Set(order)]).toEqual(['Bouldering', 'Rope climbing', 'Max hangs', 'Weighted pull-ups', 'Stretching', 'Running']);
   await page.getByRole('button', { name: 'Plan your week' }).click();
   const tray = day('Not planned');
   await expect(tray.locator('.item')).toHaveCount(11);
@@ -34,6 +37,7 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
 
   // A finger on the icon drags to the bar; a finger on the name scrolls the page.
   const hang = tray.getByRole('button', { name: 'Max hangs 1/2' });
+  await hang.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await swipe(page, hang.locator('.grab').first(), page.getByRole('button', { name: 'Move to Monday' }));
   await expect(day('Monday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
   await expect(tray.locator('.item')).toHaveCount(10);
@@ -44,8 +48,10 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
 
   // Mouse into the list, then tap + tap.
   await day('Monday').scrollIntoViewIfNeeded();
-  await tray.locator('.item').last().evaluate((e) => e.scrollIntoView({ block: 'start' }));
   const last = tray.getByRole('button', { name: 'Stretching 3/3' });
+  // The page still glides from the swipe above: wait until it stands still.
+  await page.evaluate(async () => { for (let y = NaN, same = 0; same < 10;) { await new Promise(requestAnimationFrame); same = scrollY === y ? same + 1 : 0; y = scrollY; } });
+  await last.evaluate((e) => { e.scrollIntoView({ block: 'start' }); scrollBy(0, -90); });
   const a = await center(last), b = await center(day('Monday'));
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();

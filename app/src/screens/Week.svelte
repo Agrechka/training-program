@@ -54,9 +54,10 @@
       failed = (e as Error).message;
     }
   }
-  /** A day's exercises in the block's order: fingers and power first, when fresh. */
+  /** A day's exercises in the block's order: climbing first, cardio last (coach-core/src/order.ts). */
+  const rank = (id: string) => week!.exercises.findIndex((e) => e.id === id);
   const on = (day: number | null) => week!.items.filter((i) => (i.day ?? null) === day)
-    .sort((a, b) => (nameOf(a.exercise_id)?.sort_order ?? 0) - (nameOf(b.exercise_id)?.sort_order ?? 0) || a.session_no - b.session_no);
+    .sort((a, b) => rank(a.exercise_id) - rank(b.exercise_id) || a.session_no - b.session_no);
   const planned = $derived(week?.items.some((i) => i.day) ?? false);
   const today = (new Date().getDay() + 6) % 7 + 1; // 1 = Monday
 </script>

@@ -76,14 +76,14 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await expect(page.getByText('Can be swapped with Pistol squats, Single-leg deadlifts, Hamstring curls and 1 more.')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-trains.png', fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.locator('[data-ex]').last()).toContainText('Finger rolls');
+  await expect(page.locator('[data-ex]', { hasText: 'Finger rolls' })).toBeVisible();
   // Each exercise with alternatives can be swapped on its own; main ones can't.
   await expect(page.getByRole('button', { name: 'Swap Weighted pull-ups for another' })).toHaveCount(0);
   const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges'];
   const at = first.findIndex((n) => LEGS.includes(n));
   await page.getByRole('button', { name: `Swap ${first[at]} for another` }).click();
   const next = LEGS[(LEGS.indexOf(first[at]) + 1) % LEGS.length];
-  await expect.poll(names).toEqual([...first.map((n, i) => (i === at ? next : n)), 'Finger rolls']);
+  await expect.poll(names).toEqual(first.flatMap((n, i) => (n === 'Mobility' ? ['Finger rolls', n] : [i === at ? next : n]))); // mine is tagged legs: before mobility
   await page.getByRole('button', { name: `Swap ${next} for another` }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/p-swap.png' });
   await slider.fill('2');
@@ -165,8 +165,8 @@ test('bouldering skips power endurance, keeps my names and weights, and ends aft
   await createProgram(page, 'Bouldering', 'New goal');
   await phase('General fitness');
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
-  const hang = page.locator('.card').first();
-  await expect(hang).toContainText('Max hangs');
+  await expect(page.locator('.card').first()).toContainText('Limit bouldering'); // climbing first
+  const hang = page.locator('.card', { hasText: 'Max hangs' });
   await expect(hang).toContainText('3×3×7s +10kg @20mm · 1× a week');
   await page.getByRole('button', { name: 'Start block' }).click();
   await page.locator('.card', { hasText: 'Max hangs' }).locator('button.body').click();

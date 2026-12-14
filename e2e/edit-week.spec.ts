@@ -34,7 +34,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(page.getByRole('button', { name: /^Campus ladders/ })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: 'test-results/e-picker.png' });
   await page.getByRole('button', { name: /^Campus ladders/ }).click();
-  await expect(page.locator('[data-ex]').last()).toContainText('Campus ladders');
+  await expect(page.locator('[data-ex]', { hasText: 'Campus ladders' })).toBeInViewport({ ratio: 1 });
 
   // A new exercise gets the whole form, and can be changed again from the block.
   await page.getByRole('button', { name: '+ Add exercise' }).click();

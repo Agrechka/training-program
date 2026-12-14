@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
     type ExType, type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -80,6 +80,10 @@
   const idOf = (e: { movement_key: string; type: string; grip?: string | null }) => [e.movement_key, e.type, e.grip ?? ''].join('|');
   const catalogOf = (e: NewExercise) => CATALOG.find((c) => idOf(c) === idOf(e));
 
+  /** Climbing first, cardio last. What I made is placed by its tags. */
+  const sorted = (list: NewExercise[]) => inOrder(list, week?.program.theme ?? theme, (e) =>
+    ({ ...e, focus: library.find((l) => isSame(l, { ...e, grip: e.grip ?? null }))?.focus }));
+
   /** The recommended description, or my own with its image. */
   function infoOf(ex: NewExercise) {
     const e = { ...ex, grip: ex.grip ?? null };
@@ -95,7 +99,7 @@
   }
   function start(list: NewExercise[]) {
     own = true;
-    exercises = list;
+    exercises = sorted(list);
   }
   function useProtocol() {
     own = false;
@@ -143,7 +147,7 @@
       }
       const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((x) => idOf(x) === idOf(e)));
       drawn = next.map(idOf);
-      exercises = [...next, ...added];
+      exercises = sorted([...next, ...added]);
       filled = phase;
     } catch (e) {
       if (n === run) error = (e as Error).message;
@@ -191,8 +195,8 @@
   /** Adds it to the block, or opens it if it's already there. */
   function add(ex: NewExercise) {
     const there = exercises.find((e) => idOf(e) === idOf(ex));
-    if (!there) exercises.push(ex);
-    opened = there ?? exercises[exercises.length - 1];
+    if (!there) exercises = sorted([...exercises, ex]);
+    opened = there ?? exercises.find((e) => idOf(e) === idOf(ex))!;
     picking = false;
     void show(opened);
   }

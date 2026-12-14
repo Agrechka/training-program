@@ -1,9 +1,9 @@
-import type { Climbing, ExType, Theme, Values } from 'coach-core';
+import { inOrder, type Climbing, type ExType, type Focus, type Theme, type Values } from 'coach-core';
 import { me, supabase } from './data.svelte.ts';
 import type { Achievement } from './social.ts';
 import { readValues } from './values.ts';
 
-interface Shown { name: string; movement_key: string; discipline: string | null; grip: string | null; library: { description: string | null; image_path: string | null; icon: string | null; color: string | null } | null }
+interface Shown { name: string; movement_key: string; discipline: string | null; grip: string | null; library: { description: string | null; image_path: string | null; icon: string | null; color: string | null; focus?: Focus[] | null } | null }
 
 /** One planned session and what I logged for it. */
 export interface Entry {
@@ -17,7 +17,7 @@ export interface Entry {
   block: { id: string; theme: Theme; weeks: number; program: string };
 }
 
-const EX = 'name, movement_key, discipline, grip, sort_order, library:exercise_library(description, image_path, icon, color)';
+const EX = 'name, movement_key, discipline, grip, sort_order, library:exercise_library(description, image_path, icon, color, focus)';
 type Row = Record<string, unknown>;
 const toEntry = (item: Row, exercise: unknown, log: Row | null, block: Entry['block']): Entry => ({
   item_id: item.id as string, exercise_id: item.exercise_id as string, week_no: item.week_no as number, session_no: item.session_no as number,
@@ -85,5 +85,6 @@ export async function block(id: string): Promise<PastBlock | null> {
     const log = (Array.isArray(i.logs) ? i.logs[0] : i.logs) as Row | null | undefined;
     (weeks[(i.week_no as number) - 1] ??= []).push(toEntry(i, i.exercises, log ?? null, { id: b.id, theme: b.theme, weeks: b.weeks, program: b.cycle.name }));
   }
-  return { id: b.id, theme: b.theme, status: b.status, program: b.cycle, trainingWeeks: b.weeks, weeks, achievements: (sends.data ?? []) as Achievement[] };
+  const sorted = weeks.map((w) => inOrder(w, b.theme, (e) => ({ ...e.exercise, type: e.type, focus: e.exercise.library?.focus })));
+  return { id: b.id, theme: b.theme, status: b.status, program: b.cycle, trainingWeeks: b.weeks, weeks: sorted, achievements: (sends.data ?? []) as Achievement[] };
 }

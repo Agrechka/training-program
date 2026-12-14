@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { PHASE_ORDER, suggest, weekStats, type Climbing, type ExType, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
+import { inOrder, PHASE_ORDER, suggest, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
 import { readValues, writeValues } from './values.ts';
 
@@ -22,7 +22,7 @@ export interface Program {
 export interface Exercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
   grip: string | null; coach_enabled: boolean; sessions_per_week: number; sort_order: number;
-  library_id?: string | null; library?: { description: string | null; image_path: string | null; icon: string | null; color: string | null } | null;
+  library_id?: string | null; library?: { description: string | null; image_path: string | null; icon: string | null; color: string | null; focus?: Focus[] | null } | null;
 }
 export interface Item {
   id: string; exercise_id: string; week_no: number; session_no: number; type: ExType;
@@ -118,7 +118,7 @@ export async function loadWeek(): Promise<Week | null> {
       return null;
     }
     const [{ data: exercises, error: e1 }, { data: allItems, error: e2 }] = await Promise.all([
-      supabase.from('exercises').select('*, library:exercise_library(description, image_path, icon, color)').eq('program_id', program.id).order('sort_order'),
+      supabase.from('exercises').select('*, library:exercise_library(description, image_path, icon, color, focus)').eq('program_id', program.id).order('sort_order'),
       supabase.from('week_items').select('*').eq('program_id', program.id),
     ]);
     if (e1 || e2) throw e1 ?? e2;
@@ -136,7 +136,7 @@ export async function loadWeek(): Promise<Week | null> {
       } else logMap[l.week_item_id] = toLog(l);
     }
     // An exercise removed from this week keeps its past weeks, but is no longer part of the block.
-    const current = ((exercises ?? []) as Exercise[]).filter((e) => items.some((i) => i.exercise_id === e.id));
+    const current = inOrder(((exercises ?? []) as Exercise[]).filter((e) => items.some((i) => i.exercise_id === e.id)), program.theme as Theme, (e) => ({ ...e, focus: e.library?.focus }));
     const week: Week = { program, exercises: current, weekNo, items, logs: logMap, lastNotes };
     localStorage.setItem(CACHE_KEY, JSON.stringify(week));
     syncState.offline = false;

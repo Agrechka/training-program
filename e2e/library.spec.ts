@@ -89,17 +89,15 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
     await bob.getByRole('button', { name: '+ Add exercise' }).click();
     await bob.getByLabel('Search exercises').fill(name);
     await bob.locator('.hit', { hasText: name }).click();
-    await expect(bob.locator('[data-ex]').last()).toContainText(name);
+    await expect(bob.locator('[data-ex]', { hasText: name })).toBeInViewport(); // in its place in the order, opened and scrolled to
   };
   await choose(`Dragon flag ${t}`);
   await choose('Assisted 1-arm pull-ups');
-  await expect(bob.locator('.card').last()).toContainText('Assisted 1-arm pull-ups');
   await choose('Open-hand max dead hangs');
-  await expect(bob.locator('.card').last()).toContainText('Open-hand max dead hangs');
   sql(`update public.profiles set visibility = 'public' where display_name = 'Libby ${t}';
        insert into public.exercise_library (user_id, name, movement_key, type, description) select id, 'Towel hang ${t}', 'towel-hang-${t}', 'REPS', 'On a towel' from public.profiles where display_name = 'Libby ${t}'`);
   await choose(`Towel hang ${t}`);
-  await expect(bob.locator('[data-ex]').last()).toContainText('On a towel');
+  await expect(bob.locator('[data-ex]', { hasText: `Towel hang ${t}` })).toContainText('On a towel');
   await shot(bob, 'editor');
   await bob.getByRole('button', { name: 'Start block' }).click();
   await expect(bob.getByText('Week 1 of')).toBeVisible();

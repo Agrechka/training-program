@@ -1,5 +1,5 @@
 import { howTo } from './library.ts';
-import type { ExType, Theme, Values } from 'coach-core';
+import { inOrder, type ExType, type Theme, type Values } from 'coach-core';
 import { me, supabase } from './data.svelte.ts';
 import { readValues } from './values.ts';
 
@@ -111,15 +111,15 @@ export async function friendWeek(userId: string): Promise<FriendWeek> {
   const { data: program } = await supabase.from('programs').select('id, theme, weeks, cycle:cycles(name, goal)')
     .eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (!program) return { program: null, weekNo: 0, items: [] };
-  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, color))').eq('program_id', program.id);
+  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, color, focus))').eq('program_id', program.id);
   const weekNo = Math.max(0, ...(items ?? []).map((i) => i.week_no as number));
   const cur = (items ?? []).filter((i) => i.week_no === weekNo);
   const { data: logs } = await supabase.from('logs').select('*').in('week_item_id', cur.map((i) => i.id));
   return {
     program: program as unknown as FriendWeek['program'],
     weekNo,
-    items: cur
-      .sort((a, b) => a.exercises.sort_order - b.exercises.sort_order || a.session_no - b.session_no)
+    items: inOrder(cur.sort((a, b) => a.exercises.sort_order - b.exercises.sort_order || a.session_no - b.session_no),
+      program.theme as Theme, (i) => ({ ...i.exercises, type: i.type, focus: i.exercises.library?.focus }))
       .map((i) => {
         const l = (logs ?? []).find((x) => x.week_item_id === i.id);
         return {

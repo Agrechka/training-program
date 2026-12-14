@@ -36,6 +36,8 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 
 Adding a recommended exercise: only with a source you actually read for how to do it, sets and rest (list in the private notes), and the owner's yes before it goes live. `protocol.ts` decides which ones blocks draw, and what each can be swapped for. Exercises people make swap by their tags, body part and phase (`swap.ts`).
 
+Lists follow `order.ts`: climbing, what the block is for (its phase tag on finger, pulling or power work), other such work, core, antagonists, legs, mobility, cardio. It's worked out from the tags when shown, not stored. It isn't the order to train in: hangs still come first when fresh.
+
 Blocks can repeat a phase or go forward, never back. The same exercise = same `movement_key` + `type` + `grip`.
 
 ## Where things are
