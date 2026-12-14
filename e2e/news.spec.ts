@@ -18,11 +18,11 @@ test('years of comments come in pages, new ones first', async ({ page, browser }
   for (let i = 0; i < 4; i++) comment('Fresh', `interval '${i + 1} minutes'`, `and a.name = 'Boulder 3'`);
   sql(`insert into public.stokes_seen values (${id('many')}, now() - interval '1 hour')`);
 
-  // Eight fist bumps on the newest one, long ago.
-  for (let i = 1; i <= 8; i++) {
-    const who = sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'b${i}+${t}@example.com') returning id`);
-    sql(`insert into public.fist_bumps (user_id, achievement_id, created_at) select '${who}', id, now() - interval '1 year' from public.achievements where user_id = ${id('many')} and name = 'Boulder 3'`);
-  }
+  // 120 people gave the newest one a fist bump, long ago.
+  sql(`with people as (insert into auth.users (id, email) select gen_random_uuid(), 'b' || i || '+${t}@example.com' from generate_series(1, 120) i returning id) select count(*) from people;
+    update public.profiles p set display_name = 'Fan ' || substring(u.email from '^b([0-9]+)') || ' ${t}' from auth.users u where u.id = p.id and u.email like 'b%+${t}@example.com';
+    insert into public.fist_bumps (user_id, achievement_id, created_at) select u.id, a.id, now() - interval '1 year' - substring(u.email from '^b([0-9]+)')::int * interval '1 minute'
+      from auth.users u, public.achievements a where u.email like 'b%+${t}@example.com' and a.user_id = ${id('many')} and a.name = 'Boulder 3'`);
 
   await page.goto('/#/friends/stokes');
   await page.reload();
@@ -33,10 +33,18 @@ test('years of comments come in pages, new ones first', async ({ page, browser }
   await expect(page.locator('.card.new')).toHaveCount(1);
   await expect(cards.nth(1)).toContainText('Boulder 25');
   await page.screenshot({ path: 'test-results/n-many.png' });
-  const from = cards.first().getByRole('group', { name: 'Fist bumps from' });
-  await expect(from.getByText('Climber')).toHaveCount(5);
-  await from.getByRole('button', { name: 'and 3 more' }).click();
-  await expect(from.getByText('Climber')).toHaveCount(8);
+  // One line on the card, everyone in a window of their own, 50 at a time.
+  await cards.first().getByRole('button', { name: `From Fan 1 ${t}, Fan 2 ${t} and 118 others` }).click();
+  const who = cards.first().getByRole('dialog', { name: 'Fist bumps' });
+  await expect(who.getByText('120 fist bumps')).toBeVisible();
+  await expect(who.locator('.person')).toHaveCount(50);
+  await page.screenshot({ path: 'test-results/n-who.png' });
+  await who.getByRole('button', { name: 'Show more' }).click();
+  await expect(who.locator('.person')).toHaveCount(100);
+  await who.getByRole('button', { name: 'Show more' }).click();
+  await expect(who.locator('.person')).toHaveCount(120);
+  await expect(who.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+  await who.getByRole('button', { name: 'Close' }).click();
   await expect(cards.first().getByText('Fresh')).toHaveCount(3); // the last 3 of 5
   await cards.first().getByRole('button', { name: 'Show 2 earlier' }).click();
   await expect(cards.first().getByText('Fresh')).toHaveCount(4);

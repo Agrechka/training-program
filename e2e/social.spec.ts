@@ -44,7 +44,9 @@ test('friends see each other’s training and comment; only friends, even when p
   await bob.reload();
   await expect(fist).toHaveAttribute('aria-pressed', 'true');
   await send.getByRole('button', { name: '1 fist bump: see who' }).click();
-  await expect(send.getByRole('group', { name: 'Fist bumps from' })).toHaveText(/Fist bump from\s*You/);
+  await expect(send.getByRole('dialog', { name: 'Fist bumps' }).locator('.person')).toHaveText(['You']);
+  await send.getByRole('button', { name: 'Close' }).click();
+  await expect(send.getByRole('dialog')).toHaveCount(0);
   await bob.screenshot({ path: 'test-results/b-feed.png' });
 
   // Bob opens Alice's profile from the friends list: goal and this week's logged hang.
@@ -74,7 +76,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.getByRole('button', { name: /^Stokes/ }).click();
   const send2 = alice.locator('.card', { hasText: `The Mandala ${t}` });
   await expect(send2.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
-  await expect(send2.getByRole('group', { name: 'Fist bumps from' })).toContainText('Climber'); // Bob has no name yet
+  await expect(send2.getByRole('button', { name: 'From Climber', exact: true })).toBeVisible(); // Bob has no name yet
   await expect(send2.getByRole('button', { name: 'Fist bump', exact: true })).toHaveCount(0); // not on her own
   await expect(alice.locator('.card.new')).toHaveCount(2);
   await expect(alice.getByTestId('news')).toHaveCount(0);

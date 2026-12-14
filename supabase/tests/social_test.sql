@@ -1,7 +1,7 @@
 -- pgTAP: public/private profiles, feed, comments.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(41);
+select plan(43);
 
 -- Ignore whatever is already in the local database (rolled back at the end).
 update public.profiles set visibility = 'private';
@@ -92,11 +92,15 @@ select set_config('test.bob_send', (select id::text from public.achievements whe
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select throws_ok($$ insert into public.fist_bumps (achievement_id) values (current_setting('test.bob_send')::uuid) $$, '42501', null, 'Carol can''t on private Bob''s');
 select is((select count(*)::int from public.fist_bumps), 0, 'the table shows only my own');
-select is((select string_agg(name, ',') from public.fist_bumps_on(array[current_setting('test.alice_item')::uuid], '{}')), 'Bob', 'but I see who gave one where I may see the training');
+select is((select string_agg(name, ',') from public.fist_bumps_by(current_setting('test.alice_item')::uuid, null)), 'Bob', 'but I see who gave one where I may see the training');
 select is((select count(*)::int from public.fist_bumps_on('{}', array[current_setting('test.bob_send')::uuid])), 0, 'and nothing where I may not');
+select is((select count(*)::int from public.fist_bumps_by(null, current_setting('test.bob_send')::uuid)), 0, 'nor who');
+insert into public.fist_bumps (week_item_id) values (current_setting('test.alice_item')::uuid);
+select is((select n || ' ' || mine || ' ' || (latest -> 0 ->> 'name') || ' ' || jsonb_array_length(latest) from public.fist_bumps_on(array[current_setting('test.alice_item')::uuid], '{}')), '2 true Bob 1', 'the count has mine in it, the names only the others');
+delete from public.fist_bumps where true;
 delete from public.fist_bumps where true;
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
-select is((select string_agg(name, ',') from public.fist_bumps_on(array[current_setting('test.alice_item')::uuid], '{}')), 'Bob', 'nobody else can take it back');
+select is((select string_agg(name, ',') from public.fist_bumps_by(current_setting('test.alice_item')::uuid, null)), 'Bob', 'nobody else can take it back');
 select ok(public.my_data() -> 'fist_bumps_on_my_training' -> 0 ->> 'from' = 'Bob' and public.my_data() ? 'logs', 'it''s in her download, with everything else');
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 -- Bob is private but can still comment on public Alice; his profile stays hidden.

@@ -19,7 +19,7 @@ language sql stable security definer set search_path = '' as $$
     (select p.user_id from public.week_items w join public.programs p on p.id = w.program_id where w.id = item),
     (select a.user_id from public.achievements a where a.id = send))
 $$;
--- The table itself shows only my own; fist_bumps_on() shows everyone's, with names.
+-- The table itself shows only my own; fist_bumps_on() and fist_bumps_by() show everyone's.
 create policy fist_bumps_read on public.fist_bumps for select to authenticated using (user_id = auth.uid());
 create policy fist_bumps_insert on public.fist_bumps for insert to authenticated
   with check (user_id = auth.uid() and public.bump_target_owner(week_item_id, achievement_id) <> auth.uid()
@@ -29,10 +29,12 @@ revoke all on public.fist_bumps from anon, authenticated;
 -- Not the time or the person: the server fills those in.
 grant select, delete, insert (week_item_id, achievement_id) on public.fist_bumps to authenticated;
 
--- Who gave a fist bump on each of these, where I may see the training. Same rule as for comments:
--- names show, also of people with a private profile, but not of those I blocked or who blocked me.
+-- How many fist bumps each of these got, where I may see the training, whether one is mine, and the
+-- last two others who gave one. Never all the names: there can be hundreds.
+-- Same rule as for comments: names show, also of people with a private profile, but not of those I
+-- blocked or who blocked me.
 create function public.fist_bumps_on(items uuid[], sends uuid[])
-returns table (target uuid, user_id uuid, name text)
+returns table (target uuid, n int, mine boolean, latest jsonb)
 language sql stable security definer set search_path = '' as $$
   with b as materialized (
     select f.* from public.fist_bumps f where f.week_item_id = any(items[1:200])
@@ -41,12 +43,34 @@ language sql stable security definer set search_path = '' as $$
   ), seen as materialized (
     select t.item, t.send from (select distinct week_item_id as item, achievement_id as send from b) t
      where public.can_view(public.bump_target_owner(t.item, t.send))
+  ), people as materialized (
+    select x.user_id from (select distinct user_id from b) x where not public.blocked_between(x.user_id, auth.uid())
+  ), ranked as (
+    select coalesce(b.week_item_id, b.achievement_id) as target, b.user_id,
+           row_number() over (partition by b.week_item_id, b.achievement_id
+                              order by b.user_id = auth.uid(), b.created_at desc, b.user_id) as place
+      from b join seen on seen.item is not distinct from b.week_item_id and seen.send is not distinct from b.achievement_id
+      join people using (user_id)
   )
-  select coalesce(b.week_item_id, b.achievement_id), b.user_id, coalesce(nullif(p.display_name, ''), 'Climber')
-    from b join seen on seen.item is not distinct from b.week_item_id and seen.send is not distinct from b.achievement_id
-    join public.profiles p on p.id = b.user_id
-   where not public.blocked_between(b.user_id, auth.uid())
-   order by b.created_at
+  select r.target, count(*)::int, bool_or(r.user_id = auth.uid()),
+         coalesce(jsonb_agg(jsonb_build_object('user_id', r.user_id, 'name', coalesce(nullif(p.display_name, ''), 'Climber')) order by r.place)
+                    filter (where r.place <= 2 and r.user_id <> auth.uid()), '[]')
+    from ranked r left join public.profiles p on p.id = r.user_id and r.place <= 2
+   group by r.target
+$$;
+
+-- Everyone who gave one on this thing, the latest first, a page at a time.
+create function public.fist_bumps_by(item uuid, send uuid, skip int default 0, n int default 50)
+returns table (user_id uuid, name text)
+language sql stable security definer set search_path = '' as $$
+  select b.user_id, coalesce(nullif(p.display_name, ''), 'Climber')
+    from public.fist_bumps b join public.profiles p on p.id = b.user_id
+   where (b.week_item_id = item or b.achievement_id = send)
+     and (item is null) <> (send is null)
+     and public.can_view(public.bump_target_owner(item, send))
+     and not public.blocked_between(b.user_id, auth.uid())
+   order by b.created_at desc, b.user_id
+   limit least(greatest(n, 1), 100) offset greatest(skip, 0)
 $$;
 
 -- Blocking also removes their fist bumps on my things, like their comments.
@@ -146,8 +170,8 @@ language sql stable security definer set search_path = '' as $$
         or b.achievement_id in (select a.id from public.achievements a where a.user_id = auth.uid())))
 $$;
 
-revoke execute on function public.bump_target_owner(uuid, uuid), public.fist_bumps_on(uuid[], uuid[]), public.stokes_for_me(),
+revoke execute on function public.bump_target_owner(uuid, uuid), public.fist_bumps_on(uuid[], uuid[]), public.fist_bumps_by(uuid, uuid, int, int), public.stokes_for_me(),
   public.new_stokes(), public.stokes(int, int), public.mark_stokes_seen(timestamptz), public.my_data(), public.my_data_before_bumps()
   from public, anon, authenticated;
-grant execute on function public.bump_target_owner(uuid, uuid), public.fist_bumps_on(uuid[], uuid[]), public.new_stokes(),
+grant execute on function public.bump_target_owner(uuid, uuid), public.fist_bumps_on(uuid[], uuid[]), public.fist_bumps_by(uuid, uuid, int, int), public.new_stokes(),
   public.stokes(int, int), public.mark_stokes_seen(timestamptz), public.my_data() to authenticated;
