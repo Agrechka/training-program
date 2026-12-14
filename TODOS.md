@@ -43,7 +43,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Next features
 - **Time of an exercise someone made:** counts as 1 min in the weekly plan, unless they typed minutes. Later an AI estimates it when the exercise is created (`coach-core/src/duration.ts`).
-- **Swaps of an exercise someone made:** they use the tags the person chose. Later the AI that estimates the time also proposes the tags, and the person checks them.
+- **Swaps of an exercise someone made:** they use the body part the person chose, and the block's phase. Later the AI that estimates the time also proposes the body part and the phase.
 - **Pause for a trip or injury.** The table and the rules for coming back exist, but nothing in the app creates a pause.
 - **Dates of the whole training program.** `timeline.ts` calculates them, no screen shows them.
 - **AI weekly review.** Not built. Reads the week and suggests changes; `validate.ts` keeps its numbers within `limits.ts`. Needs the owner's Claude API key, stored as a Supabase secret, and a limit on use. Add it to the privacy policy first: training notes would go to an AI provider.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { BODY_TAGS, CATALOG, FOCUS, FOCUS_LABEL, GROUP_LABEL, groupOf, recommendedSwaps, type ExType, type Focus } from 'coach-core';
+  import { BODY_TAGS, CATALOG, FOCUS_LABEL, GROUP_LABEL, groupOf, recommendedSwaps, type ExType, type Focus } from 'coach-core';
   import { EXERCISE_ICONS } from '../lib/icons.ts';
   import { colorOf, lookOf } from '../lib/look.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -19,7 +19,7 @@
   const swaps = $derived(recommendedSwaps(d).map((e) => e.name));
   const swapText = $derived(swaps.length
     ? `Can be swapped with ${swaps.slice(0, 3).join(', ')}${swaps.length > 3 ? ` and ${swaps.length - 3} more` : ''}.`
-    : d.focus.length ? `No GetStrong exercise matches yet. ${d.type === 'SESSION' ? 'Choose a phase.' : 'Choose one body part, like Fingers or Pull, and a phase.'}` : '');
+    : '');
   const look = $derived(lookOf({ ...d, movement_key: old?.movement_key }));
   // undefined: keep the current photo; null: remove it
   let image = $state.raw<Blob | null | undefined>(undefined);
@@ -57,7 +57,6 @@
     d.grip = t === 'HANG' ? 'half_crimp' : null;
   }
 
-  const PHASES = FOCUS.filter((f) => !(BODY_TAGS as readonly Focus[]).includes(f));
   const group = $derived(groupOf({ ...d, movement_key: old?.movement_key }));
   function toggleFocus(f: Focus) {
     d.focus = d.focus.includes(f) ? d.focus.filter((x) => x !== f) : [...d.focus, f];
@@ -141,19 +140,16 @@
     </div>
   {/if}
 
-  {#snippet tags(list: readonly Focus[], dots: boolean)}
-    {#each list as f}<button class="pill" class:on={d.focus.includes(f)} aria-pressed={d.focus.includes(f)} onclick={() => toggleFocus(f)}>{#if dots}<span class="dot" style={`background:var(--${colorOf(groupOf({ type: 'REPS', focus: [f] }))})`}></span>{/if}{FOCUS_LABEL[f]}</button>{/each}
-  {/snippet}
   {#if d.type !== 'SESSION'}
     <p class="label" id="body-label">Body part</p>
-    <div class="row" role="group" aria-labelledby="body-label" style="gap:6px">{@render tags(BODY_TAGS, true)}</div>
+    <div class="row" role="group" aria-labelledby="body-label" style="gap:6px">
+      {#each BODY_TAGS as f}<button class="pill" class:on={d.focus.includes(f)} aria-pressed={d.focus.includes(f)} onclick={() => toggleFocus(f)}><span class="dot" style={`background:var(--${colorOf(groupOf({ type: 'REPS', focus: [f] }))})`}></span>{FOCUS_LABEL[f]}</button>{/each}
+    </div>
     <p class="muted hint" aria-live="polite" data-testid="group">{group
       ? `Shown with ${GROUP_LABEL[group].toLowerCase()}.${d.focus.filter((f) => (BODY_TAGS as readonly Focus[]).includes(f)).length > 1 ? ' With several, the first one here decides.' : ''}`
       : 'Gives the exercise its colour and its place in your block.'}</p>
+    {#if swapText}<p class="muted hint" aria-live="polite">{swapText}</p>{/if}
   {/if}
-  <p class="label" id="phase-label">Phases it suits</p>
-  <div class="row" role="group" aria-labelledby="phase-label" style="gap:6px">{@render tags(PHASES, false)}</div>
-  <p class="muted hint" aria-live="polite">{swapText}</p>
 
   <label for="ex-desc">Description</label>
   <textarea id="ex-desc" rows="5" maxlength="2000" bind:value={d.description}

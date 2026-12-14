@@ -98,6 +98,18 @@ describe('protocols', () => {
     expect(names(rolls)).not.toContain('repeaters'); // fingers, but another phase
     expect(names(own('x', ['strength']))).toEqual([]); // a phase alone says too little
     expect(canSwap(own('a', ['legs']), own('b', ['legs', 'strength']))).toBe(true);
+    // Without a phase, which the form doesn't ask for, the block decides.
+    const curls = own('curls', ['fingers']);
+    expect(names(curls, 'strength')).toEqual(expect.arrayContaining(['half-crimp-hang', 'finger-curl']));
+    expect(names(curls, 'strength')).not.toContain('repeaters');
+    expect(names(curls, 'power_endurance')).toContain('repeaters');
+    expect(names(own('core', ['core']), 'power')).toContain('leg-raise');
+    expect(names(own('hang', [], 'HANG'), 'strength')).toContain('half-crimp-hang'); // a hang is for fingers
+    const boulders = own('boulders', [], 'SESSION', 'bouldering');
+    expect(names(boulders, 'strength')).toContain('limit-bouldering');
+    expect(names(boulders, 'strength')).not.toContain('volume-bouldering');
+    expect(names(boulders, 'strength')).not.toContain('bouldering-4x4');
+    expect(names(boulders, 'general')).toContain('volume-bouldering');
     // Easy climbing only in General fitness, and never the deload week's climbing.
     const easy = own('easy', ['endurance', 'general'], 'SESSION', 'bouldering');
     expect(names(easy, 'general')).toEqual(['volume-bouldering']);
