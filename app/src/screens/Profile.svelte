@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { myProfile, updateProfile, achievementsOf, commentsFor, type Comment, type Profile, type Achievement } from '../lib/social.ts';
+  import { myProfile, nameTaken, updateProfile, achievementsOf, commentsFor, type Comment, type Profile, type Achievement } from '../lib/social.ts';
   import Account from './Account.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import Contact from './Contact.svelte';
@@ -36,20 +36,40 @@
     }
   });
 
-  async function saveName() {
+  const still = () => (profile?.display_name ? ` Your name is still ${profile.display_name}.` : '');
+  const TAKEN = 'This name is taken. Try another one.';
+
+  // While typing: say at once if the name is taken, and save it after a pause if it's free.
+  let pause: ReturnType<typeof setTimeout> | undefined;
+  function typing() {
+    saved = '';
+    nameError = '';
+    clearTimeout(pause);
+    const typed = name;
+    if (typed.trim()) pause = setTimeout(async () => {
+      const taken = await nameTaken(typed);
+      if (typed !== name) return;
+      if (taken) nameError = TAKEN + still();
+      else pause = setTimeout(saveName, 700);
+    }, 250);
+  }
+
+  // One at a time, so an older name never lands after a newer one.
+  let queue = Promise.resolve();
+  const saveName = () => { clearTimeout(pause); return (queue = queue.then(storeName)); };
+  async function storeName() {
     const next = name.trim() || null;
     if (!profile || next === (profile.display_name ?? null)) return;
-    nameError = '';
-    saved = '';
     try {
       await updateProfile({ display_name: next });
       profile.display_name = next;
-      saved = 'name';
+      if ((name.trim() || null) === next) { nameError = ''; saved = 'name'; }
     } catch (e) {
+      if ((name.trim() || null) !== next) return;
       const code = (e as { code?: string }).code;
-      nameError = (code === '23505' ? 'This name is taken. Try another one.'
+      nameError = (code === '23505' ? TAKEN
         : code === '23514' ? 'Use at least one letter or number, and 40 characters at most.'
-        : 'Not saved. Check your connection and try again.') + (profile.display_name ? ` Your name is still ${profile.display_name}.` : '');
+        : 'Not saved. Check your connection and try again.') + still();
     }
   }
   async function setPublic(v: boolean) {
@@ -71,7 +91,7 @@
 <h1>Profile</h1>
 {#if profile}
   <label for="name">My name</label>
-  <input id="name" bind:value={name} maxlength="40" autocomplete="off" enterkeyhint="done" oninput={() => { saved = ''; nameError = ''; }} onchange={saveName}
+  <input id="name" bind:value={name} maxlength="40" autocomplete="off" enterkeyhint="done" oninput={typing} onchange={saveName}
     onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
   {#if nameError}<p class="error" role="alert">{nameError}</p>{:else if saved === 'name'}<p class="muted" role="status">Saved</p>{/if}
 

@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(62);
+select plan(66);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -135,5 +135,15 @@ select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 update public.profiles set display_name = 'Zalice Renamed' where id = auth.uid();
 select is((select author_name from public.comments where body = 'Go Carol'), 'Zalice Renamed', 'comments follow a new name');
 
+reset role;
+update public.profiles set display_name = 'Name Test' where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+select is(public.name_taken('name.TEST'), true, 'a taken name is known before saving');
+select is(public.name_taken('Name Test 2'), false, 'a free one too');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select is(public.name_taken('Name Test'), false, 'my own name isn''t taken');
+set local role anon;
+select throws_ok($$ select public.name_taken('Name Test') $$, '42501', null, 'visitors can''t check names');
+reset role;
 select * from finish();
 rollback;

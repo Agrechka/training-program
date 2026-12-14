@@ -16,6 +16,12 @@ export async function updateProfile(p: Partial<Pick<Profile, 'display_name' | 'v
   if (error) throw error;
 }
 
+/** Does someone else have this name? False if we can't tell: saving checks again. */
+export async function nameTaken(name: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('name_taken', { name });
+  return !error && data === true;
+}
+
 // ------------------------------------------------------------------ achievements
 export interface Achievement {
   id: string; user_id: string; date: string; discipline: 'boulder' | 'route'; name: string; grade: string;

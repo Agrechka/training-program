@@ -23,12 +23,17 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await bob.getByRole('button', { name: `Add Ann ${t} as a friend` }).click();
   await expect(bob.getByText(/Add your name in your profile first/)).toBeVisible();
   await bob.goto('/#/profile');
-  await bob.getByLabel('My name').fill(`ann.${t}`);
-  await bob.getByLabel('My name').press('Enter');
+  // Said while typing, without leaving the box. One letter more and it's free, then it saves by itself.
+  const name = bob.getByLabel('My name');
+  await name.pressSequentially(`ann.${t}`);
   await expect(bob.getByText('This name is taken.')).toBeVisible();
-  await bob.getByLabel('My name').fill(`Ben ${t}`);
-  await bob.getByLabel('My name').press('Enter');
+  await expect(name).toBeFocused();
+  await bob.screenshot({ path: 'test-results/f-taken.png' });
+  await name.press('x');
+  await expect(bob.getByText('This name is taken.')).toHaveCount(0);
+  await name.fill(`Ben ${t}`);
   await expect(bob.getByText('Saved')).toBeVisible();
+  await expect(name).toBeFocused();
 
   // Private: he sees a name, nothing more, until she accepts.
   await bob.goto('/#/friends/list');
