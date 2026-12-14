@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(57);
+select plan(58);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -36,6 +36,8 @@ select is((select string_agg(name || ':' || relation, ',' order by name) from pu
 select is((select string_agg(name || ':' || relation, ',') from public.search_people('zAlice')), 'Zalice Q:none', 'a private person can be found by name');
 select is((select count(*)::int from public.search_people('%%')), 0, 'wildcards are plain text');
 select is((select count(*)::int from public.achievements), 1, 'Bob sees only public Carol''s achievement');
+delete from public.achievements;
+select is((select count(*)::int from public.achievements), 1, 'and can''t delete it');
 select is((select count(*)::int from public.feed), 0, 'but she isn''t in his activity: not a friend');
 select is((select count(*)::int from public.activity()), 0, 'nor in the fast one');
 select is((select visible from public.person(pg_temp.alice())), false, 'Alice''s profile is private');

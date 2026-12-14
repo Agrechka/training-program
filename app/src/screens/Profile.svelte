@@ -4,6 +4,7 @@
   import Account from './Account.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import Comments from './Comments.svelte';
+  import DeleteAchievement from './DeleteAchievement.svelte';
   import Nav from './Nav.svelte';
 
   let profile = $state<Profile | null>(null);
@@ -60,10 +61,12 @@
   <div class="spread"><h2>My achievements</h2><button class="link" onclick={() => (location.hash = '/achievement')}>+ Add</button></div>
   {#each achievements as a (a.id)}
     <div class="card">
+      <DeleteAchievement {a} ondeleted={() => (achievements = achievements.filter((s) => s.id !== a.id))}>
       <div class="row" style="flex-wrap:nowrap;gap:12px"><ExerciseIcon trophy />
         <div style="flex:1;min-width:0"><strong>{a.name}</strong><div class="muted">{a.style} · {a.date}</div></div>
-        <strong>{a.grade}</strong></div>
-      {#if a.note}<div class="muted">{a.note}</div>{/if}
+        <strong style="align-self:flex-start">{a.grade}</strong></div>
+      {#if a.note}<div class="muted" style="padding-right:32px;margin-top:6px">{a.note}</div>{/if}
+      </DeleteAchievement>
       <Comments target={{ achievement_id: a.id }} ownerId={profile.id} myId={profile.id} bind:comments={comments[a.id]} />
     </div>
   {:else}

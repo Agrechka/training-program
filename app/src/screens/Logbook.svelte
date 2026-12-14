@@ -97,7 +97,7 @@
   {#if loaded}
     {#if day}
       <h2>{longDay(day)}</h2>
-      {#each sent(day) as a (a.id)}<Achieved {a} {myId} />{/each}
+      {#each sent(day) as a (a.id)}<Achieved {a} {myId} ondeleted={() => (sends = sends.filter((s) => s.id !== a.id))} />{/each}
       {#each of(day) as entry (entry.item_id)}<LogEntry {entry} {myId} where />{/each}
       {#if !sent(day).length && !of(day).length}<p class="muted">Nothing logged this day.</p>{/if}
     {:else}

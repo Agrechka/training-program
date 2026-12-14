@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { befriend, signUpWithBlock } from './helpers.ts';
+import { befriend, signUpWithBlock, sql } from './helpers.ts';
 
 test('friends see each other’s training and comment; only friends, even when private', async ({ browser }) => {
   const t = Date.now();
@@ -73,6 +73,16 @@ test('friends see each other’s training and comment; only friends, even when p
   await expect(hers).toHaveCount(2);
   await expect(hers.first()).toContainText('The Mandala');
   await bob.screenshot({ path: 'test-results/s-feed.png' });
+  // Deleted from her profile, it's gone for her friends too, with its comments.
+  const bin = alice.getByRole('button', { name: `Delete The Mandala ${t}` });
+  await bin.scrollIntoViewIfNeeded();
+  await alice.screenshot({ path: 'test-results/s-bin.png' });
+  await bin.click();
+  await alice.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(alice.getByText('No sends logged yet.')).toBeVisible();
+  await bob.reload();
+  await expect(hers).toHaveCount(1);
+  expect(sql(`select count(*) from public.comments where body = 'Huge! 🔥 ${t}'`)).toBe('0');
 
   // No longer friends: private means nothing is left to see.
   await bob.goto('/#/friends/list');

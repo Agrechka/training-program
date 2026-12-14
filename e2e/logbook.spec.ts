@@ -83,6 +83,23 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await page.getByRole('button', { name: 'Week 1' }).click();
   await expect(card('Weighted pull-ups')).toContainText('3×3 +21kg');
 
+  // An achievement added by mistake can be deleted, after asking.
+  await page.goto('/#/logbook');
+  const send = card('The Mandala');
+  await send.locator('button.body').click();
+  await send.getByRole('button', { name: 'Delete The Mandala' }).click();
+  await send.screenshot({ path: 'test-results/l-ask.png' });
+  await send.getByRole('button', { name: 'Keep' }).click();
+  await page.screenshot({ path: 'test-results/l-delete.png' });
+  await expect(send).toBeVisible();
+  await send.getByRole('button', { name: 'Delete The Mandala' }).click();
+  await send.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(send).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `${label(day(0))}, 1 logged`, exact: true })).toBeVisible();
+  await page.reload();
+  await expect(card('Weighted pull-ups')).toBeVisible();
+  await expect(send).toHaveCount(0);
+
   expect(sql(`select count(distinct logged_at::date) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}'`)).toBe('2');
   expect(errors).toEqual([]);
 });

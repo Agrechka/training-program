@@ -37,7 +37,7 @@
   {#each entries as entry (entry.item_id)}<LogEntry {entry} {myId} />{/each}
   {#if b.achievements.length}
     <h2>Achievements in this block</h2>
-    {#each b.achievements as a (a.id)}<Achieved {a} {myId} />{/each}
+    {#each b.achievements as a (a.id)}<Achieved {a} {myId} ondeleted={() => (b!.achievements = b!.achievements.filter((s) => s.id !== a.id))} />{/each}
   {/if}
 {:else if error}
   <p class="error">{error}</p>

@@ -29,6 +29,12 @@ export async function addAchievement(a: Omit<Achievement, 'id' | 'user_id'>) {
   if (error) throw error;
 }
 
+/** Its comments go with it. */
+export async function deleteAchievement(id: string) {
+  const { error } = await supabase.from('achievements').delete().eq('id', id);
+  if (error) throw error;
+}
+
 export async function achievementsOf(userId: string): Promise<Achievement[]> {
   const { data, error } = await supabase.from('achievements').select('*').eq('user_id', userId)
     .order('date', { ascending: false }).limit(50);
