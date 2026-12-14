@@ -1,7 +1,7 @@
 -- pgTAP: exercise library, search, images.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(33);
 
 -- Ignore whatever is already in the local database (rolled back at the end).
 update public.profiles set visibility = 'private';
@@ -51,6 +51,7 @@ select throws_ok($$ update public.exercise_library set color = 'pink' $$, '23514
 select throws_ok($$ update public.exercise_library set focus = '{juggling}' $$, '23514', null, 'only known focuses');
 insert into public.logs (week_item_id, rpe) select w.id, 7 from public.week_items w join public.programs p on p.id = w.program_id where p.status = 'active';
 select is((select icon || ':' || color from public.feed where kind = 'log'), 'weighted-pull-up:blue', 'the feed shows the exercise''s icon');
+select is((select focus::text from public.feed where kind = 'log'), '{pull,strength}', 'and what it trains, for its colour');
 
 -- ---- Bob (private)
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');

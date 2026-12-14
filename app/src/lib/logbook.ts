@@ -3,7 +3,7 @@ import { me, supabase } from './data.svelte.ts';
 import type { Achievement } from './social.ts';
 import { readValues } from './values.ts';
 
-interface Shown { name: string; movement_key: string; discipline: string | null; grip: string | null; library: { description: string | null; image_path: string | null; icon: string | null; color: string | null; focus?: Focus[] | null } | null }
+interface Shown { name: string; movement_key: string; discipline: string | null; grip: string | null; library: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null } | null }
 
 /** One planned session and what I logged for it. */
 export interface Entry {
@@ -17,7 +17,7 @@ export interface Entry {
   block: { id: string; theme: Theme; weeks: number; program: string };
 }
 
-const EX = 'name, movement_key, discipline, grip, sort_order, library:exercise_library(description, image_path, icon, color, focus)';
+const EX = 'name, movement_key, discipline, grip, sort_order, library:exercise_library(description, image_path, icon, focus)';
 type Row = Record<string, unknown>;
 const toEntry = (item: Row, exercise: unknown, log: Row | null, block: Entry['block']): Entry => ({
   item_id: item.id as string, exercise_id: item.exercise_id as string, week_no: item.week_no as number, session_no: item.session_no as number,

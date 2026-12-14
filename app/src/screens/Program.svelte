@@ -16,9 +16,9 @@
   let error = $state('');
 
   const STYLE = {
-    bouldering: { icon: 'bouldering', color: 'red' },
-    sport: { icon: 'rope-climbing', color: 'blue' },
-    both: { icon: 'mountain', color: 'yellow' },
+    bouldering: { icon: 'bouldering', type: 'SESSION' },
+    sport: { icon: 'rope-climbing', type: 'SESSION' },
+    both: { icon: 'mountain', type: 'SESSION' },
   } as const;
 
   onMount(async () => {

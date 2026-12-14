@@ -318,7 +318,7 @@
     <div class="card" data-ex={i}>
       <div class="head">
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
-          <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
+          <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null })) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
             <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, ex.target.minutes ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>

@@ -38,6 +38,8 @@ Adding a recommended exercise: only with a source you actually read for how to d
 
 Lists follow `order.ts`: climbing, what the block is for (its phase tag on finger, pulling or power work), other such work, core, antagonists, legs, mobility, cardio. It's worked out from the tags when shown, not stored. It isn't the order to train in: hangs still come first when fresh.
 
+**Colours** follow the same groups (`groupOf` in `order.ts`, colours in `app/src/lib/look.ts`): climbing red, fingers and pull blue, core, push and legs yellow, mobility green, cardio purple. Nobody picks one. With body parts from several groups, the first in that order counts. Without a body part, an exercise someone made is gray, except climbing sessions and hangs: their type says it. The `color` column in `exercise_library` is no longer used.
+
 Blocks can repeat a phase or go forward, never back. The same exercise = same `movement_key` + `type` + `grip`.
 
 ## Where things are

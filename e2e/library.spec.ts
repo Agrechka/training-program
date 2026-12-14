@@ -14,7 +14,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   const shot = (p: typeof alice, name: string) => p.screenshot({ path: `test-results/${name}.png` });
   await shot(alice, 'week');
 
-  // Alice gives an exercise of her block an icon, a colour, a focus, a description and an image.
+  // Alice gives an exercise of her block an icon, a phase (climbing sessions have no body part), a description and an image.
   const card = alice.locator('.card', { hasText: 'Rope climbing' });
   await card.locator('button.body').click();
   await shot(alice, 'week-open');
@@ -22,9 +22,9 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await alice.getByRole('button', { name: 'Choose icon' }).click();
   await expect(alice.getByRole('group', { name: 'Icons' }).getByRole('button')).toHaveCount(40);
   await alice.getByRole('button', { name: 'One-arm pull-up', exact: true }).click();
-  await alice.getByRole('button', { name: 'red', exact: true }).click();
   await shot(alice, 'form');
-  await alice.getByRole('button', { name: 'Pull', exact: true }).click();
+  await expect(alice.getByRole('group', { name: 'Body part' })).toHaveCount(0);
+  await alice.getByRole('button', { name: 'Endurance', exact: true }).click();
   await alice.getByLabel('Description').fill(`Pause at the top ${t}`);
   await alice.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await alice.screenshot() });
   await expect(alice.getByAltText('How to do Rope climbing')).toBeVisible();
@@ -32,7 +32,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await card.locator('button.body').click();
   await expect(card.getByText(`Pause at the top ${t}`)).toBeVisible();
   await expect(card.getByAltText('How to do Rope climbing')).toBeVisible();
-  expect(sql(`select icon, color, focus from public.exercise_library where description = 'Pause at the top ${t}'`)).toBe('one-arm-pull-up|red|{pull}');
+  expect(sql(`select icon, focus from public.exercise_library where description = 'Pause at the top ${t}'`)).toBe('one-arm-pull-up|{endurance}');
 
   // And creates one that isn't in a block; icon and focus are optional.
   await alice.getByRole('button', { name: 'Exercises' }).click();

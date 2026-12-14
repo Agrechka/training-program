@@ -40,17 +40,26 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: '+ Add exercise' }).click();
   await page.getByLabel('Search exercises').fill('Wrist curl');
   await page.getByRole('button', { name: '+ New exercise' }).click();
-  await page.getByRole('button', { name: 'Choose icon' }).click();
-  await page.getByRole('button', { name: 'green', exact: true }).click();
+  const tile = page.getByRole('button', { name: 'Choose icon' }).locator('span').first();
+  await expect(tile).toHaveAttribute('style', /--gray/); // until a body part is chosen
+  await page.getByRole('button', { name: 'Cardio', exact: true }).click();
+  await expect(tile).toHaveAttribute('style', /--purple/);
+  await page.getByRole('button', { name: 'Legs', exact: true }).click(); // the first group counts
+  await expect(tile).toHaveAttribute('style', /--yellow/);
+  await expect(page.getByTestId('group')).toHaveText('Shown with core, push and legs. With several, the first one here decides.');
+  await page.screenshot({ path: 'test-results/c-form.png', fullPage: true });
+  await page.getByRole('button', { name: 'Cardio', exact: true }).click();
+  await page.getByRole('button', { name: 'Legs', exact: true }).click();
+  await expect(tile).toHaveAttribute('style', /--gray/);
   await page.getByLabel('Description').fill('Slow and full range');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card('Wrist curl')).toContainText('Slow and full range');
   await page.getByRole('button', { name: 'Edit Wrist curl' }).click();
   await page.getByLabel('Name').fill('Wrist curls');
-  await page.getByRole('button', { name: 'Choose icon' }).click();
-  await page.getByRole('button', { name: 'red', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Colour' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fingers', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(card('Wrist curls').locator('button.body > span').first()).toHaveAttribute('style', /--red/);
+  await expect(card('Wrist curls').locator('button.body > span').first()).toHaveAttribute('style', /--blue/);
   await page.screenshot({ path: 'test-results/e-card.png' });
   // Recommended ones stay as they are.
   await card('Weighted pull-ups').locator('button.body').click();

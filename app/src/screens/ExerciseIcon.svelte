@@ -3,7 +3,7 @@
   import { lookOf, type Look } from '../lib/look.ts';
 
   let { of, trophy = false, size = 48 }: { of?: Look; trophy?: boolean; size?: number } = $props();
-  const look = $derived(trophy ? { icon: '', color: 'yellow' } : lookOf(of ?? {}));
+  const look = $derived(trophy ? { icon: '', color: 'gold' } : lookOf(of ?? {}));
 </script>
 
 <!-- Only constants from icons.ts reach @html; lookOf() never returns an unknown key. -->

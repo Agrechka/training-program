@@ -7,7 +7,7 @@ export const BUCKET = 'exercise-images';
 
 export interface LibraryExercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null; grip: string | null;
-  description: string | null; image_path: string | null; icon: string | null; color: string | null; focus: Focus[];
+  description: string | null; image_path: string | null; icon: string | null; focus: Focus[];
   /** A recommended exercise I added to my exercises. */
   saved: boolean;
 }
@@ -57,7 +57,7 @@ export function howTo(e: { movement_key: string; type: ExType; grip?: string | n
 /** My exercises: what I made or copied, and the recommended ones I chose to keep. Blocks add entries too; those don't count. */
 export const inMyList = (e: LibraryExercise) => e.saved || !isRecommended(e);
 
-const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path, icon, color, focus, saved';
+const COLS = 'id, name, movement_key, type, discipline, grip, description, image_path, icon, focus, saved';
 
 /** All my entries, also those only my blocks use. See inMyList. */
 export async function myExercises(): Promise<LibraryExercise[]> {
@@ -80,14 +80,14 @@ export async function searchExercises(q: string): Promise<FoundExercise[]> {
   return (data ?? []) as FoundExercise[];
 }
 
-export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description' | 'icon' | 'color' | 'focus'>;
+export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description' | 'icon' | 'focus'>;
 
 /** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
 export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null): Promise<LibraryExercise> {
   // Recommended exercises stay as they are: mine needs its own name.
   if (CATALOG.some((c) => slug(c.name) === slug(d.name))) throw new Error(`“${d.name.trim()}” is already a GetStrong exercise. Give yours another name.`);
   const image_path = image ? await upload(image) : image;
-  const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, color: d.color, focus: d.focus, ...(image_path !== undefined && { image_path }) };
+  const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, focus: d.focus, ...(image_path !== undefined && { image_path }) };
   const { data, error } = old
     ? await supabase.from('exercise_library').update(fields).eq('id', old.id).select(COLS).single()
     : await supabase.from('exercise_library').insert({
@@ -117,7 +117,7 @@ export async function copyExercise(e: FoundExercise): Promise<LibraryExercise> {
   }
   const { data, error } = await supabase.from('exercise_library').insert({
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
-    description: e.description, image_path, icon: e.icon, color: e.color, focus: e.focus,
+    description: e.description, image_path, icon: e.icon, focus: e.focus,
   }).select(COLS).single();
   if (error) {
     if (image_path) await removeImage(image_path);
@@ -151,12 +151,12 @@ export async function addFromCatalog(e: CatalogExercise, mine?: LibraryExercise[
   const { data, error } = old
     ? await supabase.from('exercise_library').update({
         description: old.description ?? e.description,
-        ...(old.icon || old.color ? {} : { icon: e.icon, color: e.color }),
+        icon: old.icon ?? e.icon,
         focus: old.focus.length ? old.focus : e.focus,
       }).eq('id', old.id).select(COLS).single()
     : await supabase.from('exercise_library').insert({
         name: e.name, movement_key: e.movement_key, type: e.type, grip: e.grip, discipline: e.discipline,
-        description: e.description, icon: e.icon, color: e.color, focus: e.focus,
+        description: e.description, icon: e.icon, focus: e.focus,
       }).select(COLS).single();
   if (error) throw error;
   return data as LibraryExercise;

@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { CATALOG, FOCUS_LABEL, type CatalogExercise } from 'coach-core';
+  import { CATALOG, FOCUS_LABEL, inOrder, type CatalogExercise } from 'coach-core';
   import { copyExercise, inMyList, isRecommended, isSame, keepRecommended, myExercises, recommendedOf, searchCatalog, searchExercises, shortOf, subtitle, type FoundExercise, type LibraryExercise } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Icon from './Icon.svelte';
+  import Legend from './Legend.svelte';
   import Nav from './Nav.svelte';
 
   let { tab }: { tab: 'mine' | 'app' | 'community' } = $props();
@@ -31,8 +32,8 @@
     }
   }
   const loadMine = async () => { mine = (await myExercises()).filter(inMyList); };
-  const own = $derived(mine?.filter((e) => !isRecommended(e)) ?? []);
-  const kept = $derived(mine?.flatMap((e) => recommendedOf(e) ?? []) ?? []);
+  const own = $derived(inOrder(mine?.filter((e) => !isRecommended(e)) ?? [], undefined, (e) => e));
+  const kept = $derived(inOrder(mine?.flatMap((e) => recommendedOf(e) ?? []) ?? [], undefined, (e) => e));
 
   let timer: ReturnType<typeof setTimeout>;
   let run = 0;
@@ -47,7 +48,7 @@
     timer = setTimeout(() => void attempt(search), 250);
   }
 
-  const recommended = $derived(searchCatalog(q));
+  const recommended = $derived(inOrder(searchCatalog(q), undefined, (e) => e));
   const have = (e: CatalogExercise) => mine?.some((m) => isSame(m, e)) ?? false;
 
   async function change(f: () => Promise<unknown>) {
@@ -95,6 +96,7 @@
   <button class:on={tab === 'community'} onclick={() => (location.hash = '/exercises/community')}>Community</button>
 </div>
 
+<Legend />
 {#if tab === 'mine'}
   {#if own.length}<h2>Made by me</h2>{/if}
   {#each own as e (e.id)}

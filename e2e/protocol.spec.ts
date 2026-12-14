@@ -69,10 +69,9 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('Finger rolls');
   // What it trains decides the swaps; the form says which.
-  const trains = page.getByRole('group', { name: 'Trains' });
-  await trains.getByRole('button', { name: 'Strength', exact: true }).click();
+  await page.getByRole('group', { name: 'Phases it suits' }).getByRole('button', { name: 'Strength', exact: true }).click();
   await expect(page.getByText('No GetStrong exercise matches yet.')).toBeVisible();
-  await trains.getByRole('button', { name: 'Legs' }).click();
+  await page.getByRole('group', { name: 'Body part' }).getByRole('button', { name: 'Legs' }).click();
   await expect(page.getByText('Can be swapped with Pistol squats, Single-leg deadlifts, Hamstring curls and 1 more.')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-trains.png', fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -197,7 +196,7 @@ test('an exercise I made can be swapped in and out of a block', async ({ page })
   await page.getByRole('button', { name: 'Exercises' }).click();
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await page.getByLabel('Name').fill('Shrimp squats');
-  for (const t of ['Legs', 'Strength']) await page.getByRole('group', { name: 'Trains' }).getByRole('button', { name: t, exact: true }).click();
+  for (const t of ['Legs', 'Strength']) await page.getByRole('button', { name: t, exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.card', { hasText: 'Shrimp squats' })).toBeVisible();
 
