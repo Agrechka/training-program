@@ -222,6 +222,34 @@ export const CATALOG: CatalogExercise[] = [
       'RPE 4 · 30 min\n\nEasy enough to talk. Cycling or a fast uphill walk works too.',
   },
   {
+    id: 'steady-run', short: 'A medium run: you can talk, but not sing.',
+    name: 'Steady run', movement_key: 'steady-run', type: 'TIMED', grip: null, discipline: null,
+    focus: ['cardio', 'general'], icon: 'run-sprint', rpe: 6, target: { minutes: 40 }, coach: false,
+    description:
+      'RPE 6 · 40 min\nStart with 10 easy minutes.\n\nOne even pace, harder than an easy run. You can say a sentence, but not sing.\n\nBest on a day without climbing.',
+  },
+  {
+    id: 'bike-ride', short: 'A relaxed ride, outside or on a trainer.',
+    name: 'Bike ride', movement_key: 'bike-ride', type: 'TIMED', grip: null, discipline: null,
+    focus: ['cardio', 'general'], icon: 'bike', rpe: 5, target: { minutes: 45 }, coach: false,
+    description:
+      'RPE 5 · 45 min\n\nMostly flat, in a light gear, at a pace where you can talk. Outside or on an indoor bike.\n\nEasy on the fingers: good on a day without climbing.',
+  },
+  {
+    id: 'swimming', short: 'Short lengths with short rests.',
+    name: 'Swimming', movement_key: 'swimming', type: 'TIMED', grip: null, discipline: null,
+    focus: ['cardio', 'general'], icon: 'swimming', rpe: 5, target: { minutes: 30 }, coach: false,
+    description:
+      'RPE 5 · 30 min\nSwim 50 m, rest 20–30 s, and repeat.\n\nStart and finish with a few easy lengths. Keep a comfortable pace and breathe calmly. Any stroke.\n\nShoulders tired from climbing? Choose the bike instead.',
+  },
+  {
+    id: 'uphill-walk', short: 'A brisk walk uphill or a hike.',
+    name: 'Uphill walk', movement_key: 'uphill-walk', type: 'TIMED', grip: null, discipline: null,
+    focus: ['cardio', 'general'], icon: 'trekking', rpe: 5, target: { minutes: 45 }, coach: false,
+    description:
+      'RPE 5 · 45 min\n\nA hike, or a treadmill on a slope. Walk fast enough to breathe harder, but still talk.\n\nNo hills? Walk briskly on the flat for longer.',
+  },
+  {
     id: 'body-saw', short: 'A moving plank with your feet in straps.',
     name: 'TRX body saw', movement_key: 'trx-body-saw', type: 'REPS', grip: null, discipline: null,
     focus: ['core', 'strength'], icon: 'plank', rpe: 8, target: { sets: 3, reps: 8 }, coach: false,

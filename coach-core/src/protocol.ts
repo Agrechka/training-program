@@ -44,6 +44,7 @@ const V = 'volume-bouldering', L = 'limit-bouldering', H = 'limit-routes', X4 = 
 const SWAPS = [
   ['half-crimp-hang', 'open-hand-hang', 'finger-curl', 'block-pull', 'pinch-lift'],
   [X4, 'intervals-30-30', 'on-the-minute'],
+  ['easy-run', 'steady-run', 'bike-ride', 'swimming', 'uphill-walk'],
 ];
 const E = 'sport-session', B2B = 'back-to-back-routes', R = 'route-project';
 

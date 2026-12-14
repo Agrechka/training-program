@@ -86,6 +86,7 @@ describe('protocols', () => {
     expect(round('strength', 'pistol-squat')).toHaveLength(4);
     expect(round('strength', 'pistol-squat', ['hamstring-curl'])).not.toContain('hamstring-curl'); // never twice in a block
     expect(round('power_endurance', 'bouldering-4x4')).toEqual(['bouldering-4x4', 'intervals-30-30', 'on-the-minute']);
+    expect(round('general', 'easy-run')).toEqual(['easy-run', 'steady-run', 'bike-ride', 'swimming', 'uphill-walk']);
     expect(swapFor('power', 'half-crimp-hang', [])).toMatchObject({ target: { sets: 2 } }); // the phase's own volume
     for (const main of ['weighted-pull-up', 'limit-bouldering', 'repeaters', 'mobility']) expect(swapFor('strength', main, [main])).toBeNull();
   });

@@ -36,6 +36,7 @@ export const TIMING: Record<string, Timing> = {
   'external-rotation': { rep: 3, rest: 0, sides: 2 }, 'reverse-wrist-curl': { rep: 2, rest: 1, sides: 2 },
 
   mobility: { minutes: 15 }, 'easy-run': { minutes: 30 },
+  'steady-run': { minutes: 40 }, 'bike-ride': { minutes: 45 }, swimming: { minutes: 30 }, 'uphill-walk': { minutes: 45 },
 
   'limit-bouldering': { climbs: 18, rests: 17, rest: 4 }, // 3–4 problems, 4–6 tries each
   'board-session': { climbs: 18, rests: 17, rest: 3 }, // 8–10 problems, about 2 tries each
