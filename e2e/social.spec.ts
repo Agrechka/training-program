@@ -74,16 +74,15 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.getByRole('button', { name: /^Stokes/ }).click();
   const send2 = alice.locator('.card', { hasText: `The Mandala ${t}` });
   await expect(send2.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
-  await expect(send2.getByText('2 new')).toBeVisible();
   await expect(send2.getByRole('group', { name: 'Fist bumps from' })).toContainText('Climber'); // Bob has no name yet
   await expect(send2.getByRole('button', { name: 'Fist bump', exact: true })).toHaveCount(0); // not on her own
-  await expect(alice.getByText('1 new')).toHaveCount(1);
+  await expect(alice.locator('.card.new')).toHaveCount(2);
   await expect(alice.getByTestId('news')).toHaveCount(0);
   await alice.screenshot({ path: 'test-results/n-new.png' });
   // Opened once, they're no longer new, but they stay, and she can open the week they belong to.
   await alice.reload();
   await expect(send2).toBeVisible();
-  await expect(alice.getByText('1 new')).toHaveCount(0);
+  await expect(alice.locator('.card.new')).toHaveCount(0);
   await expect(alice.getByTestId('news')).toHaveCount(0);
   await alice.screenshot({ path: 'test-results/n-seen.png' });
   await alice.getByRole('button', { name: 'Strength › Week 1' }).click();

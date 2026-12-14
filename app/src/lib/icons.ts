@@ -1,5 +1,5 @@
-// Line icons on a 24×24 grid, stroke 2. The climbing figures are our own; the others come from
-// Tabler Icons (MIT, © Paweł Kuna, https://github.com/tabler/tabler-icons).
+// Line icons on a 24×24 grid, stroke 2. The climbing figures are our own; the others, except
+// the fist bump, come from Tabler Icons (MIT, © Paweł Kuna, https://github.com/tabler/tabler-icons).
 
 /** The 40 icons an exercise can have. Keys are stored in the database: never rename one. */
 export const EXERCISE_ICONS: Record<string, { label: string; svg: string }> = {
@@ -56,8 +56,9 @@ export const UI_ICONS = {
   "user": '<path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0-8 0M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>',
   "search": '<path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0m18 11l-6-6"/>',
   "pencil": '<path d="M4 20h4L18.5 9.5a2.828 2.828 0 1 0-4-4L4 16zm9.5-13.5l4 4"/>',
-  // Two fists meeting: our own.
-  "fist-bump": '<path d="M1 10h2.5L5.5 8.5H9a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H5L3 16.5H1"/><path d="M10.5 11.5H8M10.5 14.5H8"/><g transform="matrix(-1 0 0 1 24 0)"><path d="M1 10h2.5L5.5 8.5H9a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H5L3 16.5H1"/><path d="M10.5 11.5H8M10.5 14.5H8"/></g><path d="M12 3v2.5M8.5 4l1 1.8M15.5 4l-1 1.8"/>',
+  // Two fists meeting, from the side: "Workflow Teamwork Fistbump 2" by Streamline (CC BY 4.0,
+  // https://github.com/webalys-hq/streamline-vectors), with a shape added to fill. Credited in Contact.svelte.
+  "fist-bump": '<g stroke-width="1.5"><path stroke="none" d="M12.9 15.9l-.739-.729a1.28 1.28 0 0 1 0-1.839l3.4-2.69a1.366 1.366 0 0 1 1.838 0l2 2a5.2 5.2 0 0 1 1.258 2.035l.529 1.591l2.069 2.068l-4.882 4.876l-2.068-2.068l-2.949-1.11l-.876-.858a2 2 0 0 1-.014-2.843z"/><path d="m14.461 17.471l-2.3-2.3a1.28 1.28 0 0 1 0-1.839l3.4-2.69a1.366 1.366 0 0 1 1.838 0l2 2a5.2 5.2 0 0 1 1.258 2.035l.529 1.591l2.069 2.068"/><path d="m12.9 15.9l-.434.433a2 2 0 0 0 .014 2.843l.876.858l2.949 1.11l2.068 2.068"/><g transform="rotate(180 12 12)"><path stroke="none" d="M12.9 15.9l-.739-.729a1.28 1.28 0 0 1 0-1.839l3.4-2.69a1.366 1.366 0 0 1 1.838 0l2 2a5.2 5.2 0 0 1 1.258 2.035l.529 1.591l2.069 2.068l-4.882 4.876l-2.068-2.068l-2.949-1.11l-.876-.858a2 2 0 0 1-.014-2.843z"/><path d="m14.461 17.471l-2.3-2.3a1.28 1.28 0 0 1 0-1.839l3.4-2.69a1.366 1.366 0 0 1 1.838 0l2 2a5.2 5.2 0 0 1 1.258 2.035l.529 1.591l2.069 2.068"/><path d="m12.9 15.9l-.434.433a2 2 0 0 0 .014 2.843l.876.858l2.949 1.11l2.068 2.068"/></g><path d="M18.5 4.534l1.5-1.5M15.5 3.034v-2M20 7.534h2M5 18.034l-1.5 1.5M8 19.534v2M3.5 15.034h-2"/></g>',
   "message-circle": '<path d="m3 20l1.3-3.9C1.976 12.663 2.874 8.228 6.4 5.726c3.526-2.501 8.59-2.296 11.845.48c3.255 2.777 3.695 7.266 1.029 10.501S11.659 20.922 7.7 19z"/>',
   "trophy": '<path d="M8 21h8m-4-4v4M7 4h10m0 0v8a5 5 0 0 1-10 0V4M3 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0m14 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0"/>',
   "chevron-left": '<path d="m15 6l-6 6l6 6"/>',

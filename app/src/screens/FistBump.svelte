@@ -43,8 +43,8 @@
 
 {#if list && (!mine || list.length)}
   <span class="bump">
-    {#if mine}<span class="fist" class:on={list.length > 0}><Icon name="fist-bump" size={26} /></span>
-    {:else}<button class="fist" class:on={given} aria-label="Fist bump" title="Fist bump" aria-pressed={given} onclick={tap}><Icon name="fist-bump" size={26} /></button>{/if}
+    {#if mine}<span class="fist" class:on={list.length > 0}><Icon name="fist-bump" size={34} /></span>
+    {:else}<button class="fist" class:on={given} aria-label="Fist bump" title="Fist bump" aria-pressed={given} onclick={tap}><Icon name="fist-bump" size={34} /></button>{/if}
     {#if list.length}<button class="link n" aria-expanded={open} aria-label={`${list.length} fist bump${list.length > 1 ? 's' : ''}: see who`} onclick={() => (open = !open)}>{list.length}</button>{/if}
   </span>
   {#if open && list.length}

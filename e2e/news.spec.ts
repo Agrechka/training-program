@@ -29,7 +29,8 @@ test('years of comments come in pages, new ones first', async ({ page, browser }
   const cards = page.locator('.card');
   await expect(cards).toHaveCount(20);
   await expect(cards.first()).toContainText('Boulder 3');
-  await expect(cards.first()).toContainText('4 new');
+  await expect(cards.first()).toContainText('(new)');
+  await expect(page.locator('.card.new')).toHaveCount(1);
   await expect(cards.nth(1)).toContainText('Boulder 25');
   await page.screenshot({ path: 'test-results/n-many.png' });
   const from = cards.first().getByRole('group', { name: 'Fist bumps from' });

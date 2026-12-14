@@ -37,14 +37,13 @@
 </script>
 
 {#each list as c (targetOf(c))}
-  <div class="card">
+  <div class="card" class:new={c.new}>
     <div class="item">
       <ExerciseIcon of={c} trophy={!!c.achievement_id} />
       <div class="text">
-        <strong>{c.title}</strong>
+        <strong>{c.title}{#if c.new}<span class="sr"> (new)</span>{/if}</strong>
         <span class="muted">{#if c.program_id}<button class="link where" onclick={() => (location.hash = `/logbook/block/${c.program_id}/${c.week_no}`)}>{THEME_LABEL[c.theme!]} › {weekName(c.week_no!, c.weeks!)}</button>{:else}Achievement{/if} · {when(c.at)}</span>
       </div>
-      {#if c.new}<span class="new">{c.new} new</span>{/if}
     </div>
     <Comments target={c.week_item_id ? { week_item_id: c.week_item_id } : { achievement_id: c.achievement_id! }} ownerId={myId} {myId} names bind:comments={comments[targetOf(c)]} />
   </div>
@@ -59,5 +58,7 @@
   .text { flex: 1; min-width: 0; }
   .text strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
   .where { padding: 0; font-size: 13px; }
-  .new { flex: none; padding: 0 8px; border-radius: 10px; background: #c62f2f; color: #fff; font-size: 12px; line-height: 20px; }
+  .new { background: #fef4da; }
+  /* Said by screen readers, which don't tell the colour. */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
