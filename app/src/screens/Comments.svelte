@@ -23,6 +23,19 @@
     await tick();
     input?.focus();
   }
+  // A tap anywhere else closes it; scrolling doesn't. What was typed stays for the next time.
+  let form = $state<HTMLFormElement>();
+  let bubble = $state<HTMLButtonElement>();
+  let outside = false;
+  function down(e: PointerEvent) {
+    const at = e.target as Node;
+    outside = open && !form?.contains(at) && !bubble?.contains(at);
+  }
+  function up() {
+    // A moment later: the page moves when it closes, and the tap must still land where it was meant to.
+    if (outside) setTimeout(() => (open = false), 150);
+    outside = false;
+  }
   let body = $state('');
   let busy = $state(false);
   let error = $state('');
@@ -59,10 +72,12 @@
   }
 </script>
 
+<svelte:window onpointerdown={down} onpointerup={up} onpointercancel={() => (outside = false)} />
+
 <div class="comments">
   <div class="react">
     <FistBump {target} mine={ownerId === myId} {myId} {names} onerror={(m) => (error = m)} />
-    <button class="cta" class:on={open} aria-label="Comment" title="Comment" aria-expanded={open} onclick={write}><Icon name="comment" size={34} /></button>
+    <button bind:this={bubble} class="cta" class:on={open} aria-label="Comment" title="Comment" aria-expanded={open} onclick={write}><Icon name="comment" size={34} /></button>
   </div>
   {#if shown.length < list.length}<button class="link" onclick={() => (all = true)}>Show {list.length - shown.length} earlier</button>{/if}
   {#each shown as c (c.id)}
@@ -81,7 +96,7 @@
     </div>
   {/each}
   {#if open}
-    <form onsubmit={send} class="row">
+    <form bind:this={form} onsubmit={send} class="row">
       <input style="flex:1" maxlength="1000" placeholder="Write a comment" bind:value={body} bind:this={input} aria-label="Your comment" />
       <button class="primary" disabled={busy || !body.trim()}>Send</button>
     </form>

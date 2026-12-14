@@ -30,6 +30,24 @@ test('friends see each other’s training and comment; only friends, even when p
   await send.getByLabel('Your comment').fill(`Huge! 🔥 ${t}`);
   await send.getByRole('button', { name: 'Send' }).click();
   await expect(send.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
+  // A tap elsewhere closes the field, and keeps what was typed.
+  const field = send.getByLabel('Your comment');
+  await field.fill('Half a thought');
+  await field.click();
+  await bob.waitForTimeout(300);
+  await expect(field).toBeVisible();
+  await bob.getByRole('heading', { name: 'Friends' }).click();
+  await expect(field).toHaveCount(0);
+  await send.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('Half a thought');
+  // A tap on another card's bubble opens that one instead.
+  const other = bob.locator('.card', { hasText: 'Max hangs' }).first();
+  await other.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(field).toHaveCount(0);
+  await expect(other.getByLabel('Your comment')).toBeFocused();
+  await other.getByRole('button', { name: 'Comment', exact: true }).click();
+  await expect(other.getByLabel('Your comment')).toHaveCount(0);
   // And gives it a fist bump, takes it back, and gives it again.
   const fist = send.getByRole('button', { name: 'Fist bump', exact: true });
   const given = () => sql(`select count(*) from public.fist_bumps b join public.achievements a on a.id = b.achievement_id where a.name = 'The Mandala ${t}'`);
