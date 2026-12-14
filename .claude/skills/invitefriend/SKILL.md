@@ -18,7 +18,7 @@ Typing this command with an email is the user's go-ahead to add that email to th
 3. Tell the user what the last lines say, in plain words:
    - `INVITED`: on the list. `ALREADY INVITED`: was on it already. `ALREADY JOINED`: they have an account, so they only need the link.
    - The email draft is open and the message is copied (it can be pasted into WhatsApp). **The user has to send it.** Each message names that friend's own email, so with several friends the clipboard only holds the last one: point to the drafts for the others.
-   - `YOUR NAME`: if it looks like an email name rather than a person's name, suggest changing it in Profile first, because that is the name they will see under suggested friends.
+   - `YOUR NAME`: if it looks like an email name rather than a person's name, suggest changing it in Profile first, because that is the name they will see on the friend request.
 4. Remind them that the login code can land in spam.
 
 If the script fails, show its error and stop. Don't write to the database another way. Never put an invited email in a file, a commit, or any service other than the GetStrong database: this repository is public.

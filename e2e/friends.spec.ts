@@ -92,30 +92,38 @@ test('find, ask, accept; public without being friends; block and unblock', async
   expect(errors).toEqual([]);
 });
 
-test('who made the app is suggested to new people, not added', async ({ page }) => {
+test('who made the app asks new people, who accept or decline', async ({ browser }) => {
   const t = Date.now();
   const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'founder+${t}@example.com') returning id`);
   sql(`update public.profiles set display_name = 'Founder ${t}' where id = '${id}'; delete from public.founder; insert into public.founder values ('${id}')`);
+  const friends = () => sql(`select count(*) || '/' || count(*) filter (where accepted) from public.friendships where requester_id = '${id}'`);
   try {
-    await signUp(page, `new+${t}@example.com`);
-    await expect(page.getByText('would love to be your first friend')).toBeVisible();
-    await page.screenshot({ path: 'test-results/f-welcome.png' });
-    await page.getByRole('button', { name: 'Find friends' }).click();
-    await expect(page.getByText('No friends yet.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Suggested' })).toBeVisible();
-    await page.screenshot({ path: 'test-results/f-suggested.png' });
-    await page.getByRole('button', { name: 'Add your name in Profile' }).click();
-    await page.getByLabel('My name').fill(`New ${t}`);
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved')).toBeVisible();
-    await page.goto('/#/friends/list');
-    await page.getByRole('button', { name: `Add Founder ${t} as a friend` }).click();
-    await expect(page.getByRole('heading', { name: 'Requests sent' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Suggested' })).toHaveCount(0);
-    await page.goto('/#/');
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
-    await expect(page.getByLabel('Welcome')).toHaveCount(0);
+    const yes = await (await browser.newContext()).newPage();
+    await signUp(yes, `yes+${t}@example.com`);
+    const card = yes.getByLabel('Welcome');
+    await expect(card).toContainText(`Founder ${t}, who made this app, would like to be your friend.`);
+    await expect(yes.getByTestId('requests')).toBeVisible();
+    await yes.screenshot({ path: 'test-results/f-welcome.png' });
+    expect(friends()).toBe('1/0');
+    await card.getByRole('button', { name: `Accept Founder ${t}` }).click();
+    await expect(card).toHaveCount(0);
+    await expect(yes.getByTestId('requests')).toHaveCount(0);
+    expect(friends()).toBe('1/1');
+
+    // Not answered at once, it waits in Friends too. Declined, it doesn't come back.
+    const no = await (await browser.newContext()).newPage();
+    await signUp(no, `no+${t}@example.com`);
+    await expect(no.getByLabel('Welcome')).toBeVisible();
+    await no.goto('/#/friends/list');
+    await expect(no.getByRole('heading', { name: 'Friend requests' })).toBeVisible();
+    await no.screenshot({ path: 'test-results/f-first-request.png' });
+    await no.getByRole('button', { name: `Decline Founder ${t}` }).click();
+    await expect(no.getByRole('heading', { name: 'Friend requests' })).toHaveCount(0);
+    expect(friends()).toBe('1/1');
+    await no.goto('/#/');
+    await no.reload();
+    await expect(no.getByRole('button', { name: 'Create a training program' })).toBeVisible();
+    await expect(no.getByLabel('Welcome')).toHaveCount(0);
   } finally {
     sql(`delete from public.founder where user_id = '${id}'`);
   }

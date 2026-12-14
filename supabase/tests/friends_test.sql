@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(58);
+select plan(62);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -105,12 +105,14 @@ select throws_ok($$ insert into public.founder values (auth.uid()) $$, '42501', 
 reset role;
 insert into public.founder values (pg_temp.carol());
 insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'new@example.com');
-select is((select count(*)::int from public.friendships where pg_temp.carol() in (requester_id, addressee_id)), 0, 'the founder is nobody''s friend by default, not even of new people');
+select is((select string_agg((requester_id = pg_temp.carol() and addressee_id = '55555555-5555-5555-5555-555555555555' and not accepted)::text, ',') from public.friendships where pg_temp.carol() in (requester_id, addressee_id)), 'true', 'the founder asks new people, and only them');
 select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
-select is((select count(*)::int from public.activity()), 0, 'so nothing is shared');
-select is((select name from public.suggested_friend()), 'Zcarol Q', 'but is suggested');
+select is((select count(*)::int from public.activity()), 0, 'nothing is shared before they answer');
+select is((select name || ' ' || relation from public.suggested_friend()), 'Zcarol Q asks_me', 'they see who asks');
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
-select is((select count(*)::int from public.suggested_friend()), 0, 'not to themselves');
+select is((select count(*)::int from public.suggested_friend()), 0, 'the founder has no request from themselves');
+select is(public.can_view('55555555-5555-5555-5555-555555555555'), false, 'and can''t see the new person''s training yet');
+select throws_ok($$ select public.accept_friend('55555555-5555-5555-5555-555555555555') $$, 'P0001', 'This request was withdrawn.', 'nor accept for them');
 set local role anon;
 select throws_ok($$ select * from public.search_people('zalice') $$, '42501', null, 'signed-out visitors can''t search');
 select throws_ok($$ select * from public.activity() $$, '42501', null, 'or read activity');
@@ -121,9 +123,10 @@ select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
 select throws_ok($$ update public.profiles set display_name = ' zALICE.q' where id = auth.uid() $$, '23505', null, 'a name can be used once, however it is written');
 select throws_ok($$ update public.profiles set display_name = '…' where id = auth.uid() $$, '23514', null, 'and needs a letter or number');
 select lives_ok($$ update public.profiles set display_name = 'Znew Q' where id = auth.uid() $$, 'a free name is fine');
-select is(public.ask_friend(pg_temp.carol()), 'asked', 'they can ask the founder');
-select is((select count(*)::int from public.suggested_friend()), 0, 'who is then no longer suggested');
-select public.remove_friend(pg_temp.carol());
+select is(public.accept_friend(pg_temp.carol()), 'friend', 'they can accept the founder');
+select is((select count(*)::int from public.suggested_friend()), 0, 'and aren''t asked again');
+select is(public.remove_friend(pg_temp.carol()), 'none', 'nor after declining or removing');
+select is((select count(*)::int from public.suggested_friend()), 0, 'the request doesn''t come back');
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 select public.block_person('55555555-5555-5555-5555-555555555555');
 select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
