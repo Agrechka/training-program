@@ -77,7 +77,7 @@
 <div class="comments">
   <div class="react">
     <FistBump {target} mine={ownerId === myId} {myId} {names} onerror={(m) => (error = m)} />
-    <button bind:this={bubble} class="cta" class:on={open} aria-label="Comment" title="Comment" aria-expanded={open} onclick={write}><Icon name="comment" size={28} /></button>
+    <button bind:this={bubble} class="cta" class:on={open} aria-label="Comment" title="Comment" aria-expanded={open} onclick={write}><Icon name="comment" size={26} /></button>
   </div>
   {#if shown.length < list.length}<button class="link" onclick={() => (all = true)}>Show {list.length - shown.length} earlier</button>{/if}
   {#each shown as c (c.id)}
