@@ -1,7 +1,7 @@
 // A training program as an Excel file: one sheet per week, and one that explains the exercises.
 // It holds the plan and whether each session was done, never the logged results.
 
-import { THEME_LABEL } from 'coach-core';
+import { DELOAD, isDeload, THEME_LABEL } from 'coach-core';
 import type { Cell, Row, Sheet } from 'write-excel-file/browser';
 import { DAYS, outbox } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
@@ -34,12 +34,21 @@ const kind = (e: Entry) => kindOf({ ...identity(e), discipline: e.exercise.disci
 const longDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const shortDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+/** The deload week before it starts: always the same. */
+const deload = (b: PastBlock, week_no: number): Entry[] => DELOAD.flatMap(({ exercise: e, sessions_per_week, target }) =>
+  Array.from({ length: sessions_per_week }, (_, i): Entry => ({
+    item_id: '', exercise_id: e.id, week_no, session_no: i + 1, type: e.type, target, day: null, log: null, upcoming: true,
+    exercise: { name: e.name, movement_key: e.movement_key, discipline: e.discipline, grip: e.grip, library: null },
+    block: { id: b.id, theme: b.theme, weeks: b.trainingWeeks, program: b.program.name },
+  })));
+
 /** Weeks that haven't started yet repeat the latest one: that's what the app does, before the weekly review. */
 function allWeeks(b: PastBlock, planned: number): Entry[][] {
   const last = b.weeks.at(-1);
   if (b.status !== 'active' || !last) return b.weeks;
   const more = Math.max(0, planned - b.weeks.length);
-  return [...b.weeks, ...Array.from({ length: more }, () => last.map((e) => ({ ...e, log: null, upcoming: true })))];
+  const training = [...b.weeks, ...Array.from({ length: more }, () => last.map((e) => ({ ...e, log: null, upcoming: true })))];
+  return isDeload(b.weeks.length, planned) ? training : [...training, deload(b, planned + 1)];
 }
 
 export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[] {
@@ -49,7 +58,7 @@ export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[
     return list.map((entries, i) => {
       const date = new Date(`${info.start_date}T12:00`);
       date.setDate(date.getDate() + 7 * i);
-      return { entries, date, no: i + 1, of: Math.max(info.weeks, list.length), theme: THEME_LABEL[b.theme], from: b.weeks.length };
+      return { entries, date, no: i + 1, of: info.weeks, theme: THEME_LABEL[b.theme], from: b.weeks.length };
     });
   });
   const everything = weeks.flatMap((w) => w.entries);
@@ -60,7 +69,7 @@ export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[
     const data: Row[] = [
       [bold(`Week ${i + 1} · ${longDate(w.date)}`)],
       [`${p.name} · Goal: ${p.goal}`],
-      [`${w.theme} block, week ${w.no} of ${w.of}${w.no > w.from ? `. Not started: same as week ${w.from} for now, and targets may change after each weekly review.` : ''}`],
+      [isDeload(w.no, w.of) ? `${w.theme} block, deload week${w.no > w.from ? '. Not started.' : ''}` : `${w.theme} block, week ${w.no} of ${w.of}${w.no > w.from ? `. Not started: same as week ${w.from} for now, and targets may change after each weekly review.` : ''}`],
       [],
       columns.map((c) => head(c.title)),
       ...rows.map((e) => columns.map((c) => cell(c.of(e, w.entries)))),

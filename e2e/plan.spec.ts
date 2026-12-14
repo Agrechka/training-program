@@ -103,12 +103,13 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   const zip = unzipSync(readFileSync('test-results/program.xlsx'));
   const part = (name: string) => strFromU8(zip[name]);
   const names = [...part('xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]+)"/g)].map((m) => m[1]);
-  expect(names).toHaveLength(6);
+  expect(names).toHaveLength(7);
   expect(names[0]).toMatch(/^Week 1 - \d+ \w+ \d{4}$/);
   expect(names[4]).toMatch(/^Week 5 - /);
-  expect(names[5]).toBe('Exercises');
+  expect(names[5]).toMatch(/^Week 6 - /);
+  expect(names[6]).toBe('Exercises');
   const text = part('xl/sharedStrings.xml');
-  for (const t of ['Max hangs', 'Monday', 'Thursday', 'Added weight (kg)', 'Yes', 'Not started']) expect(text).toContain(t);
+  for (const t of ['Max hangs', 'Monday', 'Thursday', 'Added weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
   expect(text).not.toContain('RPE 7<'); // no results
   expect(errors).toEqual([]);
 });

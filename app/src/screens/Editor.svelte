@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
     type ExType, type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
+  import { startDeload } from '../lib/deload.ts';
+  import Deload from './Deload.svelte';
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, currentCycle, deleteBlock, finishBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, currentCycle, deleteBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
@@ -47,6 +49,7 @@
   onMount(async () => {
     try {
       week = await loadWeek();
+      if (week && isDeload(week.weekNo, week.program.weeks)) return void (location.hash = '/'); // always the same
       if (week) {
         library = await myExercises();
         exercises = week.exercises.map((e) => ({
@@ -297,7 +300,7 @@
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, sessionTime(ex)].filter(Boolean).join(' · ')}</span>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, ex.target.minutes ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         {#if !week && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
@@ -352,7 +355,7 @@
   <h2>Exercises <span class="time">{blockWeekTotal(exercises)}</span></h2>
   {@render list()}
   <Danger actions={[
-    { label: 'End block', ask: 'End this block now? Your logs stay, and you choose what comes next.', run: () => finishBlock(week!.program.id) },
+    { label: 'End block', ask: 'End the training of this block now? Your logs stay, and your deload week starts.', run: () => startDeload(week!.program.id) },
     { label: 'Delete block', ask: 'Delete this block with everything you logged in it, and its comments?', run: () => deleteBlock(week!.program.id) },
   ]} />
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={saveWeek}>Save this week</button></div></div>
@@ -383,6 +386,7 @@
     {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>{/if}
   </div>
   {@render list()}
+  <Deload {weeks} />
   {#if !own}
     <div class="row">
       <button class="link" onclick={() => start([])}>Start from an empty block</button>

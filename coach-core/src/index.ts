@@ -8,3 +8,4 @@ export * from './catalog.ts';
 export * from './protocol.ts';
 export * from './guide.ts';
 export * from './duration.ts';
+export * from './deload.ts';

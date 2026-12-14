@@ -59,11 +59,19 @@ export async function createProgram(page: Page, climbing: 'Bouldering' | 'Sport 
   await expect(page.getByRole('heading', { name: 'New block' })).toBeVisible();
 }
 
-/** From My week, with a running block. */
+/** From My week, with a running block. Ending it goes through its deload week. */
 export async function endBlock(page: Page, how: 'End block' | 'Delete block' = 'End block') {
   await page.getByRole('button', { name: 'Edit week' }).click();
   await page.getByRole('button', { name: how, exact: true }).click();
   await page.getByRole('button', { name: `Yes, ${how.toLowerCase()}` }).click();
+  if (how === 'End block') await finishDeload(page);
+}
+
+export async function finishDeload(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Deload week' })).toBeVisible();
+  await page.getByRole('button', { name: 'Finish deload week' }).click();
+  await page.getByRole('button', { name: 'Yes, finish' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose your next block' })).toBeVisible();
 }
 
 export async function signUpWithBlock(page: Page, email: string, goal: string) {

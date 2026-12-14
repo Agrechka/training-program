@@ -18,7 +18,8 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 - Secrets (email key, Supabase token, API keys) are entered by the owner, never pasted in chat.
 - No hangs with negative weight: if it's too hard, the hold should be bigger.
 - Max hangs have about 3 minutes' rest after every hang. 7 s on with short rests is repeaters, a different exercise.
-- Easy climbing belongs only in General fitness. Other blocks use limit or project sessions.
+- Easy climbing belongs only in General fitness and the deload week. Other training weeks use limit or project sessions.
+- Every block ends with one deload week, always the same and not configurable (`coach-core/src/deload.ts`). `programs.weeks` counts training weeks: the deload is week `weeks + 1`.
 - Style: minimalist, light, few words, details on tap.
 
 ## Words

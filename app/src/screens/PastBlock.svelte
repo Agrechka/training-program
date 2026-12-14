@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { THEME_LABEL } from 'coach-core';
+  import { THEME_LABEL, weekName } from 'coach-core';
   import { me } from '../lib/data.svelte.ts';
   import { block, type PastBlock } from '../lib/logbook.ts';
   import Achieved from './Achieved.svelte';
@@ -31,7 +31,7 @@
   <h1>{THEME_LABEL[b.theme]}</h1>
   <p class="muted">{b.program.name} · Goal: {b.program.goal}</p>
   <div class="weeks" role="group" aria-label="Week">
-    {#each b.weeks as _, i}<button class:on={n === i + 1} aria-pressed={n === i + 1} onclick={() => (n = i + 1)}>Week {i + 1}</button>{/each}
+    {#each b.weeks as _, i}<button class:on={n === i + 1} aria-pressed={n === i + 1} onclick={() => (n = i + 1)}>{weekName(i + 1, b.trainingWeeks)}</button>{/each}
   </div>
   <p class="muted">{entries.filter((e) => e.log?.done).length}/{entries.length} done</p>
   {#each entries as entry (entry.item_id)}<LogEntry {entry} {myId} />{/each}

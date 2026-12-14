@@ -398,13 +398,15 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
 
 /** Last block's exercises and their latest targets, to prefill the next block. */
 export async function previousExercises(): Promise<NewExercise[]> {
-  const { data: prog } = await supabase.from('programs').select('id').eq('user_id', await me()).eq('status', 'completed')
+  const { data: prog } = await supabase.from('programs').select('id, weeks').eq('user_id', await me()).eq('status', 'completed')
     .order('completed_at', { ascending: false }).limit(1).maybeSingle();
   if (!prog) return [];
   const { data: ex } = await supabase.from('exercises').select('*').eq('program_id', prog.id).order('sort_order');
-  const { data: items } = await supabase.from('week_items').select('*').eq('program_id', prog.id).eq('session_no', 1)
+  const { data: items } = await supabase.from('week_items').select('*').eq('program_id', prog.id).eq('session_no', 1).lte('week_no', prog.weeks)
     .order('week_no', { ascending: false });
-  return (ex ?? []).map((e) => ({
+  // Only what was still in the block at the end, without the deload week.
+  const last = items?.[0]?.week_no;
+  return (ex ?? []).filter((e) => (items ?? []).some((i) => i.exercise_id === e.id && i.week_no === last)).map((e) => ({
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
     coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
     target: readValues((items ?? []).find((i) => i.exercise_id === e.id) ?? e, items?.length ? 'target_' : 'base_'),

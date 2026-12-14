@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { WeekStats } from 'coach-core';
-  import { loadWeek, openReview, saveDraftEdits, startNextWeek, finishBlock, type ProposalRow, type Week } from '../lib/data.svelte.ts';
+  import { DELOAD_TEXT, isDeload, type WeekStats } from 'coach-core';
+  import { startDeload } from '../lib/deload.ts';
+  import { loadWeek, openReview, saveDraftEdits, startNextWeek, type ProposalRow, type Week } from '../lib/data.svelte.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
 
@@ -17,7 +18,8 @@
   onMount(async () => {
     try {
       week = await loadWeek();
-      if (!week) return void (location.hash = '/');
+      // A deload week has nothing to review.
+      if (!week || isDeload(week.weekNo, week.program.weeks)) return void (location.hash = '/');
       const r = await openReview(week);
       reviewId = r.review.id;
       stats = r.stats;
@@ -47,13 +49,12 @@
     busy = false;
   }
 
-  async function finish() {
+  async function deload() {
     if (!week) return;
     busy = true;
     error = '';
     try {
-      await saveDraftEdits(reviewId, $state.snapshot(rows));
-      await finishBlock(week.program.id);
+      await startDeload(week.program.id);
       location.hash = '/';
     } catch (e) {
       error = (e as Error).message;
@@ -90,11 +91,11 @@
   {/if}
 
   {#if isLast}
-    <h2>Block finished</h2>
-    <p class="muted">{week.program.theme === 'performance' ? 'Did you reach your goal? ' : ''}Next: a rest week. These targets will prefill your next block.</p>
+    <h2>Next: your deload week</h2>
+    <p>{DELOAD_TEXT}</p>
+    <p class="muted">{week.program.theme === 'performance' ? 'Did you reach your goal? ' : ''}Your weights are kept for your next block.</p>
   {:else}
-    <h2>Next week</h2>
-  {/if}
+  <h2>Next week</h2>
 
   {#each rows as row (row.exercise_id)}
     <div class="card">
@@ -102,7 +103,6 @@
         <ExerciseIcon of={{ ...row, ...exerciseOf(row.exercise_id), ...exerciseOf(row.exercise_id)?.library }} />
         <div style="min-width:0"><strong>{row.name}</strong><div class="muted">this week: {formatTarget(row.type, row.current)}</div></div>
       </div>
-      {#if !isLast}
         <div class="row">
           {#each fieldsFor(row.type, row.target) as f}
             <span>
@@ -113,17 +113,15 @@
             </span>
           {/each}
         </div>
-      {:else}
-        <div>{formatTarget(row.type, row.target)}</div>
-      {/if}
       <div class="muted">{row.reason}</div>
       {#if changed(row)}<div class="muted">rules: {formatTarget(row.type, row.baseline.target)} ({row.baseline.reason})</div>{/if}
     </div>
   {/each}
+  {/if}
 
   <div class="bottom"><div>
     {#if isLast}
-      <button class="primary" disabled={busy} onclick={finish}>Finish block</button>
+      <button class="primary" disabled={busy} onclick={deload}>Start deload week</button>
     {:else}
       <button class="primary" disabled={busy} onclick={start}>Start week {week.weekNo + 1}</button>
     {/if}

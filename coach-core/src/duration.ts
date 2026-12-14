@@ -42,6 +42,7 @@ export const TIMING: Record<string, Timing> = {
   'boulder-project': { climbs: 12, rests: 11, rest: 5 }, // the number of tries is a guess
   'volume-bouldering': { climbs: 18, rests: 17, rest: 1.5 },
   'bouldering-4x4': { climbs: 16, rests: 3, rest: 4 },
+  'no-pressure-climbing': { minutes: 60 },
   'intervals-30-30': { minutes: 20 }, 'on-the-minute': { minutes: 10 },
   'limit-routes': { climbs: 4.5, rests: 3.5, rest: 20 }, 'route-project': { climbs: 3.5, rests: 2.5, rest: 20 },
   'sport-session': { climbs: 6.5, rests: 5.5, rest: 10 }, 'back-to-back-routes': { climbs: 8, rests: 3, rest: 10 },

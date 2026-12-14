@@ -13,7 +13,8 @@ export interface Entry {
   /** In the Excel file: in a week that hasn't started. */
   upcoming?: boolean;
   log: { done: boolean; rpe: number | null; note: string | null; flexibility: number | null; actual: Values; logged_at: string } | null;
-  block: { id: string; theme: Theme; program: string };
+  /** weeks: training weeks, the deload week comes after them. */
+  block: { id: string; theme: Theme; weeks: number; program: string };
 }
 
 const EX = 'name, movement_key, discipline, grip, sort_order, library:exercise_library(description, image_path, icon, color)';
@@ -33,7 +34,7 @@ export async function month(year: number, m: number): Promise<{ entries: Entry[]
   const iso = (d: Date) => d.toISOString();
   const ymd = (y: number, mm: number) => { const d = new Date(Date.UTC(y, mm, 1)); return d.toISOString().slice(0, 10); };
   const [logs, sends] = await Promise.all([
-    supabase.from('logs').select(`*, exercises(${EX}), week_items!inner(*, programs!inner(id, theme, cycle:cycles(name)))`)
+    supabase.from('logs').select(`*, exercises(${EX}), week_items!inner(*, programs!inner(id, theme, weeks, cycle:cycles(name)))`)
       .eq('user_id', uid).eq('done', true)
       .gte('logged_at', iso(new Date(year, m, 1))).lt('logged_at', iso(new Date(year, m + 1, 1))).order('logged_at'),
     supabase.from('achievements').select('*').eq('user_id', uid).gte('date', ymd(year, m)).lt('date', ymd(year, m + 1)).order('created_at'),
@@ -42,8 +43,8 @@ export async function month(year: number, m: number): Promise<{ entries: Entry[]
   return {
     entries: (logs.data as Row[]).map((l) => {
       const item = l.week_items as Row;
-      const p = item.programs as { id: string; theme: Theme; cycle: { name: string } };
-      return toEntry(item, l.exercises, l, { id: p.id, theme: p.theme, program: p.cycle.name });
+      const p = item.programs as { id: string; theme: Theme; weeks: number; cycle: { name: string } };
+      return toEntry(item, l.exercises, l, { id: p.id, theme: p.theme, weeks: p.weeks, program: p.cycle.name });
     }),
     achievements: (sends.data ?? []) as Achievement[],
   };
@@ -63,24 +64,26 @@ export async function programs(): Promise<PastProgram[]> {
 }
 
 export interface PastBlock {
-  id: string; theme: Theme; status: string; program: { name: string; goal: string }; weeks: Entry[][]; achievements: Achievement[];
+  id: string; theme: Theme; status: string; program: { name: string; goal: string };
+  /** The deload week comes after the training weeks. */
+  trainingWeeks: number; weeks: Entry[][]; achievements: Achievement[];
 }
 /** One of my blocks, with every week. */
 export async function block(id: string): Promise<PastBlock | null> {
   const uid = await me();
   const [p, items, sends] = await Promise.all([
-    supabase.from('programs').select('id, theme, status, cycle:cycles(name, goal)').eq('user_id', uid).eq('id', id).maybeSingle(),
+    supabase.from('programs').select('id, theme, status, weeks, cycle:cycles(name, goal)').eq('user_id', uid).eq('id', id).maybeSingle(),
     supabase.from('week_items').select(`*, exercises(${EX}), logs(*)`).eq('program_id', id).order('week_no').order('session_no'),
     supabase.from('achievements').select('*').eq('user_id', uid).eq('program_id', id).order('date'),
   ]);
   if (p.error || items.error || sends.error) throw p.error ?? items.error ?? sends.error;
   if (!p.data) return null;
-  const b = p.data as unknown as { id: string; theme: Theme; status: string; cycle: PastBlock['program'] };
+  const b = p.data as unknown as { id: string; theme: Theme; status: string; weeks: number; cycle: PastBlock['program'] };
   const weeks: Entry[][] = [];
   const order = (r: Row) => (r.exercises as { sort_order: number }).sort_order;
   for (const i of (items.data as Row[]).sort((x, y) => order(x) - order(y))) {
     const log = (Array.isArray(i.logs) ? i.logs[0] : i.logs) as Row | null | undefined;
-    (weeks[(i.week_no as number) - 1] ??= []).push(toEntry(i, i.exercises, log ?? null, { id: b.id, theme: b.theme, program: b.cycle.name }));
+    (weeks[(i.week_no as number) - 1] ??= []).push(toEntry(i, i.exercises, log ?? null, { id: b.id, theme: b.theme, weeks: b.weeks, program: b.cycle.name }));
   }
-  return { id: b.id, theme: b.theme, status: b.status, program: b.cycle, weeks, achievements: (sends.data ?? []) as Achievement[] };
+  return { id: b.id, theme: b.theme, status: b.status, program: b.cycle, trainingWeeks: b.weeks, weeks, achievements: (sends.data ?? []) as Achievement[] };
 }

@@ -366,6 +366,13 @@ export const CATALOG: CatalogExercise[] = [
     description:
       'RPE 7 · 3 sets of 30 s\nRest 1 min between sets.\n\nOn your back, arms overhead, shoulders and legs just off the floor. Press your lower back into the floor the whole time.\n\nToo hard? Bend your knees or lift your legs higher.',
   },
+  {
+    id: 'no-pressure-climbing', short: 'Climb for fun, well below your limit.',
+    name: 'No pressure climbing', movement_key: 'no-pressure-climbing', type: 'SESSION', grip: null, discipline: 'bouldering',
+    focus: ['general'], icon: 'mountain', color: 'green', rpe: 4, target: {}, coach: false,
+    description:
+      'RPE 4 · about 1 hour\n\nJust have fun. Climb whatever you feel like, boulders or routes, without trying too hard. No goals, no projects, nothing to prove.\n\nStop while you still want more.',
+  },
 ];
 
 export const catalogById = (id: string): CatalogExercise => {

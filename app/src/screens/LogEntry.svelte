@@ -1,6 +1,6 @@
 <script lang="ts">
   // One line of the logbook; tap for exactly what was planned and logged.
-  import { THEME_LABEL } from 'coach-core';
+  import { THEME_LABEL, weekName } from 'coach-core';
   import { dayOf, longDay } from '../lib/dates.ts';
   import type { Entry } from '../lib/logbook.ts';
   import { commentsFor, type Comment } from '../lib/social.ts';
@@ -33,7 +33,7 @@
       {#if e.log?.flexibility}<dt>Flexibility</dt><dd>{e.log.flexibility} of 5</dd>{/if}
       {#if e.log}<dt>Day</dt><dd>{longDay(dayOf(e.log.logged_at))}</dd>{/if}
       {#if e.log?.note}<dt>Note</dt><dd class="note">{e.log.note}</dd>{/if}
-      {#if where}<dt>Part of</dt><dd><button class="link" onclick={() => (location.hash = `/logbook/block/${e.block.id}/${e.week_no}`)}>{e.block.program} › {THEME_LABEL[e.block.theme]} › Week {e.week_no}</button></dd>{/if}
+      {#if where}<dt>Part of</dt><dd><button class="link" onclick={() => (location.hash = `/logbook/block/${e.block.id}/${e.week_no}`)}>{e.block.program} › {THEME_LABEL[e.block.theme]} › {weekName(e.week_no, e.block.weeks)}</button></dd>{/if}
     </dl>
     {#if comments}<Comments target={{ week_item_id: e.item_id }} ownerId={myId} {myId} bind:comments />{/if}
   {/if}

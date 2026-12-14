@@ -76,7 +76,9 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await book();
   await page.getByRole('button', { name: 'Training programs' }).click();
   await page.getByRole('button', { name: /^Strength/ }).click();
-  await expect(page.getByRole('button', { name: 'Week 2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Deload week' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('0/7 done')).toBeVisible();
+  await page.getByRole('button', { name: 'Week 2' }).click();
   await expect(page.getByText('0/11 done')).toBeVisible();
   await page.getByRole('button', { name: 'Week 1' }).click();
   await expect(card('Weighted pull-ups')).toContainText('3×3 +21kg');

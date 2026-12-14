@@ -24,7 +24,7 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
 
   // How long it takes: each exercise, and the week.
   await expect(limit).toContainText('1 h 35');
-  await expect(page.locator('.card', { hasText: 'Mobility' })).toContainText('2× a week · 15 min each');
+  await expect(page.locator('.card', { hasText: 'Mobility' })).toContainText('15 min · 2× a week');
   const total = page.getByRole('heading', { name: /^Exercises/ });
   await expect(total).toContainText(/1[2-9] a week · about \d h( \d\d)?/);
   const normal = await total.innerText();

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { latestCode, MAIL, signUpWithBlock, sql, startFixedBlock } from './helpers.ts';
+import { createProgram, finishDeload, latestCode, MAIL, signUp, signUpWithBlock, sql, startFixedBlock } from './helpers.ts';
 
 test('invite-only login, block setup, logging, finish week, start week 2', async ({ page }) => {
   const email = `athlete+${Date.now()}@example.com`;
@@ -79,4 +79,54 @@ test('offline taps sync when the connection returns', async ({ page, context }) 
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByText('⏳')).toHaveCount(0);
   expect(sql(`select count(*) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}'`)).toBe('1');
+});
+
+test('every block ends with the same deload week', async ({ page }) => {
+  const email = `deload+${Date.now()}@example.com`;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUp(page, email);
+  await createProgram(page, 'Bouldering', 'Goal');
+  const deload = page.getByRole('region', { name: /^Then: deload week/ });
+  await expect(deload).toContainText('Week 5, after your 4 training weeks.');
+  for (const t of ['7 a week · about 3 h 45', 'No pressure climbing', '2× a week · 1 h each', 'Mobility', 'Easy run']) await expect(deload).toContainText(t);
+  await deload.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/d-new.png' });
+  await page.getByLabel('Weeks').fill('1');
+  await expect(deload).toContainText('Week 2, after your training week.');
+  await page.getByRole('button', { name: '+ Add exercise' }).click();
+  await page.getByLabel('Search exercises').fill('Board session');
+  await page.getByRole('button', { name: /^Board session/ }).click();
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByText('Week 1 of 1')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Finish week' }).click();
+  await expect(page.getByRole('heading', { name: 'Next: your deload week' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/d-review.png' });
+  await page.getByRole('button', { name: 'Start deload week' }).click();
+  await expect(page.getByRole('heading', { name: 'Deload week' })).toBeVisible();
+  await expect(page.getByText('End of your general fitness block')).toBeVisible();
+  await expect(page.getByText('0/7 done')).toBeVisible();
+  await expect(page.getByText('7 exercises · about 3 h 45')).toBeVisible();
+  await page.screenshot({ path: 'test-results/d-week.png' });
+  // It can be planned and logged, but not changed.
+  await expect(page.getByRole('button', { name: 'Edit week' })).toHaveCount(0);
+  await page.goto('/#/editor');
+  await expect(page.getByText('0/7 done')).toBeVisible();
+  const fun = page.locator('.card', { hasText: 'No pressure climbing' }).first();
+  await fun.locator('button.body').click();
+  await expect(fun.getByText(/Just have fun/)).toBeVisible();
+  await fun.getByRole('button', { name: 'RPE 3', exact: true }).click();
+  await expect(page.getByText('1/7 done')).toBeVisible();
+  await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+  await finishDeload(page);
+
+  // The next block copies the training, not the deload.
+  await page.getByRole('button', { name: 'Create a strength block' }).click();
+  await page.getByRole('button', { name: 'Copy my last block' }).click();
+  await expect(page.locator('[data-ex]', { hasText: 'Board session' })).toBeVisible();
+  await expect(page.locator('[data-ex]', { hasText: 'No pressure climbing' })).toHaveCount(0);
+  await expect(page.locator('[data-ex]', { hasText: 'Mobility' })).toHaveCount(1);
+  await expect(page.locator('[data-ex]', { hasText: 'Mobility' })).toContainText('2× a week');
+  expect(errors).toEqual([]);
 });

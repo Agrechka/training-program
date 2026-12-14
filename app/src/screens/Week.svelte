@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { currentCycle, DAYS, loadWeek, me, syncState, outbox, type Cycle, type Week } from '../lib/data.svelte.ts';
+  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, syncState, outbox, type Cycle, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
   import BlockGuide from './BlockGuide.svelte';
@@ -10,7 +10,7 @@
   import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
   import { minutesOf, weekTotal } from '../lib/time.ts';
-  import { formatMinutes, THEME_LABEL } from 'coach-core';
+  import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
   let cycle = $state<Cycle | null>(null);
@@ -40,6 +40,19 @@
   const canFinish = $derived(syncState.pending === 0 && !syncState.offline);
   const nameOf = (id: string) => week?.exercises.find((e) => e.id === id);
   let planning = $state(false);
+  const deload = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
+  let ending = $state(false);
+  let failed = $state('');
+  async function endDeload() {
+    failed = '';
+    try {
+      await finishBlock(week!.program.id);
+      deletedCache();
+      location.reload();
+    } catch (e) {
+      failed = (e as Error).message;
+    }
+  }
   /** A day's exercises in the block's order: fingers and power first, when fresh. */
   const on = (day: number | null) => week!.items.filter((i) => (i.day ?? null) === day)
     .sort((a, b) => (nameOf(a.exercise_id)?.sort_order ?? 0) - (nameOf(b.exercise_id)?.sort_order ?? 0) || a.session_no - b.session_no);
@@ -63,10 +76,12 @@
 {:else}
   <section>
     <div class="spread">
-      <span>Week {week.weekNo} of {week.program.weeks}</span>
-      <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>
+      {#if deload}<span>End of your {THEME_LABEL[week.program.theme].toLowerCase()} block</span>
+      {:else}<span>Week {week.weekNo} of {week.program.weeks}</span>
+      <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>{/if}
     </div>
-    <div class="title"><h1>{THEME_LABEL[week.program.theme]}</h1><BlockGuide theme={week.program.theme} /></div>
+    <div class="title"><h1>{deload ? 'Deload week' : THEME_LABEL[week.program.theme]}</h1>{#if !deload}<BlockGuide theme={week.program.theme} />{/if}</div>
+    {#if deload}<p class="about">{DELOAD_TEXT}</p>{/if}
     <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
     <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
     <div class="spread small"><span>{done}/{week.items.length} done</span></div>
@@ -100,9 +115,17 @@
   </div>
   {/each}
 
-  <button class="primary wide" style="margin-top:12px" disabled={!canFinish} onclick={() => (location.hash = '/review')}>
-    {canFinish ? 'Finish week' : 'Sync logs to finish the week'}
+  {#if ending}
+    <div class="card">
+      <p>Finish your deload week and choose your next block?</p>
+      <div class="row"><button class="primary" disabled={!canFinish} onclick={endDeload}>Yes, finish</button><button class="link" onclick={() => (ending = false)}>Not yet</button></div>
+      {#if failed}<p class="error" role="alert">{failed}</p>{/if}
+    </div>
+  {:else}
+  <button class="primary wide" style="margin-top:12px" disabled={!canFinish} onclick={() => { if (deload) ending = true; else location.hash = '/review'; }}>
+    {!canFinish ? 'Sync logs to finish the week' : deload ? 'Finish deload week' : 'Finish week'}
   </button>
+  {/if}
   {/if}
 {/if}
 
@@ -122,5 +145,6 @@
   section h1 { font-size: 20px; margin: 2px 0 4px; }
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
+  section .about { font-size: 14px; margin: 4px 0 10px; }
   .small { margin-top: 8px; }
 </style>

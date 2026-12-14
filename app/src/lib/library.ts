@@ -1,4 +1,4 @@
-import { CATALOG, FOCUS_LABEL, type CatalogExercise, type ExType, type Focus, type ProtocolExercise, type Values } from 'coach-core';
+import { CATALOG, FOCUS_LABEL, isDeload, type CatalogExercise, type ExType, type Focus, type ProtocolExercise, type Values } from 'coach-core';
 import { me, supabase, type NewExercise } from './data.svelte.ts';
 import { slug } from './slug.ts';
 import { readValues } from './values.ts';
@@ -167,14 +167,14 @@ export async function lastSettings(ids: string[]): Promise<Map<string, { coach_e
   const out = new Map<string, { coach_enabled: boolean; sessions_per_week: number; target: Values }>();
   if (!ids.length) return out;
   const { data, error } = await supabase.from('exercises')
-    .select('library_id, coach_enabled, sessions_per_week, programs!inner(created_at), week_items(*)').in('library_id', ids);
+    .select('library_id, coach_enabled, sessions_per_week, programs!inner(created_at, weeks), week_items(*)').in('library_id', ids);
   if (error) throw error;
   const rows = (data ?? []) as unknown as {
     library_id: string; coach_enabled: boolean; sessions_per_week: number;
-    programs: { created_at: string }; week_items: Record<string, unknown>[];
+    programs: { created_at: string; weeks: number }; week_items: Record<string, unknown>[];
   }[];
   for (const r of rows.sort((a, b) => b.programs.created_at.localeCompare(a.programs.created_at))) {
-    const item = r.week_items.sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
+    const item = r.week_items.filter((i) => !isDeload(i.week_no as number, r.programs.weeks)).sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
     if (item && !out.has(r.library_id)) out.set(r.library_id, { ...r, target: readValues(item, 'target_') });
   }
   return out;

@@ -1,7 +1,7 @@
 -- pgTAP tests for the v1a schema: RLS, constraints, atomic transitions, invite-only hook.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(45);
+select plan(53);
 
 -- Two users (as postgres). The trigger creates their profiles.
 -- Ignore whatever is already in the local database (rolled back at the end).
@@ -126,6 +126,8 @@ select throws_ok($$ select public.start_next_week((select id from public.week_re
 select is((select count(*)::int from public.week_items where week_no = 3), 0, 'nothing from the failed step remains');
 select is((select status from public.week_reviews where week_no = 2), 'draft', 'review stays a draft after failure');
 
+select set_config('test.alice_program', (select id::text from public.programs), true);
+
 -- ---- act as bob: cannot see or touch alice's data
 reset role;
 set local role authenticated;
@@ -140,6 +142,23 @@ select throws_ok($$
 $$, '42501', null, 'bob cannot log on alice''s week items');
 select throws_ok($$ select public.start_next_week('00000000-0000-0000-0000-000000000000', null) $$,
   'P0001', 'review not found', 'bob cannot start weeks on reviews he cannot see');
+
+select throws_ok($$ select public.start_deload(current_setting('test.alice_program')::uuid, '[]') $$,
+  'P0001', 'program not found', 'bob cannot start alice''s deload week');
+
+-- ---- deload week
+reset role;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}';
+select throws_ok($$ select public.start_deload((select id from public.programs), '[]') $$, 'P0001', 'a deload week needs exercises', 'an empty deload is refused');
+select is(public.start_deload((select id from public.programs), '[{"name":"No pressure climbing","movement_key":"no-pressure-climbing","type":"SESSION","discipline":"bouldering","sessions_per_week":2,"target":{}},
+  {"name":"Mobility","movement_key":"stretching","type":"TIMED","sessions_per_week":3,"target":{"minutes":15}}]'), 3, 'ending early in week 2 starts the deload week');
+select is((select weeks from public.programs), 2, 'the block had two training weeks');
+select is((select count(*)::int from public.week_items where week_no = 3), 5, 'the deload week has its own sessions only');
+select is((select status from public.week_reviews where week_no = 2), 'accepted', 'the last review is closed');
+select is(public.start_deload((select id from public.programs), '[{"name":"x","movement_key":"x","type":"TIMED","sessions_per_week":1,"target":{"minutes":1}}]'), 3, 'a double tap changes nothing');
+select public.finish_block((select id from public.programs));
+select throws_ok($$ select public.start_deload((select id from public.programs), '[]') $$, 'P0001', 'program is not active', 'a finished block has no new deload');
 
 select * from finish();
 rollback;
