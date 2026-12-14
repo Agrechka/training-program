@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { CATALOG, FOCUS, FOCUS_LABEL, type ExType, type Focus } from 'coach-core';
+  import { CATALOG, FOCUS, FOCUS_LABEL, recommendedSwaps, type ExType, type Focus } from 'coach-core';
   import { EXERCISE_ICONS } from '../lib/icons.ts';
   import { COLORS, lookOf } from '../lib/look.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -16,6 +16,10 @@
   let old = $state<LibraryExercise | null>(null);
   let d = $state<Draft>({ name: '', type: 'REPS', discipline: null, grip: null, description: '', icon: null, color: null, focus: [] });
   let picking = $state(false);
+  const swaps = $derived(recommendedSwaps(d).map((e) => e.name));
+  const swapText = $derived(swaps.length
+    ? `Can be swapped with ${swaps.slice(0, 3).join(', ')}${swaps.length > 3 ? ` and ${swaps.length - 3} more` : ''}.`
+    : d.focus.length ? `No GetStrong exercise matches yet. ${d.type === 'SESSION' ? 'Choose a phase.' : 'Choose one body part, like Fingers or Pull, and a phase.'}` : '');
   const look = $derived(lookOf({ ...d, movement_key: old?.movement_key }));
   // undefined: keep the current photo; null: remove it
   let image = $state.raw<Blob | null | undefined>(undefined);
@@ -143,10 +147,12 @@
     </div>
   {/if}
 
-  <p class="label" id="focus-label">Trains (optional)</p>
+  <p class="label" id="focus-label">Trains</p>
+  <p class="muted hint">{d.type === 'SESSION' ? 'Choose the phases it suits.' : 'Choose the body part and the phases it suits.'} Used to swap exercises in a block.</p>
   <div class="row" role="group" aria-labelledby="focus-label" style="gap:6px">
     {#each FOCUS as f}<button class="pill" class:on={d.focus.includes(f)} aria-pressed={d.focus.includes(f)} onclick={() => toggleFocus(f)}>{FOCUS_LABEL[f]}</button>{/each}
   </div>
+  <p class="muted hint" aria-live="polite">{swapText}</p>
 
   <label for="ex-desc">Description</label>
   <textarea id="ex-desc" rows="5" maxlength="2000" bind:value={d.description}
@@ -191,6 +197,7 @@
   .icons button { background: none; padding: 3px; border-radius: 16px; display: grid; place-items: center; }
   .icons button.on { box-shadow: 0 0 0 2px var(--text); }
   .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .hint { margin: 6px 0; font-size: 13px; }
   .pill { padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 400; border-radius: 18px; }
   .pill.on { background: var(--text); color: #fff; }
   img { display: block; max-width: 100%; max-height: 360px; border-radius: 10px; margin: 8px 0; }

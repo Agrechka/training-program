@@ -6,6 +6,7 @@
 // Within a block the exercises never change.
 
 import { catalogById, type CatalogExercise } from './catalog.ts';
+import { canSwap, recommendedSwaps, type OwnExercise } from './swap.ts';
 import type { Theme, Values } from './types.ts';
 
 export type Climbing = 'bouldering' | 'sport' | 'both';
@@ -140,19 +141,35 @@ export interface ProtocolOptions {
 
 const swapsOf = (id: string) => SWAPS.find((g) => g.includes(id)) ?? [];
 
+export type Swap<T> = { exercise: CatalogExercise; target: Values } | { own: T };
+
 /**
  * What to put in place of an exercise when someone taps swap: the next of its kind that isn't in the
- * block yet, round and round. Null for the main exercises, which stay so they can progress.
+ * block yet, round and round. Recommended ones first, then those someone made (`mine`) with the same tags.
+ * Null for the main exercises, which stay so they can progress.
+ * `current`: a catalog id, or an exercise someone made. `inBlock`: catalog ids and ids of `mine`.
  */
-export function swapFor(theme: Theme, id: string, inBlock: Iterable<string>): { exercise: CatalogExercise; target: Values } | null {
+export function swapFor<T extends OwnExercise>(theme: Theme, current: string | T, inBlock: Iterable<string>, mine: T[] = []): Swap<T> | null {
   const phase = PHASES[theme];
   const used = new Set(inBlock);
-  const its = [...phase.before, ...phase.after].find((s) => s.of.includes(id) || s.of.some((o) => swapsOf(o).includes(id)));
-  const all = [...new Set([...(its?.of.includes(id) ? its.of : []), ...swapsOf(id)])];
-  const i = all.indexOf(id);
+  const slots = [...phase.before, ...phase.after];
+  let all: string[];
+  if (typeof current === 'string') {
+    const its = slots.find((s) => s.of.includes(current) || s.of.some((o) => swapsOf(o).includes(current)));
+    all = [...new Set([...(its?.of.includes(current) ? its.of : []), ...swapsOf(current)])];
+    if (all.length < 2) return null;
+    all.push(...mine.filter((m) => canSwap(catalogById(current), m)).map((m) => m.id));
+  } else {
+    const others = mine.filter((m) => m.id === current.id || canSwap(current, m)).map((m) => m.id);
+    all = [...recommendedSwaps(current, theme).map((c) => c.id), ...others];
+  }
+  const i = all.indexOf(typeof current === 'string' ? current : current.id);
   const next = [...all.slice(i + 1), ...all.slice(0, Math.max(i, 0))].find((o) => !used.has(o));
   if (i < 0 || !next) return null;
+  const own = mine.find((m) => m.id === next);
+  if (own) return { own };
   const exercise = catalogById(next);
+  const its = slots.find((s) => s.of.includes(next) || s.of.some((o) => swapsOf(o).includes(next)));
   return { exercise, target: { ...exercise.target, ...its?.target } };
 }
 
@@ -172,7 +189,9 @@ export function buildProtocol(theme: Theme, climbing: Climbing, o: ProtocolOptio
   return slots.map(({ of, x, target }) => {
     const free = of.filter((id) => !used.has(id));
     const swapped = of.flatMap(swapsOf).filter((id) => keep.has(id) && !planned.has(id) && !used.has(id));
-    const pool = [free.filter((id) => keep.has(id)), swapped, free.filter((id) => !avoid.has(id)), free].find((p) => p.length)!;
+    // What was there first stays: more climbing and back gives the same block.
+    const kept = [...keep].find((id) => free.includes(id));
+    const pool = [kept ? [kept] : [], swapped, free.filter((id) => !avoid.has(id)), free].find((p) => p.length)!;
     const exercise = catalogById(pool[Math.floor(random() * pool.length)]);
     used.add(exercise.id);
     return { exercise, sessions_per_week: x, target: { ...exercise.target, ...target }, extra: of.length > 1 };

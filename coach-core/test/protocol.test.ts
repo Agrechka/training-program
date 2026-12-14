@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProtocol, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, swapFor, type Climbing, type Theme } from '../src/index.ts';
+import { buildProtocol, canSwap, recommendedSwaps, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, swapFor, type Climbing, type ExType, type Focus, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
 const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
@@ -73,17 +73,49 @@ describe('protocols', () => {
   it('swapping goes through every exercise of the same kind and comes back', () => {
     const round = (t: Theme, id: string, others: string[] = []) => {
       const seen = [id];
-      for (let next = swapFor(t, id, [id, ...others]); next && next.exercise.id !== id; next = swapFor(t, next.exercise.id, [next.exercise.id, ...others])) {
+      const after = (x: string) => {
+        const next = swapFor(t, x, [x, ...others]);
+        return next && 'exercise' in next ? next.exercise.id : null;
+      };
+      for (let next = after(id); next && next !== id; next = after(next)) {
         expect(seen.length).toBeLessThan(20);
-        seen.push(next.exercise.id);
+        seen.push(next);
       }
       return seen;
     };
     expect(round('strength', 'pistol-squat')).toHaveLength(4);
     expect(round('strength', 'pistol-squat', ['hamstring-curl'])).not.toContain('hamstring-curl'); // never twice in a block
     expect(round('power_endurance', 'bouldering-4x4')).toEqual(['bouldering-4x4', 'intervals-30-30', 'on-the-minute']);
-    expect(swapFor('power', 'half-crimp-hang', [])!.target.sets).toBe(2); // the phase's own volume
+    expect(swapFor('power', 'half-crimp-hang', [])).toMatchObject({ target: { sets: 2 } }); // the phase's own volume
     for (const main of ['weighted-pull-up', 'limit-bouldering', 'repeaters', 'mobility']) expect(swapFor('strength', main, [main])).toBeNull();
+  });
+  it('exercises people make swap by body part and phase', () => {
+    const own = (id: string, focus: Focus[], type: ExType = 'REPS', discipline: string | null = null) => ({ id, type, discipline, focus });
+    const rolls = own('rolls', ['strength', 'fingers']);
+    const names = (e: ReturnType<typeof own>, t?: Theme) => recommendedSwaps(e, t).map((c) => c.id);
+    expect(names(rolls)).toEqual(expect.arrayContaining(['half-crimp-hang', 'finger-curl', 'block-pull']));
+    expect(names(rolls)).not.toContain('pistol-squat');
+    expect(names(rolls)).not.toContain('repeaters'); // fingers, but another phase
+    expect(names(own('x', ['strength']))).toEqual([]); // a phase alone says too little
+    expect(canSwap(own('a', ['legs']), own('b', ['legs', 'strength']))).toBe(true);
+    // Easy climbing only in General fitness, and never the deload week's climbing.
+    const easy = own('easy', ['endurance', 'general'], 'SESSION', 'bouldering');
+    expect(names(easy, 'general')).toEqual(['volume-bouldering']);
+    expect(names(easy, 'strength')).toEqual([]);
+
+    // Offered after the recommended ones, and back again. Not offered twice, nor for main exercises.
+    expect(swapFor('strength', 'pinch-lift', ['pinch-lift', 'half-crimp-hang', 'open-hand-hang', 'finger-curl', 'block-pull'], [rolls])).toEqual({ own: rolls });
+    expect(swapFor('strength', 'pinch-lift', ['pinch-lift', 'half-crimp-hang', 'open-hand-hang', 'finger-curl', 'block-pull', 'rolls'], [rolls])).toBeNull();
+    expect(swapFor('strength', rolls, ['rolls'], [rolls])).toMatchObject({ exercise: { id: 'half-crimp-hang' } });
+    expect(swapFor('strength', 'weighted-pull-up', ['weighted-pull-up'], [own('p', ['pull', 'strength'])])).toBeNull();
+    expect(swapFor('strength', 'pistol-squat', ['pistol-squat'], [rolls])).not.toHaveProperty('own');
+  });
+  it('more climbing and back gives the same block', () => {
+    const ids = (keep: string[], sessions: number) => buildProtocol('strength', 'both', { sessions, keep }).map((e) => e.exercise.id);
+    for (let i = 0; i < 20; i++) {
+      const first = ids([], 3);
+      expect(ids(ids(first, 1), 3)).toEqual(first);
+    }
   });
   it('changing the sessions keeps what was swapped in', () => {
     const ids = (keep: string[], sessions: number) => buildProtocol('strength', 'both', { sessions, keep }).map((e) => e.exercise.id);

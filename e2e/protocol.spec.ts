@@ -68,6 +68,13 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await page.getByLabel('Search exercises').fill('Finger rolls');
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('Finger rolls');
+  // What it trains decides the swaps; the form says which.
+  const trains = page.getByRole('group', { name: 'Trains' });
+  await trains.getByRole('button', { name: 'Strength', exact: true }).click();
+  await expect(page.getByText('No GetStrong exercise matches yet.')).toBeVisible();
+  await trains.getByRole('button', { name: 'Legs' }).click();
+  await expect(page.getByText('Can be swapped with Pistol squats, Single-leg deadlifts, Hamstring curls and 1 more.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/p-trains.png', fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('[data-ex]').last()).toContainText('Finger rolls');
   // Each exercise with alternatives can be swapped on its own; main ones can't.
@@ -183,4 +190,47 @@ test('edit the training program, then delete it and start from zero', async ({ p
   await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
   expect(sql(`select (select count(*) from public.cycles c where c.user_id = u.id) + (select count(*) from public.programs p where p.user_id = u.id)
     + (select count(*) from public.logs l where l.user_id = u.id) from auth.users u where u.email = '${email}'`)).toBe('0');
+});
+
+test('an exercise I made can be swapped in and out of a block', async ({ page }) => {
+  await signUp(page, `swap+${Date.now()}@example.com`);
+  await page.getByRole('button', { name: 'Exercises' }).click();
+  await page.getByRole('button', { name: '+ New exercise' }).click();
+  await page.getByLabel('Name').fill('Shrimp squats');
+  for (const t of ['Legs', 'Strength']) await page.getByRole('group', { name: 'Trains' }).getByRole('button', { name: t, exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.card', { hasText: 'Shrimp squats' })).toBeVisible();
+
+  await page.goto('/#/');
+  await createProgram(page, 'Bouldering', 'Goal');
+  await page.getByRole('button', { name: 'Strength', exact: true }).click();
+  const list = page.locator('[data-ex] .text strong');
+  await expect(list.filter({ hasText: 'Max' }).or(list.filter({ hasText: 'max' })).first()).toBeVisible();
+  const names = () => list.allTextContents();
+  const LEGS = ['Pistol squats', 'Single-leg deadlifts', 'Hamstring curls', 'Single-leg hamstring bridges'];
+  await expect.poll(async () => (await names()).filter((n) => LEGS.includes(n)).length).toBe(1);
+  const before = await names();
+  const at = before.findIndex((n) => LEGS.includes(n));
+  for (let i = 0; i < 5 && (await names())[at] !== 'Shrimp squats'; i++) {
+    const now = (await names())[at];
+    await page.getByRole('button', { name: `Swap ${now} for another` }).click();
+    await expect.poll(async () => (await names())[at]).not.toBe(now);
+  }
+  const mine = before.map((n, i) => (i === at ? 'Shrimp squats' : n));
+  expect(await names()).toEqual(mine);
+  await page.getByRole('button', { name: 'Swap Shrimp squats for another' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/p-own-swap.png' });
+
+  // More climbing and back: it keeps its place, and the exercise it replaced doesn't return.
+  const slider = page.getByLabel('Climbing');
+  await slider.fill('2');
+  await expect.poll(async () => (await names()).length).toBeGreaterThan(mine.length);
+  expect((await names()).filter((n) => n === 'Shrimp squats')).toHaveLength(1);
+  await slider.fill('3');
+  await expect.poll(names).toEqual(mine);
+
+  await page.getByRole('button', { name: 'Swap Shrimp squats for another' }).click();
+  await expect.poll(async () => LEGS.includes((await names())[at])).toBe(true);
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByText('Week 1 of 4')).toBeVisible();
 });

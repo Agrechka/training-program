@@ -41,6 +41,8 @@
   let filled = '';
   let removed = new Set<string>();
   const typed = new Map<string, Values>();
+  // Exercises of mine swapped in: which recommended one each stands in for.
+  const standIn = new Map<string, string>();
   let opened = $state<NewExercise | null>(null);
   let picking = $state(false);
   // The exercise form, open in place: for an exercise of the block, or (no ex) a new one.
@@ -116,11 +118,11 @@
     error = '';
     weeks = why === 'new' ? PHASES[theme].weeks : weeks;
     const phase = `${theme}|${climbing}`;
-    if (phase !== filled) removed = new Set();
+    if (phase !== filled) { removed = new Set(); standIn.clear(); }
     const same = phase === filled;
     const here = $state.snapshot(exercises) as NewExercise[];
     for (const e of here) typed.set(idOf(e), e.target);
-    const ids = (list: NewExercise[]) => list.flatMap((e) => catalogOf(e)?.id ?? []);
+    const ids = (list: NewExercise[]) => list.flatMap((e) => catalogOf(e)?.id ?? standIn.get(idOf(e)) ?? []);
     const plan = buildProtocol(theme, climbing, {
       sessions: climbs,
       keep: why === 'adjust' ? ids(here) : [],
@@ -135,6 +137,11 @@
         const before = typed.get(idOf(e));
         for (const f of ['added_kg', 'edge_mm'] as const) if (e.target[f] != null && before?.[f] != null) e.target[f] = before[f];
       }
+      if (why === 'adjust') for (const h of here) {
+        const place = standIn.get(idOf(h));
+        const i = place ? next.findIndex((e) => catalogOf(e)?.id === place) : -1;
+        if (i >= 0) next[i] = { ...h, sessions_per_week: next[i].sessions_per_week };
+      }
       const added = here.filter((e) => !drawn.includes(idOf(e)) && !next.some((x) => idOf(x) === idOf(e)));
       drawn = next.map(idOf);
       exercises = [...next, ...added];
@@ -146,15 +153,23 @@
   }
 
   function swapOf(ex: NewExercise) {
-    const c = catalogOf(ex);
-    return c ? swapFor(theme, c.id, exercises.flatMap((e) => catalogOf(e)?.id ?? [])) : null;
+    const mine = library.filter((l) => !isRecommended(l));
+    const ownOf = (e: NewExercise) => mine.find((m) => isSame(m, { ...e, grip: e.grip ?? null }));
+    const current = catalogOf(ex)?.id ?? ownOf(ex);
+    return current ? swapFor(theme, current, exercises.flatMap((e) => catalogOf(e)?.id ?? ownOf(e)?.id ?? []), mine) : null;
   }
   /** Another exercise of the same kind, in the same place and as often. */
   const swap = (ex: NewExercise) => attempt(async () => {
     const to = swapOf(ex);
     if (!to) return;
     typed.set(idOf(ex), $state.snapshot(ex.target) as Values);
-    const [next] = await protocolExercises([{ ...to, sessions_per_week: ex.sessions_per_week }], $state.snapshot(library) as LibraryExercise[]);
+    const times = { sessions_per_week: ex.sessions_per_week };
+    const next = 'own' in to
+      ? { ...await asBlockExercise($state.snapshot(to.own) as LibraryExercise, defaultTarget(to.own.type)), ...times }
+      : (await protocolExercises([{ ...to, ...times }], $state.snapshot(library) as LibraryExercise[]))[0];
+    const place = catalogOf(ex)?.id ?? standIn.get(idOf(ex));
+    standIn.delete(idOf(ex));
+    if ('own' in to && place && drawn.includes(idOf(ex))) standIn.set(idOf(next), place);
     const before = typed.get(idOf(next));
     if (before) next.target = { ...before };
     removed.delete(idOf(next));
@@ -255,6 +270,8 @@
     if (logged(ex.id).length && removing !== ex) return void (removing = ex);
     exercises.splice(exercises.indexOf(ex), 1);
     if (drawn.includes(idOf(ex))) removed.add(idOf(ex));
+    const place = CATALOG.find((c) => c.id === standIn.get(idOf(ex)));
+    if (place) removed.add(idOf(place));
     removing = null;
   }
 
