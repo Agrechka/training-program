@@ -36,9 +36,19 @@
     busy = false;
   }
 
+  /** The comment whose ✕ was tapped: asks first. */
+  let asking = $state('');
   async function remove(id: string) {
-    await deleteComment(id);
-    comments = list.filter((c) => c.id !== id);
+    busy = true;
+    error = '';
+    try {
+      await deleteComment(id);
+      comments = list.filter((c) => c.id !== id);
+      asking = '';
+    } catch {
+      error = 'The comment wasn’t deleted. Are you online?';
+    }
+    busy = false;
   }
 </script>
 
@@ -52,7 +62,14 @@
     <div class="c">
       {#if c.author_id === myId}<strong>{c.author_name}</strong>{:else}<button class="link by" onclick={() => (location.hash = `/person/${c.author_id}`)}>{c.author_name}</button>{/if} {c.body}
       {#if c.author_id === myId || ownerId === myId}
-        <button class="link" onclick={() => remove(c.id)} aria-label="Delete comment">✕</button>
+        <button class="link" onclick={() => (asking = asking === c.id ? '' : c.id)} aria-expanded={asking === c.id} aria-label="Delete comment">✕</button>
+      {/if}
+      {#if asking === c.id}
+        <div class="ask" role="group" aria-label="Delete this comment?">
+          <span>Delete this comment? It can’t be undone.</span>
+          <button class="yes" disabled={busy} onclick={() => remove(c.id)}>Delete</button>
+          <button class="link" onclick={() => (asking = '')}>Cancel</button>
+        </div>
       {/if}
     </div>
   {/each}
@@ -70,5 +87,9 @@
   .cta { display: inline-flex; gap: 6px; align-items: center; }
   .comments { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
   .by { color: var(--text); font-weight: 600; padding: 0; text-align: left; }
+  .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: var(--field); }
+  .ask span { flex-basis: 100%; }
+  .ask button { min-height: 40px; font-size: 14px; }
+  .yes { padding: 6px 14px; background: var(--warn); color: #fff; }
   .c { font-size: 14px; margin: 4px 0; }
 </style>

@@ -58,7 +58,7 @@
   .text { flex: 1; min-width: 0; }
   .text strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
   .where { padding: 0; font-size: 13px; }
-  .new { background: #fef4da; }
+  .new { background: #fffaec; }
   /* Said by screen readers, which don't tell the colour. */
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

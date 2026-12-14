@@ -79,6 +79,15 @@ test('friends see each other’s training and comment; only friends, even when p
   await expect(alice.locator('.card.new')).toHaveCount(2);
   await expect(alice.getByTestId('news')).toHaveCount(0);
   await alice.screenshot({ path: 'test-results/n-new.png' });
+  // Deleting a comment asks first.
+  const heavy = alice.locator('.card', { hasText: `Go heavy ${t}` });
+  const left = () => sql(`select count(*) from public.comments where body = 'Go heavy ${t}'`);
+  await heavy.getByRole('button', { name: 'Delete comment' }).click();
+  await expect(heavy.getByText('Delete this comment? It can’t be undone.')).toBeVisible();
+  await alice.screenshot({ path: 'test-results/n-delete.png' });
+  await heavy.getByRole('button', { name: 'Cancel' }).click();
+  await expect(heavy.getByText('It can’t be undone.')).toHaveCount(0);
+  expect(left()).toBe('1');
   // Opened once, they're no longer new, but they stay, and she can open the week they belong to.
   await alice.reload();
   await expect(send2).toBeVisible();
@@ -101,6 +110,12 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.screenshot({ path: 'test-results/s-comments.png' });
   await bob.reload();
   await expect(bob.getByText(`I will ${t}`)).toBeVisible();
+  const answer = mine.locator('.c', { hasText: `I will ${t}` });
+  await answer.getByRole('button', { name: 'Delete comment' }).click();
+  await answer.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(answer).toHaveCount(0);
+  await expect(mine.getByLabel('1 comment')).toBeVisible();
+  expect(sql(`select count(*) from public.comments where body = 'I will ${t}'`)).toBe('0');
   await alice.getByRole('button', { name: 'Profile' }).click();
   await expect(alice.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
 
