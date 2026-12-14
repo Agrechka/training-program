@@ -8,8 +8,8 @@
   <h2>Help and contact</h2>
   <a class="line" href={problemLink(navigator.userAgent, version)}>Report a problem</a>
   <a class="line" href={messageLink()}>Send Asya a message</a>
-  {#if DONATE_URL}<a class="line" href={DONATE_URL} target="_blank" rel="noopener">Support GetStrong</a>{/if}
   <p class="muted">These open your email app. You can also write to <span class="address">{CONTACT}</span>.</p>
+  {#if DONATE_URL}<a class="line" href={DONATE_URL} target="_blank" rel="noopener">Support GetStrong</a>{/if}
 </section>
 
 <style>

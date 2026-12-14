@@ -37,11 +37,9 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - ✅ Blocking. ✅ Unique names (but look-alike spellings are still possible).
 
 ## Donations
-- ✅ The button is ready in Profile, hidden until `DONATE_URL` in `app/src/lib/contact.ts` has a link.
-- A discreet "Support GetStrong" link at the bottom of Profile, opening an outside page. The app never handles card details.
+- ✅ "Support GetStrong" in Profile opens the owner's Ko-fi page (`DONATE_URL` in `app/src/lib/contact.ts`; empty hides it).
 - Keep it a gift: nothing in the app is unlocked by it, otherwise it becomes a sale with other rules.
-- **Owner:** choose a service (for example Ko-fi, Buy Me a Coffee, PayPal or GitHub Sponsors; compare fees and what they show donors about you), create the account, and check how donations are taxed. Then it's a small change: one link.
-- Can be done before opening to the public.
+- **Owner:** check what donors see about you on Ko-fi, and how donations are taxed.
 
 ## Next features
 - **Time of an exercise someone made:** counts as 1 min in the weekly plan, unless they typed minutes. Later an AI estimates it when the exercise is created (`coach-core/src/duration.ts`).
