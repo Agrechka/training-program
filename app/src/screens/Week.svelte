@@ -9,6 +9,7 @@
   import CycleCard from './CycleCard.svelte';
   import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
+  import { sessionPlace } from '../lib/order.ts';
   import { minutesOf, weekTotal } from '../lib/time.ts';
   import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
 
@@ -110,7 +111,7 @@
   {:else}<p class="muted total">{weekTotal(week)}</p>{/if}
   {#each on(d) as item (item.id)}
     {@const ex = nameOf(item.exercise_id)!}
-    <ItemCard {week} {item} exercise={ex} lastNote={item.session_no === 1 ? week.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} />
+    <ItemCard {week} {item} exercise={ex} lastNote={sessionPlace(item, week.items) === 1 ? week.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} />
   {/each}
   </div>
   {/each}

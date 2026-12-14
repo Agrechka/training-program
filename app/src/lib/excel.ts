@@ -7,6 +7,7 @@ import { DAYS, outbox } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
 import { saveFile } from './file.ts';
 import { howTo, kindOf } from './library.ts';
+import { sessionPlace } from './order.ts';
 import { block, type Entry, type PastBlock, type PastProgram } from './logbook.ts';
 
 const bold = (value: string): Cell => ({ value, fontWeight: 'bold' });
@@ -17,7 +18,7 @@ const cell = (value: string | number | null | undefined): Cell =>
 const COLUMNS: { title: string; width: number; always?: boolean; of: (e: Entry, week: Entry[]) => string | number | null | undefined }[] = [
   { title: 'Day', width: 12, always: true, of: (e) => (e.day ? DAYS[e.day - 1] : '') },
   { title: 'Exercise', width: 32, always: true, of: (e) => e.exercise.name },
-  { title: 'Session', width: 9, of: (e, week) => { const n = week.filter((x) => x.exercise_id === e.exercise_id).length; return n > 1 ? `${e.session_no} of ${n}` : ''; } },
+  { title: 'Session', width: 9, of: (e, week) => { const n = week.filter((x) => x.exercise_id === e.exercise_id).length; return n > 1 ? `${sessionPlace(e, week)} of ${n}` : ''; } },
   { title: 'Type', width: 22, always: true, of: (e) => kind(e) },
   { title: 'Sets', width: 7, of: (e) => e.target.sets },
   { title: 'Reps', width: 7, of: (e) => e.target.reps },

@@ -2,6 +2,7 @@
   import type { Values } from 'coach-core';
   import { saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
+  import { sessionPlace } from '../lib/order.ts';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -60,7 +61,7 @@
   const fields = $derived(fieldsFor(exercise.type, item.target));
   const sub = $derived([
     formatTarget(exercise.type, log?.done ? { ...item.target, ...log.actual } : item.target),
-    exercise.sessions_per_week > 1 ? `${item.session_no}/${exercise.sessions_per_week}` : '',
+    exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items)}/${exercise.sessions_per_week}` : '',
   ].filter(Boolean).join(' · '));
 </script>
 

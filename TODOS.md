@@ -57,6 +57,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - The "i" texts about each block were written from general coaching knowledge. Do they match how you train?
 
 ## Known limits
+- "1/2" counts by day (`app/src/lib/order.ts`), but lowering the sessions per week in Edit week still removes the ones made last. If one of those is logged, it refuses, even when an earlier one isn't.
 - Not tried on a real iPhone: the Excel and data downloads. Not tried for real: the email draft of `/invitefriend`.
 - Searching other climbers' exercises takes about 1.6 s with 500 people (local test, 2026-12-13). The count of climbers per exercise is the slow part. Many people at the same moment wasn't tested.
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.

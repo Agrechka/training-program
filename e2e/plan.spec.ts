@@ -52,18 +52,43 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.mouse.up();
   await expect(day('Monday').locator('.item')).toHaveCount(2);
+  // It was made as the third, but Monday's is the first of the week now, and the others follow.
+  await expect(day('Monday').getByRole('button', { name: 'Stretching 1/3' })).toBeVisible();
+  await expect(tray.getByRole('button', { name: /^Stretching/ })).toHaveCount(2);
+  for (const n of ['2/3', '3/3']) await expect(tray.getByRole('button', { name: `Stretching ${n}` })).toBeVisible();
+  await page.screenshot({ path: 'test-results/plan-number.png' });
   await tray.getByRole('button', { name: 'Weighted pull-ups' }).click();
   await page.getByRole('button', { name: 'Move to Thursday' }).click();
   await expect(day('Thursday').locator('.item')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Move to Monday' })).toHaveText(/2\s*30m/); // hangs 16 + stretching 15
   // And back off the plan.
-  await day('Monday').getByRole('button', { name: 'Stretching 3/3' }).click();
+  await day('Monday').getByRole('button', { name: 'Stretching 1/3' }).click();
   await page.getByRole('button', { name: 'Remove from the plan' }).click();
   await expect(day('Monday').locator('.item')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/plan.png' });
 
   await expect.poll(() => sql(`select string_agg(e.name || ' ' || w.day, ', ' order by w.day) from public.week_items w join public.exercises e on e.id = w.exercise_id
     join public.programs p on p.id = w.program_id join auth.users u on u.id = p.user_id where u.email = '${email}' and w.day is not null`)).toBe('Max hangs 1, Weighted pull-ups 4');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+
+  // The second max hangs moved before the first: My week numbers them by day too.
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await tray.getByRole('button', { name: 'Max hangs 2/2' }).click();
+  await page.getByRole('button', { name: 'Move to Thursday' }).click();
+  await day('Monday').getByRole('button', { name: 'Max hangs 1/2' }).click();
+  await page.getByRole('button', { name: 'Move to Saturday' }).click();
+  await expect(day('Thursday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
+  await expect(day('Saturday').getByRole('button', { name: 'Max hangs 2/2' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(day('Thursday').locator('.card', { hasText: 'Max hangs' })).toContainText('1/2');
+  await expect(day('Saturday').locator('.card', { hasText: 'Max hangs' })).toContainText('2/2');
+  await page.screenshot({ path: 'test-results/plan-renumbered.png', fullPage: true });
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  await day('Thursday').getByRole('button', { name: 'Max hangs 1/2' }).click();
+  await page.getByRole('button', { name: 'Remove from the plan' }).click();
+  await day('Saturday').getByRole('button', { name: 'Max hangs 1/2' }).click();
+  await page.getByRole('button', { name: 'Move to Monday' }).click();
+  await expect(day('Monday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 
   // The exercises to check off are now arranged by day, the rest last.
