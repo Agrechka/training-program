@@ -45,14 +45,14 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await expect(bob.getByText('Request sent')).toBeVisible();
 
   await alice.getByRole('button', { name: 'My week' }).click();
-  await expect(alice.getByTestId('requests')).toBeVisible();
+  await expect(alice.getByTestId('news')).toBeVisible();
   await alice.getByRole('button', { name: 'Friends' }).click();
   await expect(alice.getByLabel('1 friend request')).toBeVisible();
   await alice.locator('.tabs button').last().click();
   await alice.screenshot({ path: 'test-results/f-request.png' });
   await alice.getByRole('button', { name: `Accept Ben ${t}` }).click();
   await expect(alice.getByRole('heading', { name: 'Friend requests' })).toHaveCount(0);
-  await expect(alice.getByTestId('requests')).toHaveCount(0);
+  await expect(alice.getByTestId('news')).toHaveCount(0);
 
   await bob.reload();
   await expect(bob.getByText('Goal of Ann')).toBeVisible();
@@ -94,7 +94,7 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await bob.locator('.person button.who').click();
   await expect(bob.getByText('Goal of Ann')).toBeVisible();
   await bob.goto('/#/friends');
-  await expect(bob.getByText('No activity yet.')).toBeVisible();
+  await expect(bob.getByText('Nothing in your feed yet.')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -109,7 +109,7 @@ test('who made the app asks new people, who accept or decline', async ({ browser
     const card = yes.getByLabel('Welcome');
     await expect(card).toContainText('only friends you accept can see it');
     await expect(card).not.toContainText('Founder'); // the request waits in Friends, where nobody accepts it by mistake
-    await expect(yes.getByTestId('requests')).toBeVisible();
+    await expect(yes.getByTestId('news')).toBeVisible();
     await yes.screenshot({ path: 'test-results/f-welcome.png' });
     await card.getByRole('button', { name: 'OK' }).click();
     await expect(card).toHaveCount(0);
@@ -119,7 +119,7 @@ test('who made the app asks new people, who accept or decline', async ({ browser
     await yes.screenshot({ path: 'test-results/f-first-request.png' });
     await yes.getByRole('button', { name: `Accept Founder ${t}` }).click();
     await expect(yes.getByRole('heading', { name: 'Friend requests' })).toHaveCount(0);
-    await expect(yes.getByTestId('requests')).toHaveCount(0);
+    await expect(yes.getByTestId('news')).toHaveCount(0);
     expect(friends()).toBe('1/1');
 
     // Declined, it doesn't come back.

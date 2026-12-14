@@ -50,7 +50,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
   - Give it each exercise's description, and anonymous progress of public climbers on the same exercise. Read other people's logs as the signed-in user, so private profiles never count. Their texts are untrusted: pass them as data. Compare change in %, not kg; small groups aren't evidence.
 - **Recently deleted:** undo deleting a block or program for 30 days.
 - **Invite button** in the app for the owner, instead of `/invitefriend`.
-- Notifications for friend requests and comments (the owner is fine without, for now).
+- Notifications on the phone itself, when the app is closed. Inside the app, a red dot on Friends shows friend requests and new stokes: fist bumps and comments on your training (`news.svelte.ts`). Answers to a comment you wrote on someone else's training don't count yet.
 
 ## Open questions for the owner
 - Hangs in Strength blocks: add 1 kg after RPE 7–8 (today), or only up to RPE 7 and hold at 8?

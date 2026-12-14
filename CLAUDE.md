@@ -30,6 +30,8 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 | Block (General fitness, Strength, Power, Power endurance, Performance) | table `programs` |
 | An exercise on a given week | `week_items` |
 | Mix | `climbing = 'both'` |
+| Feed: what friends logged | view `feed`, function `activity()` |
+| Stokes: fist bumps and comments I got | `fist_bumps`, `comments`, function `stokes()` |
 | The account that sends every new person a friend request | table `founder` (set by hand, see `supabase/README.md`) |
 
 **Exercises:** recommended ones (`catalog.ts`, the GetStrong tab) are the same for everyone and can't be edited. "My exercises" holds what someone made or copied, and the recommended ones they chose to keep (`saved`). Blocks also create rows in `exercise_library`; `inMyList()` leaves those out. Community shows what friends and public climbers made, without the recommended ones.
@@ -48,7 +50,7 @@ Blocks can repeat a phase or go forward, never back. The same exercise = same `m
 |---|---|
 | `coach-core/src/` | Coaching logic without any screen: `catalog.ts` (recommended exercises), `protocol.ts` (ready-made blocks), `guide.ts` (the "i" texts), `limits.ts` (every coaching number), `suggest.ts` (next week's targets), `duration.ts` (how long it takes: a new recommended exercise needs its timing there) |
 | `app/src/screens/` | One file per screen or part of one (Svelte 5) |
-| `app/src/lib/` | Data access: `data.svelte.ts` (training), `social.ts`, `friends.svelte.ts`, `library.ts`, `logbook.ts`, `excel.ts`, `account.ts`, `outbox.ts` (logging offline) |
+| `app/src/lib/` | Data access: `data.svelte.ts` (training), `social.ts`, `friends.svelte.ts`, `news.svelte.ts` (the Stokes tab and its red dot), `bumps.ts` (fist bumps), `library.ts`, `logbook.ts`, `excel.ts`, `account.ts`, `outbox.ts` (logging offline) |
 | `supabase/migrations/` | The database, in order. Privacy is decided here, in `can_view()` |
 | `supabase/tests/` | Database tests, mostly who can see what |
 | `e2e/` | Tests that click through the app; `demo.mts` opens a demo |

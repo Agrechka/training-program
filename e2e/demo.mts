@@ -73,6 +73,17 @@ for (const [n, vis, asks] of [['Lena Demo', 'private', true], ['Marco Demo', 'pu
 cycle('Spring trip', 'Climb my first 8a', 'sport', at('2026-11-30'));
 const fp = block('power', at('2026-11-30'), 4, 2, 'sport', false, 6);
 send(fp, at('2026-12-12'), 'route', 'Friend Route', '7c+', 'redpoint', 'So happy with this one');
+// New comments, for the red dot on Friends.
+sql(`${as} insert into public.comments (achievement_id, body) select id, 'Congrats, you earned this one! 🔥' from public.achievements where user_id = '${mineId}' and name = 'Demo Boulder'`);
+sql(`${as} insert into public.comments (week_item_id, body) select w.id, 'So strong! What edge is this?' from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = '${st}' and w.week_no = 4 and e.type = 'HANG' limit 1`);
+// Fist bumps: from two people on one thing, from one on another.
+for (const who of [uid, sql(`select id from public.profiles where display_name like 'Marco Demo%' order by (select created_at from auth.users u where u.id = profiles.id) desc nulls last, id limit 1`)])
+  sql(`insert into public.fist_bumps (user_id, achievement_id) select '${who}', id from public.achievements where user_id = '${mineId}' and name = 'Demo Boulder'`);
+sql(`insert into public.fist_bumps (user_id, week_item_id) select '${uid}', w.id from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = '${st}' and w.week_no = 4 and e.type = 'SESSION' limit 1`);
+// And an older comment, seen long ago.
+sql(`${as} with made as (insert into public.comments (achievement_id, body) select id, 'Flash?! Teach me' from public.achievements where user_id = '${mineId}' and name = 'Demo Traverse' returning 1) select count(*) from made;
+  update public.comments set created_at = now() - interval '6 weeks' where body = 'Flash?! Teach me' and author_id = '${uid}'`);
+sql(`insert into public.stokes_seen values ('${mineId}', now() - interval '1 week') on conflict (user_id) do update set at = excluded.at`);
 uid = mineId;
 await page.goto('/#/');
 await page.reload();

@@ -22,3 +22,10 @@ export function loggedAt(day: string, before: string | null | undefined, now = n
   if (before && dayOf(before) === day) return before;
   return (day === dayOf(now) ? now : new Date(`${day}T12:00`)).toISOString();
 }
+
+/** How long ago, in words for the last week. */
+export const when = (iso: string) => {
+  const d = new Date(iso);
+  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
+  return days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : d.toLocaleDateString();
+};

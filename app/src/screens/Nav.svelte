@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { refreshRequests, requests } from '../lib/friends.svelte.ts';
+  import { news, refreshNews } from '../lib/news.svelte.ts';
   import Icon from './Icon.svelte';
   let { current }: { current: 'week' | 'logbook' | 'exercises' | 'friends' | 'profile' } = $props();
   const tabs = [
@@ -10,14 +11,22 @@
     { id: 'friends', label: 'Friends', path: '/friends', icon: 'users' },
     { id: 'profile', label: 'Profile', path: '/profile', icon: 'user' },
   ] as const;
-  onMount(() => void refreshRequests().catch(() => {}));
+  function refresh() {
+    if (document.visibilityState !== 'visible') return;
+    void refreshRequests().catch(() => {});
+    void refreshNews().catch(() => {});
+  }
+  onMount(refresh);
 </script>
+
+<!-- Also when coming back to the app: phones keep it open in the background. -->
+<svelte:document onvisibilitychange={refresh} />
 
 <nav>
   <div>
     {#each tabs as t}
       <button class:on={current === t.id} aria-label={t.label} title={t.label}
-        aria-current={current === t.id ? 'page' : undefined} onclick={() => (location.hash = t.path)}><Icon name={t.icon} />{#if t.id === 'friends' && requests.count}<span class="dot" data-testid="requests"></span>{/if}</button>
+        aria-current={current === t.id ? 'page' : undefined} onclick={() => (location.hash = t.path)}><Icon name={t.icon} />{#if t.id === 'friends' && (requests.count || news.stokes)}<span class="dot" data-testid="news"></span>{/if}</button>
     {/each}
   </div>
 </nav>

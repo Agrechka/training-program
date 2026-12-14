@@ -59,7 +59,7 @@
   {:else if route.startsWith('/logbook')}
     {#key route}<Logbook tab={route === '/logbook/programs' ? 'programs' : 'calendar'} />{/key}
   {:else if route.startsWith('/friends')}
-    {#key route}<Friends tab={route === '/friends/list' ? 'list' : 'activity'} />{/key}
+    {#key route}<Friends tab={route === '/friends/list' ? 'list' : route === '/friends/stokes' ? 'stokes' : 'feed'} />{/key}
   {:else if route.startsWith('/person/')}
     {#key route}<Person id={route.slice('/person/'.length)} />{/key}
   {:else if route === '/profile'}

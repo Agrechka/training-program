@@ -30,6 +30,22 @@ test('friends see each other’s training and comment; only friends, even when p
   await send.getByLabel('Comment').fill(`Huge! 🔥 ${t}`);
   await send.getByRole('button', { name: 'Send' }).click();
   await expect(send.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
+  // And gives it a fist bump, takes it back, and gives it again.
+  const fist = send.getByRole('button', { name: 'Fist bump', exact: true });
+  const given = () => sql(`select count(*) from public.fist_bumps b join public.achievements a on a.id = b.achievement_id where a.name = 'The Mandala ${t}'`);
+  await fist.click();
+  await expect(fist).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(given).toBe('1');
+  await fist.click();
+  await expect(send.getByRole('button', { name: /see who/ })).toHaveCount(0);
+  await expect.poll(given).toBe('0');
+  await fist.click();
+  await expect.poll(given).toBe('1');
+  await bob.reload();
+  await expect(fist).toHaveAttribute('aria-pressed', 'true');
+  await send.getByRole('button', { name: '1 fist bump: see who' }).click();
+  await expect(send.getByRole('group', { name: 'Fist bumps from' })).toHaveText(/Fist bump from\s*You/);
+  await bob.screenshot({ path: 'test-results/b-feed.png' });
 
   // Bob opens Alice's profile from the friends list: goal and this week's logged hang.
   await bob.getByRole('button', { name: 'Friends', exact: true }).last().click();
@@ -50,7 +66,30 @@ test('friends see each other’s training and comment; only friends, even when p
   await expect(alice.getByRole('heading', { name: 'Friends' })).toBeVisible();
   await expect(alice.getByText('Loading…')).toHaveCount(0);
   await expect(alice.locator('.card', { hasText: `The Mandala ${t}` })).toHaveCount(0);
-  // She finds the comments on her week and on her achievement, and answers.
+  // A red dot tells her about the comments, like for a friend request. It also appears when she comes back to the app.
+  await alice.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(alice.getByTestId('news')).toBeVisible();
+  await expect(alice.getByLabel('3 new stokes')).toBeVisible();
+  await alice.screenshot({ path: 'test-results/n-badge.png' });
+  await alice.getByRole('button', { name: /^Stokes/ }).click();
+  const send2 = alice.locator('.card', { hasText: `The Mandala ${t}` });
+  await expect(send2.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
+  await expect(send2.getByText('2 new')).toBeVisible();
+  await expect(send2.getByRole('group', { name: 'Fist bumps from' })).toContainText('Climber'); // Bob has no name yet
+  await expect(send2.getByRole('button', { name: 'Fist bump', exact: true })).toHaveCount(0); // not on her own
+  await expect(alice.getByText('1 new')).toHaveCount(1);
+  await expect(alice.getByTestId('news')).toHaveCount(0);
+  await alice.screenshot({ path: 'test-results/n-new.png' });
+  // Opened once, they're no longer new, but they stay, and she can open the week they belong to.
+  await alice.reload();
+  await expect(send2).toBeVisible();
+  await expect(alice.getByText('1 new')).toHaveCount(0);
+  await expect(alice.getByTestId('news')).toHaveCount(0);
+  await alice.screenshot({ path: 'test-results/n-seen.png' });
+  await alice.getByRole('button', { name: 'Strength › Week 1' }).click();
+  await expect(alice.getByRole('heading', { name: 'Strength' })).toBeVisible();
+  await alice.goto('/#/');
+  // She finds them on her week and on her achievement too, and answers.
   await alice.getByRole('button', { name: 'My week' }).click();
   const mine = alice.locator('.card', { hasText: 'Weighted pull-ups' });
   await expect(mine.getByLabel('1 comment')).toBeVisible();
@@ -90,5 +129,5 @@ test('friends see each other’s training and comment; only friends, even when p
   await bob.getByRole('button', { name: 'Yes, remove friend' }).click();
   await expect(bob.getByText('This profile is private.')).toBeVisible();
   await bob.goto('/#/friends');
-  await expect(bob.getByText('No activity yet.')).toBeVisible();
+  await expect(bob.getByText('Nothing in your feed yet.')).toBeVisible();
 });

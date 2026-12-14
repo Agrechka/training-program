@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(66);
+select plan(68);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -75,7 +75,14 @@ select is((select count(*)::int from public.achievements), 1, 'a removed friend 
 -- ---- Alice blocks Bob
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 insert into public.comments (achievement_id, body) select id, 'Go Carol' from public.achievements where name = 'Carol send';
+reset role;
+insert into public.fist_bumps (user_id, achievement_id) select pg_temp.bob(), id from public.achievements where name in ('Alice send', 'Carol send');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select is(public.block_person(pg_temp.bob()), 'blocked', 'Alice blocks Bob');
+select is((select count(*)::int from public.fist_bumps_on('{}', (select array_agg(id) from public.achievements))), 0, 'his fist bumps are out of her sight too');
+reset role;
+select is((select count(*)::int from public.fist_bumps b join public.achievements a on a.id = b.achievement_id where b.user_id = pg_temp.bob() and a.name in ('Alice send', 'Carol send')), 1, 'gone from her things, kept on Carol''s');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select is((select count(*)::int from public.comments where body = 'Wow'), 0, 'his comments on her profile are gone');
 select is((select string_agg(body, ',') from public.comments), 'Go Carol', 'and she no longer sees the ones he wrote elsewhere');
 select is((select string_agg(name || ':' || relation, ',') from public.my_people()), 'Zbob Q:blocked', 'he is in her blocked list, not her friends');

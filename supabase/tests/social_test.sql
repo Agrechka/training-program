@@ -1,7 +1,7 @@
 -- pgTAP: public/private profiles, feed, comments.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(41);
 
 -- Ignore whatever is already in the local database (rolled back at the end).
 update public.profiles set visibility = 'private';
@@ -64,6 +64,41 @@ select is((select goal from public.cycles), 'Send 7C', 'Carol cannot edit or del
 select is((select count(*)::int from public.programs), 1, 'or her block');
 
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+-- Comments on my things: only for me, new until seen, and then still listed.
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select is(public.new_stokes() || ',' || (select count(*) from public.stokes()), '0,0', 'Carol has none: these are on Alice''s things');
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+insert into public.comments (week_item_id, body) values (current_setting('test.alice_item')::uuid, 'my own');
+select is(public.new_stokes(), 2, 'Alice has two; her own don''t count');
+delete from public.comments where body = 'my own';
+select is((select string_agg(title || ':' || new, ',' order by title) from public.stokes()), 'Max hangs:1,The Mandala:1', 'one on each');
+select is((select count(*)::int from public.stokes(1, 1)), 1, 'in pages');
+select public.mark_stokes_seen(now() - interval '1 day');
+select is(public.new_stokes(), 2, 'newer ones than she saw stay new');
+select public.mark_stokes_seen(now() + interval '1 day');
+select ok((select at <= now() from public.stokes_seen), 'seen, never ahead of time');
+select public.mark_stokes_seen(now() - interval '1 day');
+select is(public.new_stokes() || ',' || (select count(*) from public.stokes()), '0,2', 'they stay seen, and stay listed');
+select throws_ok('select * from public.stokes_for_me()', '42501', null, 'the inner function is closed');
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select is((select count(*)::int from public.stokes_seen), 0, 'Carol can''t see when Alice looked');
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+-- Fist bumps: on what I may see, once, not on my own, and shown with names.
+select throws_ok($$ insert into public.fist_bumps (achievement_id) select id from public.achievements where name = 'Secret route' $$, '42501', null, 'not on my own');
+insert into public.fist_bumps (week_item_id) values (current_setting('test.alice_item')::uuid);
+select throws_ok($$ insert into public.fist_bumps (week_item_id) values (current_setting('test.alice_item')::uuid) $$, '23505', null, 'only once');
+select throws_ok($$ insert into public.fist_bumps (week_item_id, user_id) values (current_setting('test.alice_item')::uuid, '33333333-3333-3333-3333-333333333333') $$, '42501', null, 'not in someone else''s name');
+select set_config('test.bob_send', (select id::text from public.achievements where name = 'Secret route'), false);
+select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select throws_ok($$ insert into public.fist_bumps (achievement_id) values (current_setting('test.bob_send')::uuid) $$, '42501', null, 'Carol can''t on private Bob''s');
+select is((select count(*)::int from public.fist_bumps), 0, 'the table shows only my own');
+select is((select string_agg(name, ',') from public.fist_bumps_on(array[current_setting('test.alice_item')::uuid], '{}')), 'Bob', 'but I see who gave one where I may see the training');
+select is((select count(*)::int from public.fist_bumps_on('{}', array[current_setting('test.bob_send')::uuid])), 0, 'and nothing where I may not');
+delete from public.fist_bumps where true;
+select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select is((select string_agg(name, ',') from public.fist_bumps_on(array[current_setting('test.alice_item')::uuid], '{}')), 'Bob', 'nobody else can take it back');
+select ok(public.my_data() -> 'fist_bumps_on_my_training' -> 0 ->> 'from' = 'Bob' and public.my_data() ? 'logs', 'it''s in her download, with everything else');
+select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 -- Bob is private but can still comment on public Alice; his profile stays hidden.
 select lives_ok($$ insert into public.comments (week_item_id, body)
   select l.week_item_id, 'Nice' from public.logs l where l.user_id = '11111111-1111-1111-1111-111111111111' $$,
@@ -85,6 +120,7 @@ select is((select count(*)::int from public.cycles) + (select count(*)::int from
 select throws_ok($$ insert into public.comments (week_item_id, body) values (current_setting('test.alice_item')::uuid, 'x') $$,
   '42501', null, 'nobody can comment on a private profile''s log');
 
+select is((select count(*)::int from public.fist_bumps_on(array[current_setting('test.alice_item')::uuid], '{}')), 0, 'nor see its fist bumps');
 -- Alice can delete a comment on her own item.
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 delete from public.comments where author_name = 'Bob';

@@ -26,8 +26,10 @@ end $$;
 select pg_temp.fill('11111111-1111-1111-1111-111111111111');
 select pg_temp.fill('22222222-2222-2222-2222-222222222222');
 insert into public.comments (achievement_id, body) select id, 'from Bob' from public.achievements where user_id = '11111111-1111-1111-1111-111111111111';
+insert into public.fist_bumps (achievement_id) select id from public.achievements where user_id = '11111111-1111-1111-1111-111111111111';
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 insert into public.comments (achievement_id, body) select id, 'from Alice' from public.achievements where user_id = '22222222-2222-2222-2222-222222222222';
+insert into public.fist_bumps (achievement_id) select id from public.achievements where user_id = '22222222-2222-2222-2222-222222222222';
 
 select set_config('test.data', public.my_data()::text, false);
 select is((select count(*)::int from jsonb_each(current_setting('test.data')::jsonb) where value = '[]'::jsonb and key <> 'planned_blocks'), 0, 'every kind of data is in the download');
