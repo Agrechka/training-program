@@ -22,6 +22,20 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await limit.locator('button.body').click();
   await expect(limit).toContainText('Rest 3–5 min between tries.');
 
+  // How long it takes: each exercise, and the week.
+  await expect(limit).toContainText('1 h 35');
+  await expect(page.locator('.card', { hasText: 'Mobility' })).toContainText('2× a week · 15 min each');
+  const total = page.getByRole('heading', { name: /^Exercises/ });
+  await expect(total).toContainText(/1[2-9] a week · about \d h( \d\d)?/);
+  const normal = await total.innerText();
+  await page.locator('.card', { hasText: 'Mobility' }).locator('button.body').click();
+  await page.locator('.card', { hasText: 'Mobility' }).getByLabel('min', { exact: true }).fill('60');
+  await expect(total).not.toHaveText(normal);
+  await page.locator('.card', { hasText: 'Mobility' }).getByLabel('min', { exact: true }).fill('15');
+  await expect(total).toHaveText(normal);
+  await total.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/t-block.png' });
+
   // The slider trades exercises for climbing, and keeps the extras already there.
   const slider = page.getByLabel(/^Climbing/);
   await expect(slider).toHaveValue('3');

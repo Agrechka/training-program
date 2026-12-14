@@ -12,6 +12,7 @@
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
+  import { blockWeekTotal, sessionTime } from '../lib/time.ts';
   import Icon from './Icon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
@@ -296,7 +297,7 @@
         <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null }) && l.icon) ?? catalogOf(ex) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`].filter(Boolean).join(' · ')}</span>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, sessionTime(ex)].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         {#if !week && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
@@ -348,6 +349,7 @@
 {:else if week}
   <h1>Edit week {week.weekNo}</h1>
   <p class="muted">From this week on. Past weeks don’t change.</p>
+  <h2>Exercises <span class="time">{blockWeekTotal(exercises)}</span></h2>
   {@render list()}
   <Danger actions={[
     { label: 'End block', ask: 'End this block now? Your logs stay, and you choose what comes next.', run: () => finishBlock(week!.program.id) },
@@ -377,7 +379,7 @@
   </div>
 
   <div class="spread">
-    <h2>Exercises</h2>
+    <h2>Exercises {#if exercises.length}<span class="time">{blockWeekTotal(exercises)}</span>{/if}</h2>
     {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>{/if}
   </div>
   {@render list()}
@@ -394,6 +396,7 @@
 {/if}
 
 <style>
+  h2 .time { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 6px; }
   .with-icon { display: inline-flex; align-items: center; gap: 8px; }
   .about { display: flex; align-items: center; }
   .slider { margin: 14px 0; }

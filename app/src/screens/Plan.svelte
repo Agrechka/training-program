@@ -1,7 +1,8 @@
 <script lang="ts">
   // My week while planning: each exercise is dragged to a day, in the list or on the bar at the bottom.
   import { onMount } from 'svelte';
-  import { estimateMinutes, formatMinutes } from 'coach-core';
+  import { formatMinutes } from 'coach-core';
+  import { minutesOf, unknownTimes, weekTotal } from '../lib/time.ts';
   import { DAYS, planDay, type Item, type Week } from '../lib/data.svelte.ts';
   import { formatTarget } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -23,9 +24,8 @@
 
   const exerciseOf = (i: Item) => week.exercises.find((e) => e.id === i.exercise_id)!;
 
-  const timeOf = (i: Item) => estimateMinutes(exerciseOf(i), i.target);
-  const total = (items: Item[]) => items.reduce((sum, i) => sum + timeOf(i).minutes, 0);
-  const unknown = $derived(new Set(week.items.filter((i) => !timeOf(i).known).map((i) => i.exercise_id)).size);
+  const total = (items: Item[]) => minutesOf(week, items);
+  const unknown = $derived(unknownTimes(week));
 
   async function move(id: string, day: number | null) {
     const item = week.items.find((i) => i.id === id);
@@ -99,7 +99,7 @@
   </div>
 {/snippet}
 
-<p class="total"><strong>Total: {week.items.length} exercise{week.items.length === 1 ? '' : 's'} · about {formatMinutes(total(week.items))}</strong>
+<p class="total"><strong>Total: {weekTotal(week)}</strong>
   <span class="muted">Without warm-up.{#if unknown}{' '}{unknown === 1 ? 'One exercise' : `${unknown} exercises`} without a known time count{unknown === 1 ? 's' : ''} as 1 min.{/if}</span></p>
 <p class="muted">Drag each exercise by its icon to a day. Or tap it, then tap the day below.</p>
 {#if on(null).length || drag}{@render place(null, 'Not planned')}{/if}

@@ -9,7 +9,8 @@
   import CycleCard from './CycleCard.svelte';
   import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
-  import { THEME_LABEL } from 'coach-core';
+  import { minutesOf, weekTotal } from '../lib/time.ts';
+  import { formatMinutes, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
   let cycle = $state<Cycle | null>(null);
@@ -90,7 +91,8 @@
   {:else}
   {#each [1, 2, 3, 4, 5, 6, 7, null].filter((d) => on(d).length) as d (d)}
   <div role="group" aria-label={d ? DAYS[d - 1] : 'Any day'}>
-  {#if planned}<h2>{d ? DAYS[d - 1] : 'Any day'}{#if d === today}<span class="tag">Today</span>{/if}</h2>{/if}
+  {#if planned}<h2>{d ? DAYS[d - 1] : 'Any day'}{#if d === today}<span class="tag">Today</span>{/if}<span class="time">{formatMinutes(minutesOf(week, on(d)))}</span></h2>
+  {:else}<p class="muted total">{weekTotal(week)}</p>{/if}
   {#each on(d) as item (item.id)}
     {@const ex = nameOf(item.exercise_id)!}
     <ItemCard {week} {item} exercise={ex} lastNote={item.session_no === 1 ? week.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} />
@@ -115,6 +117,8 @@
   .title { display: flex; align-items: center; }
   h2 { display: flex; align-items: center; gap: 8px; }
   h2 .tag { font-weight: 500; }
+  h2 .time { font-size: 14px; font-weight: 400; color: var(--muted); }
+  .total { margin: 14px 0 8px; }
   section h1 { font-size: 20px; margin: 2px 0 4px; }
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
