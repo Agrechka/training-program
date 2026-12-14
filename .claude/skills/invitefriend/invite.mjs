@@ -47,7 +47,7 @@ if (check) {
 
   const message = `Hey! I made a climbing training app and I'd love you to try it 💪
 
-1. Open this on your phone: https://agrechka.github.io/training-program/
+1. Open this on your phone: https://getstrong.now
 2. Add it to your home screen. On iPhone, use Safari: Share → Add to Home Screen. On Android, use Chrome: menu → Add to Home screen.
 3. Open it from your home screen and enter this email address: ${email}
    You'll get a 6-digit code. Check your spam if you don't see it.

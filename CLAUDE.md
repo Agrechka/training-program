@@ -2,7 +2,7 @@
 
 A climbing training tracker for phone and computer, built by and for a professional climber and friends. It replaces a Google Sheet.
 
-- **Live:** https://agrechka.github.io/training-program/ (GitHub Pages) with a Supabase project called GetStrong.
+- **Live:** https://getstrong.now (GitHub Pages; the old address, agrechka.github.io/training-program, forwards there) with a Supabase project called GetStrong.
 - **What's done, what's missing, what's next:** `TODOS.md`. Read it first and keep it up to date.
 - **Private notes** (design documents, backups, account details): `CLAUDE.local.md`, on the owner's Mac only.
 
