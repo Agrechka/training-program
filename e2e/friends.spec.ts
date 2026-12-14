@@ -96,7 +96,7 @@ test('who made the app asks new people, who accept or decline', async ({ browser
   const t = Date.now();
   const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'founder+${t}@example.com') returning id`);
   sql(`update public.profiles set display_name = 'Founder ${t}' where id = '${id}'; delete from public.founder; insert into public.founder values ('${id}')`);
-  const friends = () => sql(`select count(*) || '/' || count(*) filter (where accepted) from public.friendships where requester_id = '${id}'`);
+  const friends = () => sql(`select count(*) || '/' || count(*) filter (where accepted) from public.friendships join auth.users u on u.id = addressee_id where requester_id = '${id}' and u.email like '%+${t}@example.com'`); // not the sign-ups of other tests
   try {
     const yes = await (await browser.newContext()).newPage();
     await signUp(yes, `yes+${t}@example.com`);

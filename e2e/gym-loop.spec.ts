@@ -130,3 +130,17 @@ test('every block ends with the same deload week', async ({ page }) => {
   await expect(page.locator('[data-ex]', { hasText: 'Mobility' })).toContainText('2× a week');
   expect(errors).toEqual([]);
 });
+
+test('every tab fills the screen, also while loading, so the menu bar stays put', async ({ page }) => {
+  await signUp(page, `tall+${Date.now()}@example.com`);
+  const tabs = ['My week', 'LogBook', 'Exercises', 'Friends', 'Profile'];
+  for (const name of [...tabs, ...tabs]) {
+    await page.getByRole('button', { name, exact: true }).click();
+    const room = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    expect(await room()).toBeGreaterThan(0); // loading
+    await expect(page.getByText('Loading…')).toHaveCount(0);
+    expect(await room()).toBeGreaterThan(0);
+    const box = (await page.locator('nav').boundingBox())!;
+    expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
+  }
+});
