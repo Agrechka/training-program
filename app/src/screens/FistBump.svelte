@@ -75,8 +75,8 @@
 
 {#if bumps && (!mine || bumps.n)}
   <span class="bump">
-    {#if mine}<span class="fist on"><Icon name="fist-bump" size={30} /></span>
-    {:else}<button class="fist" class:on={bumps.mine} aria-label="Fist bump" title="Fist bump" aria-pressed={bumps.mine} onclick={tap}><Icon name="fist-bump" size={30} /></button>{/if}
+    {#if mine}<span class="fist on"><Icon name="fist-bump" size={35} /></span>
+    {:else}<button class="fist" class:on={bumps.mine} aria-label="Fist bump" title="Fist bump" aria-pressed={bumps.mine} onclick={tap}><Icon name="fist-bump" size={35} /></button>{/if}
     {#if bumps.n}<button class="link n" aria-label={`${bumps.n} fist bump${bumps.n > 1 ? 's' : ''}: see who`} onclick={show}>{bumps.n}</button>{/if}
   </span>
   {#if names && bumps.n}<button class="link who" onclick={show}>From <strong>{line}</strong></button>{/if}
