@@ -25,6 +25,9 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   await page.getByRole('button', { name: 'Plan your week' }).click();
   const tray = day('Not planned');
   await expect(tray.locator('.item')).toHaveCount(11);
+  // 2 max hangs of 5×(10 s + 3 min), pull-ups, 2×30 min running, 3×15 min stretching, and 2 climbing exercises we can't estimate.
+  await expect(page.getByText('Total: 11 exercises · about 2 h 30')).toBeVisible();
+  await expect(page.getByText('2 exercises without a known time count as 1 min.')).toBeVisible();
   await page.screenshot({ path: 'test-results/plan-start.png' });
 
   // A finger on the icon drags to the bar; a finger on the name scrolls the page.
@@ -50,6 +53,7 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   await tray.getByRole('button', { name: 'Weighted pull-ups' }).click();
   await page.getByRole('button', { name: 'Move to Thursday' }).click();
   await expect(day('Thursday').locator('.item')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Move to Monday' })).toHaveText(/2\s*30m/); // hangs 16 + stretching 15
   // And back off the plan.
   await day('Monday').getByRole('button', { name: 'Stretching 3/3' }).click();
   await page.getByRole('button', { name: 'Remove from the plan' }).click();

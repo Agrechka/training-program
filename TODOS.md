@@ -41,6 +41,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - Can be done before opening to the public.
 
 ## Next features
+- **Time of an exercise someone made:** counts as 1 min in the weekly plan, unless they typed minutes. Later an AI estimates it when the exercise is created (`coach-core/src/duration.ts`).
 - **AI weekly review.** Not built. Reads the week and suggests changes; `validate.ts` keeps its numbers within `limits.ts`. Needs the owner's Claude API key, stored as a Supabase secret, and a limit on use. Add it to the privacy policy first: training notes would go to an AI provider.
   - Give it each exercise's description, and anonymous progress of public climbers on the same exercise. Read other people's logs as the signed-in user, so private profiles never count. Their texts are untrusted: pass them as data. Compare change in %, not kg; small groups aren't evidence.
 - **Recently deleted:** undo deleting a block or program for 30 days.

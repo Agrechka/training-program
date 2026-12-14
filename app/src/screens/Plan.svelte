@@ -1,6 +1,7 @@
 <script lang="ts">
   // My week while planning: each exercise is dragged to a day, in the list or on the bar at the bottom.
   import { onMount } from 'svelte';
+  import { estimateMinutes, formatMinutes } from 'coach-core';
   import { DAYS, planDay, type Item, type Week } from '../lib/data.svelte.ts';
   import { formatTarget } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -21,6 +22,10 @@
   });
 
   const exerciseOf = (i: Item) => week.exercises.find((e) => e.id === i.exercise_id)!;
+
+  const timeOf = (i: Item) => estimateMinutes(exerciseOf(i), i.target);
+  const total = (items: Item[]) => items.reduce((sum, i) => sum + timeOf(i).minutes, 0);
+  const unknown = $derived(new Set(week.items.filter((i) => !timeOf(i).known).map((i) => i.exercise_id)).size);
 
   async function move(id: string, day: number | null) {
     const item = week.items.find((i) => i.id === id);
@@ -79,7 +84,7 @@
 {#snippet place(day: number | null, label: string)}
   {@const items = on(day)}
   <div class="day" class:over={drag?.over === String(day ?? 0)} data-day={day ?? 0} role="group" aria-label={label}>
-    <h2>{label}</h2>
+    <h2>{label}{#if items.length}<span class="muted">{formatMinutes(total(items))}</span>{/if}</h2>
     {#each items as i (i.id)}
       {@const ex = exerciseOf(i)}
       <button class="item" class:on={selected === i.id} class:lifted={drag?.id === i.id} aria-pressed={selected === i.id}
@@ -94,6 +99,8 @@
   </div>
 {/snippet}
 
+<p class="total"><strong>Total: {week.items.length} exercise{week.items.length === 1 ? '' : 's'} · about {formatMinutes(total(week.items))}</strong>
+  <span class="muted">Without warm-up.{#if unknown}{' '}{unknown === 1 ? 'One exercise' : `${unknown} exercises`} without a known time count{unknown === 1 ? 's' : ''} as 1 min.{/if}</span></p>
 <p class="muted">Drag each exercise by its icon to a day. Or tap it, then tap the day below.</p>
 {#if on(null).length || drag}{@render place(null, 'Not planned')}{/if}
 {#each DAYS as label, d}{@render place(d + 1, label)}{/each}
@@ -108,7 +115,7 @@
     <div class="days">
       {#each DAYS as label, d}
         <button data-day={d + 1} class:ready={selected} class:over={drag?.over === String(d + 1)} disabled={!selected && !drag} aria-label={`Move to ${label}`} onclick={() => selected && move(selected, d + 1)}>
-          {label.slice(0, 3)}<span>{on(d + 1).length || '–'}</span></button>
+          {label.slice(0, 3)}<span>{on(d + 1).length || '–'}</span><span class="time">{on(d + 1).length ? formatMinutes(total(on(d + 1)), true) : ''}</span></button>
       {/each}
     </div>
     {#if selected && week.items.find((i) => i.id === selected)?.day}
@@ -122,7 +129,10 @@
 <style>
   .day { padding: 8px; margin: 8px 0; border-radius: 16px; background: var(--field); }
   .day.over, .days .over { box-shadow: 0 0 0 2px var(--text); }
-  .day h2 { font-size: 14px; margin: 2px 4px; }
+  .total { margin: 4px 0 10px; }
+  .total span { display: block; }
+  .day h2 { font-size: 14px; margin: 2px 4px; display: flex; justify-content: space-between; }
+  .day h2 span { font-weight: 400; }
   .item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 4px 6px 8px; margin-top: 6px; background: var(--card); box-shadow: var(--shadow); border-radius: 14px; text-align: left;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; font-size: 14px; }
   .item.on { box-shadow: 0 0 0 2px var(--text); }
@@ -137,5 +147,6 @@
   .days button { padding: 6px 0; font-size: 13px; display: grid; justify-items: center; line-height: 1.25; }
   .days button:disabled { opacity: 1; }
   .days span { font-size: 12px; font-weight: 400; opacity: 0.65; }
+  .days .time { min-height: 1.25em; }
   .days .ready { background: var(--text); color: #fff; }
 </style>

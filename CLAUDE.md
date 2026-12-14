@@ -41,7 +41,7 @@ Blocks can repeat a phase or go forward, never back. The same exercise = same `m
 
 | Path | What |
 |---|---|
-| `coach-core/src/` | Coaching logic without any screen: `catalog.ts` (recommended exercises), `protocol.ts` (ready-made blocks), `guide.ts` (the "i" texts), `limits.ts` (every coaching number), `suggest.ts` (next week's targets) |
+| `coach-core/src/` | Coaching logic without any screen: `catalog.ts` (recommended exercises), `protocol.ts` (ready-made blocks), `guide.ts` (the "i" texts), `limits.ts` (every coaching number), `suggest.ts` (next week's targets), `duration.ts` (how long it takes: a new recommended exercise needs its timing there) |
 | `app/src/screens/` | One file per screen or part of one (Svelte 5) |
 | `app/src/lib/` | Data access: `data.svelte.ts` (training), `social.ts`, `friends.svelte.ts`, `library.ts`, `logbook.ts`, `excel.ts`, `account.ts`, `outbox.ts` (logging offline) |
 | `supabase/migrations/` | The database, in order. Privacy is decided here, in `can_view()` |

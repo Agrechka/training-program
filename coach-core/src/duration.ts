@@ -1,0 +1,83 @@
+// How long an exercise takes, from its sets and rests. Warm-up isn't included.
+
+import { CATALOG } from './catalog.ts';
+import type { ExType, Values } from './types.ts';
+
+/** Minutes on the wall for one go: the owner's estimates. */
+export const CLIMB_MINUTES = { rope: 8, bouldering: 1.5 } as const;
+/** An exercise someone made, until something estimates it better. */
+export const UNKNOWN_MINUTES = 1;
+
+/** Rests in minutes, `rep` in seconds. Rest counts after every set: the last one is for changing exercise. */
+type Timing =
+  | { rep: number; rest: number; /** Each arm or leg in turn. */ sides?: 2; /** Full rest after each side. */ restEachSide?: true }
+  | { hold: true; rest: number }
+  | { climbs: number; rests: number; rest: number }
+  | { minutes: number };
+
+/** By catalog id, following each description. Ranges ("3–5 min") count as their middle. */
+export const TIMING: Record<string, Timing> = {
+  'half-crimp-hang': { hold: true, rest: 3 }, 'open-hand-hang': { hold: true, rest: 3 }, repeaters: { hold: true, rest: 3 },
+  'lock-off': { hold: true, rest: 3 }, 'front-lever': { hold: true, rest: 2.5 }, 'hollow-hold': { hold: true, rest: 1 },
+
+  'assisted-one-arm': { rep: 5, rest: 3, sides: 2 }, 'weighted-pull-up': { rep: 4, rest: 3 },
+  'offset-pull-up': { rep: 4, rest: 2, sides: 2, restEachSide: true }, 'one-arm-negative': { rep: 8, rest: 3, sides: 2 },
+  'explosive-pull-up': { rep: 2, rest: 3 }, 'lower-and-hold': { rep: 15, rest: 2.5, sides: 2 },
+  typewriter: { rep: 5, rest: 3, sides: 2 }, 'archer-pull-up': { rep: 5, rest: 3, sides: 2 },
+  'one-arm-shrug': { rep: 3, rest: 2, sides: 2 }, 'scapular-pull-up': { rep: 3, rest: 1.5 }, 'inverted-row': { rep: 4, rest: 2 },
+
+  'campus-ladder': { rep: 10, rest: 4 }, 'campus-touch': { rep: 3, rest: 3, sides: 2 }, 'campus-sprint': { rep: 6, rest: 0.5 },
+  'block-pull': { rep: 4, rest: 4, sides: 2 }, 'pinch-lift': { rep: 4, rest: 4, sides: 2 }, 'finger-curl': { rep: 5, rest: 3 },
+
+  'leg-raise': { rep: 4, rest: 2 }, 'body-saw': { rep: 4, rest: 2 },
+  'pistol-squat': { rep: 4, rest: 3, sides: 2 }, 'single-leg-deadlift': { rep: 4, rest: 2, sides: 2 },
+  'hamstring-curl': { rep: 4, rest: 2 }, 'hamstring-bridge': { rep: 4, rest: 2, sides: 2 },
+  'ring-dip': { rep: 4, rest: 2 }, 'arnold-press': { rep: 4, rest: 2 }, 'push-up': { rep: 3, rest: 2 },
+  'external-rotation': { rep: 3, rest: 0, sides: 2 }, 'reverse-wrist-curl': { rep: 2, rest: 1, sides: 2 },
+
+  mobility: { minutes: 15 }, 'easy-run': { minutes: 30 },
+
+  'limit-bouldering': { climbs: 18, rests: 17, rest: 4 }, // 3–4 problems, 4–6 tries each
+  'board-session': { climbs: 18, rests: 17, rest: 3 }, // 8–10 problems, about 2 tries each
+  'boulder-project': { climbs: 12, rests: 11, rest: 5 }, // the number of tries is a guess
+  'volume-bouldering': { climbs: 18, rests: 17, rest: 1.5 },
+  'bouldering-4x4': { climbs: 16, rests: 3, rest: 4 },
+  'intervals-30-30': { minutes: 20 }, 'on-the-minute': { minutes: 10 },
+  'limit-routes': { climbs: 4.5, rests: 3.5, rest: 20 }, 'route-project': { climbs: 3.5, rests: 2.5, rest: 20 },
+  'sport-session': { climbs: 6.5, rests: 5.5, rest: 10 }, 'back-to-back-routes': { climbs: 8, rests: 3, rest: 10 },
+};
+
+interface Timed { movement_key: string; type: ExType; grip?: string | null }
+
+/** Minutes for one session. `known` is false for an exercise we can't estimate. */
+export function estimateMinutes(e: Timed, target: Values): { minutes: number; known: boolean } {
+  if (target.minutes) return { minutes: target.minutes, known: true };
+  const c = CATALOG.find((x) => x.movement_key === e.movement_key && x.type === e.type && x.grip === (e.grip ?? null));
+  if (!c) return { minutes: UNKNOWN_MINUTES, known: false };
+  const t = TIMING[c.id];
+  const v: Values = { ...c.target, ...Object.fromEntries(Object.entries(target).filter(([, x]) => x != null)) };
+  // One hang per set instead of several: the recommended ones don't apply.
+  if (target.seconds != null && target.on_s == null) v.on_s = null;
+  let minutes: number;
+  if ('minutes' in t) minutes = t.minutes;
+  else if ('climbs' in t) minutes = t.climbs * CLIMB_MINUTES[c.discipline === 'rope' ? 'rope' : 'bouldering'] + t.rests * t.rest;
+  else if ('hold' in t) {
+    const sets = v.sets ?? 1;
+    const work = v.on_s != null ? (v.reps_per_set ?? 1) * (v.on_s + (v.off_s ?? 0)) : v.seconds ?? 0;
+    // Long rests after every hang already include the one between sets.
+    minutes = sets * (work / 60 + (v.on_s != null && (v.off_s ?? 0) >= 60 ? 0 : t.rest));
+  } else {
+    const sides = t.sides ?? 1;
+    minutes = (v.sets ?? 1) * ((v.reps ?? 1) * t.rep * sides / 60 + t.rest * (t.restEachSide ? sides : 1));
+  }
+  return { minutes, known: true };
+}
+
+/** "45 min", "1 h 20"; short: "45m", "1h20". To the nearest 5 minutes, as it's an estimate. */
+export function formatMinutes(minutes: number, short = false): string {
+  const m = minutes < 5 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5;
+  const h = Math.floor(m / 60), rest = m % 60;
+  if (!h) return short ? `${m}m` : `${m} min`;
+  if (!rest) return short ? `${h}h` : `${h} h`;
+  return short ? `${h}h${String(rest).padStart(2, '0')}` : `${h} h ${String(rest).padStart(2, '0')}`;
+}
