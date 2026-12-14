@@ -87,13 +87,13 @@ test('every block ends with the same deload week', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(e.message));
   await signUp(page, email);
   await createProgram(page, 'Bouldering', 'Goal');
-  const deload = page.getByRole('region', { name: /^Then: deload week/ });
-  await expect(deload).toContainText('Week 5, after your 4 training weeks.');
-  for (const t of ['7 a week · about 3 h 45', 'No pressure climbing', '2× a week · 1 h each', 'Mobility', 'Easy run']) await expect(deload).toContainText(t);
+  const deload = page.getByTestId('deload');
+  await expect(deload).toHaveText('Week 5 is your deload week. Light and fun, with no expectations, so you start the next block fresh.');
+  await expect(page.getByText('No pressure climbing')).toHaveCount(0); // its exercises aren't listed: they can't be changed
   await deload.scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/d-new.png' });
   await page.getByLabel('Weeks').fill('1');
-  await expect(deload).toContainText('Week 2, after your training week.');
+  await expect(deload).toContainText('Week 2 is your deload week.');
   await page.getByRole('button', { name: '+ Add exercise' }).click();
   await page.getByLabel('Search exercises').fill('Board session');
   await page.getByRole('button', { name: /^Board session/ }).click();

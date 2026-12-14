@@ -1,12 +1,11 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
     type ExType, type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
   import { startDeload } from '../lib/deload.ts';
-  import Deload from './Deload.svelte';
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -397,13 +396,13 @@
     <span><label for="weeks">Weeks</label><input id="weeks" type="number" min="1" max="12" bind:value={weeks} /></span>
     <span style="flex:1"><label for="start">Start date</label><input id="start" type="date" bind:value={startDate} /></span>
   </div>
+  <p class="muted" data-testid="deload">{weeks > 0 ? `Week ${weeks + 1} is your deload week` : 'Then comes your deload week'}. {DELOAD_TEXT}</p>
 
   <div class="spread">
     <h2>Exercises {#if exercises.length}<span class="time">{blockWeekTotal(exercises)}</span>{/if}</h2>
     {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>{/if}
   </div>
   {@render list()}
-  <Deload {weeks} />
   {#if !own}
     <div class="row">
       <button class="link" onclick={() => start([])}>Start from an empty block</button>
