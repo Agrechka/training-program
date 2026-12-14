@@ -4,7 +4,7 @@ Last updated: 2026-12-14
 
 ## Where it stands
 
-**Live, invite-only.** Training programs with blocks, ready-made plans for each phase and climbing style, weekly planning by day, logging (also offline), next-week suggestions, LogBook, achievements, exercise library with photos, friends, comments, blocking, public or private profiles, Excel export, data download, account deletion.
+**Live, invite-only.** Training programs with blocks, ready-made plans for each phase and climbing style, weekly planning by day, logging (also offline), next-week suggestions, LogBook, achievements, exercise library with photos, friends, a Feed of what they log, fist bumps and comments with a place for the ones you got (Stokes), blocking, public or private profiles, Excel export, data download, account deletion.
 
 **Ready for:** invited friends. **Not ready for:** the public. See below.
 
@@ -18,7 +18,7 @@ Decided by the owner on 2026-12-13: no consent step and no separate health conse
 - A small line under the note field: "No need to share medical details".
 - Delete people who asked to be erased from the backups too.
 - ✅ Download my data. ✅ Delete my account.
-- ✅ Contact address, "Report a problem" and "Send Asya a message" in Profile, "Trouble logging in?" on the login screen. They open an email with a fixed subject; nothing is stored in the app.
+- ✅ Contact address, "Report a problem" and "Send Asya a message" in Profile, "Trouble logging in?" on the login screen. They open an email with a fixed subject; nothing is stored in the app. The address itself isn't written in Profile (the owner's choice, 2026-12-14), so someone without an email app doesn't see it there: put it on the privacy page.
 - **Owner:** choose how long backups are kept. Before opening to the public, have someone qualified check the page, the choice to skip consent, and whether a minimum age is needed.
 
 ### 2. From invited people to anyone
@@ -58,8 +58,9 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Known limits
 - "1/2" counts by day (`app/src/lib/order.ts`), but lowering the sessions per week in Edit week still removes the ones made last. If one of those is logged, it refuses, even when an earlier one isn't.
-- Not tried on a real iPhone: the Excel and data downloads. Not tried for real: the email draft of `/invitefriend`.
+- Not tried on a real iPhone: the Excel and data downloads, and writing a comment with the keyboard open (the field closes on a tap elsewhere, not on scrolling). Not tried for real: the email draft of `/invitefriend`.
 - Searching other climbers' exercises takes about 1.6 s with 500 people (local test, 2026-12-13). The count of climbers per exercise is the slow part. Many people at the same moment wasn't tested.
+- Fist bumps are counted by the server and their names load 50 at a time (tested with 120 on one thing). Comments aren't: a page loads every comment of the cards it shows, though each card shows the last 3. Fine for friends; with hundreds per card, load them in pages too.
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.
 - The local test `social.spec.ts` once failed on the order of activities; probably the test database's clock after the Mac slept.
 

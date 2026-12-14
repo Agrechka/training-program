@@ -42,6 +42,10 @@ Lists follow `order.ts`: climbing, what the block is for (its phase tag on finge
 
 **Colours** follow the same groups (`groupOf` in `order.ts`, colours in `app/src/lib/look.ts`): climbing red, fingers and pull blue, core, push and legs yellow, mobility green, cardio purple. Nobody picks one. With body parts from several groups, the first in that order counts. Without a body part, an exercise someone made is gray, except climbing sessions and hangs: their type says it. The `color` column in `exercise_library` is no longer used.
 
+**Fist bump and comment icons** (`icons.ts`) are our own solid drawings, made for small sizes: gray, and gold once given. Other interface icons are lines from Tabler. Don't add an icon whose licence asks for a visible credit.
+
+Deleting a comment asks first, in the page. New things in Stokes have a pale yellow card, not a label.
+
 Blocks can repeat a phase or go forward, never back. The same exercise = same `movement_key` + `type` + `grip`.
 
 ## Where things are
