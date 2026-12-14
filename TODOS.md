@@ -25,7 +25,7 @@ Decided by the owner on 2026-12-13: no consent step and no separate health conse
 Today `before_user_created_hook` refuses any email that isn't in `allowed_emails`.
 - Replace the list with open sign-up, or first a waiting list that lets in small groups.
 - Protect sign-up from bots: captcha, and limits on codes per person and per hour.
-- ✅ The owner sends new people a friend request, which they accept or decline. No longer an automatic friend.
+- ✅ The owner sends new people a friend request, which waits in Friends to be accepted or declined. The welcome card doesn't mention it: the first invited friend accepted it there without noticing.
 - With many people, the owner's "Requests sent" list fills up with everyone who hasn't answered: hide or group those.
 - Change the texts that mention invitations: the sign-up refusal, "Delete my account", and `/invitefriend`.
 - Login emails: check the daily limit of the Brevo plan, and send from an own domain so they don't land in spam.

@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { myPeople, searchPeople, type Person, type Relation } from '../lib/friends.svelte.ts';
+  import { myPeople, founderRequest, searchPeople, type Person, type Relation } from '../lib/friends.svelte.ts';
   import { myProfile } from '../lib/social.ts';
   import FriendButtons from './FriendButtons.svelte';
   import Icon from './Icon.svelte';
 
   let mine = $state<Person[] | null>(null);
   let nameless = $state(false);
+  let maker = $state<Person | null>(null);
   let q = $state('');
   let found = $state<Person[] | null>(null);
   let error = $state('');
@@ -14,7 +15,9 @@
 
   async function load() {
     try {
-      mine = await myPeople();
+      const people = await myPeople();
+      maker = people.some((p) => p.relation === 'asks_me') ? await founderRequest() : null;
+      mine = people;
       error = '';
     } catch (e) {
       error = (e as Error).message;
@@ -55,7 +58,7 @@
 {#if found}
   {#each found as p (p.id)}{@render row(p)}{:else}<p class="muted">Nobody found. They need a GetStrong account with their name on it.</p>{/each}
 {:else if mine}
-  {#if of('asks_me').length}<h2>Friend requests</h2>{#each of('asks_me') as p (p.id)}{@render row(p)}{/each}{/if}
+  {#if of('asks_me').length}<h2>Friend requests</h2>{#each of('asks_me') as p (p.id)}{@render row(p)}{/each}<p class="muted">{maker ? `${maker.name} made this app. ` : ''}If you accept, you’ll see each other’s training.</p>{/if}
   <h2>My friends</h2>
   {#each of('friend') as p (p.id)}{@render row(p)}{:else}<p class="muted">No friends yet. Search for someone and ask them.</p>{/each}
   {#if of('asked').length}<h2>Requests sent</h2>{#each of('asked') as p (p.id)}{@render row(p)}{/each}{/if}

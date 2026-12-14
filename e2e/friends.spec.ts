@@ -13,7 +13,7 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await alice.getByLabel('My name').fill(`Ann ${t}`);
   await expect(alice.getByRole('button', { name: /^Private/ })).toHaveAttribute('aria-pressed', 'true');
   await alice.screenshot({ path: 'test-results/f-profile.png' });
-  await alice.getByRole('button', { name: 'Save' }).click();
+  await alice.getByLabel('My name').press('Enter');
   await expect(alice.getByText('Saved')).toBeVisible();
 
   // Bob needs a name before he can ask.
@@ -24,10 +24,10 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await expect(bob.getByText(/Add your name in your profile first/)).toBeVisible();
   await bob.goto('/#/profile');
   await bob.getByLabel('My name').fill(`ann.${t}`);
-  await bob.getByRole('button', { name: 'Save' }).click();
+  await bob.getByLabel('My name').press('Enter');
   await expect(bob.getByText('This name is taken.')).toBeVisible();
   await bob.getByLabel('My name').fill(`Ben ${t}`);
-  await bob.getByRole('button', { name: 'Save' }).click();
+  await bob.getByLabel('My name').press('Enter');
   await expect(bob.getByText('Saved')).toBeVisible();
 
   // Private: he sees a name, nothing more, until she accepts.
@@ -72,7 +72,8 @@ test('find, ask, accept; public without being friends; block and unblock', async
   // Public now, but not for him.
   await alice.goto('/#/profile');
   await alice.getByRole('button', { name: /^Public/ }).click();
-  await alice.getByRole('button', { name: 'Save' }).click();
+  await expect(alice.getByRole('button', { name: /^Private/ })).toHaveAttribute('aria-pressed', 'true'); // asks first
+  await alice.getByRole('button', { name: 'Make public' }).click();
   await expect(alice.getByText('Saved')).toBeVisible();
   await bob.reload();
   await expect(bob.getByText('This profile isn’t available.')).toBeVisible();
@@ -101,22 +102,27 @@ test('who made the app asks new people, who accept or decline', async ({ browser
     const yes = await (await browser.newContext()).newPage();
     await signUp(yes, `yes+${t}@example.com`);
     const card = yes.getByLabel('Welcome');
-    await expect(card).toContainText(`Founder ${t}, who made this app, would like to be your friend.`);
+    await expect(card).toContainText('only friends you accept can see it');
+    await expect(card).not.toContainText('Founder'); // the request waits in Friends, where nobody accepts it by mistake
     await expect(yes.getByTestId('requests')).toBeVisible();
     await yes.screenshot({ path: 'test-results/f-welcome.png' });
-    expect(friends()).toBe('1/0');
-    await card.getByRole('button', { name: `Accept Founder ${t}` }).click();
+    await card.getByRole('button', { name: 'OK' }).click();
     await expect(card).toHaveCount(0);
+    expect(friends()).toBe('1/0');
+    await yes.goto('/#/friends/list');
+    await expect(yes.getByText(`Founder ${t} made this app. If you accept, you’ll see each other’s training.`)).toBeVisible();
+    await yes.screenshot({ path: 'test-results/f-first-request.png' });
+    await yes.getByRole('button', { name: `Accept Founder ${t}` }).click();
+    await expect(yes.getByRole('heading', { name: 'Friend requests' })).toHaveCount(0);
     await expect(yes.getByTestId('requests')).toHaveCount(0);
     expect(friends()).toBe('1/1');
 
-    // Not answered at once, it waits in Friends too. Declined, it doesn't come back.
+    // Declined, it doesn't come back.
     const no = await (await browser.newContext()).newPage();
     await signUp(no, `no+${t}@example.com`);
-    await expect(no.getByLabel('Welcome')).toBeVisible();
+    await no.getByLabel('Welcome').getByRole('button', { name: 'OK' }).click();
     await no.goto('/#/friends/list');
     await expect(no.getByRole('heading', { name: 'Friend requests' })).toBeVisible();
-    await no.screenshot({ path: 'test-results/f-first-request.png' });
     await no.getByRole('button', { name: `Decline Founder ${t}` }).click();
     await expect(no.getByRole('heading', { name: 'Friend requests' })).toHaveCount(0);
     expect(friends()).toBe('1/1');

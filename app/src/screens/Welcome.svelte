@@ -1,28 +1,26 @@
 <script lang="ts">
-  // Shown to new people until they answer the first friend request, here or in Friends.
+  // Shown once to new people. The first friend request waits in Friends, like any other.
   import { onMount } from 'svelte';
   import { me, supabase } from '../lib/data.svelte.ts';
-  import { founderRequest, type Person } from '../lib/friends.svelte.ts';
-  import FriendButtons from './FriendButtons.svelte';
 
-  let from = $state<Person | null>(null);
+  let show = $state(false);
   onMount(async () => {
     try {
       const { data } = await supabase.from('profiles').select('welcomed').eq('id', await me()).single();
-      if (data?.welcomed === false) from = await founderRequest();
+      show = data?.welcomed === false;
     } catch { /* offline: next time */ }
   });
   async function close() {
-    from = null;
+    show = false;
     await supabase.from('profiles').update({ welcomed: true }).eq('id', await me());
   }
 </script>
 
-{#if from}
+{#if show}
   <aside aria-label="Welcome">
     <strong>Welcome to GetStrong</strong>
-    <p>Your training is private: only friends can see it. {from.name}, who made this app, would like to be your friend. If you accept, you’ll see each other’s training.</p>
-    <FriendButtons person={from} onchange={close} />
+    <p>Your training is private: only friends you accept can see it.</p>
+    <button class="primary" onclick={close}>OK</button>
   </aside>
 {/if}
 

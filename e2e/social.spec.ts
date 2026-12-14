@@ -12,9 +12,8 @@ test('friends see each other’s training and comment; only friends, even when p
   // Alice names herself, stays private, logs a hang and an achievement.
   await alice.getByRole('button', { name: 'Profile' }).click();
   await alice.getByLabel('My name').fill(`Alice ${t}`);
-  await alice.getByRole('button', { name: 'Save' }).click();
-  await expect(alice.getByText('Saved')).toBeVisible();
-  await alice.getByRole('button', { name: 'My week' }).click();
+  await alice.getByRole('button', { name: 'My week' }).click(); // leaving the page saves it
+  await expect.poll(() => sql(`select count(*) from public.profiles where display_name = 'Alice ${t}'`)).toBe('1');
   await alice.locator('.card', { hasText: 'Max hangs' }).first().locator('button.body').click();
   await alice.locator('.card', { hasText: 'Max hangs' }).first().getByRole('button', { name: 'RPE 7', exact: true }).click();
   await expect(alice.getByText(/waiting to sync/)).toHaveCount(0);

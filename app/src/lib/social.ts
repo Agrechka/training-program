@@ -11,7 +11,7 @@ export async function myProfile(): Promise<Profile> {
   return data as Profile;
 }
 
-export async function updateProfile(p: Pick<Profile, 'display_name' | 'visibility'>) {
+export async function updateProfile(p: Partial<Pick<Profile, 'display_name' | 'visibility'>>) {
   const { error } = await supabase.from('profiles').update(p).eq('id', await me());
   if (error) throw error;
 }

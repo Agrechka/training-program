@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import type { Session } from '@supabase/supabase-js';
   import { supabase, outbox } from './lib/data.svelte.ts';
+  import Update from './screens/Update.svelte';
   import Login from './screens/Login.svelte';
   import WeekScreen from './screens/Week.svelte';
   import Review from './screens/Review.svelte';
@@ -36,6 +37,7 @@
   });
 </script>
 
+<Update />
 <main>
   {#if !ready}
     <p class="muted">Loading…</p>

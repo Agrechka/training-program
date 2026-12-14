@@ -61,7 +61,7 @@
 </script>
 
 {#if !planning}<Nav current="week" />{/if}
-<Welcome />
+{#if loaded && !week}<Welcome />{/if}
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if error}

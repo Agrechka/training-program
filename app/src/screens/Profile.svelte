@@ -11,11 +11,19 @@
   let profile = $state<Profile | null>(null);
   let name = $state('');
   let isPublic = $state(false);
-  let saved = $state('');
+  let saved = $state<'' | 'name' | 'who'>('');
+  let nameError = $state('');
+  let goingPublic = $state(false);
   let error = $state('');
   let achievements = $state<Achievement[]>([]);
   let comments = $state<Record<string, Comment[]>>({});
 
+  // Closing the app while still typing doesn't leave the field, so save then too.
+  onMount(() => {
+    const leaving = () => { if (document.visibilityState === 'hidden') void saveName(); };
+    document.addEventListener('visibilitychange', leaving);
+    return () => document.removeEventListener('visibilitychange', leaving);
+  });
   onMount(async () => {
     try {
       profile = await myProfile();
@@ -28,16 +36,33 @@
     }
   });
 
-  async function save() {
+  async function saveName() {
+    const next = name.trim() || null;
+    if (!profile || next === (profile.display_name ?? null)) return;
+    nameError = '';
+    saved = '';
+    try {
+      await updateProfile({ display_name: next });
+      profile.display_name = next;
+      saved = 'name';
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      nameError = (code === '23505' ? 'This name is taken. Try another one.'
+        : code === '23514' ? 'Use at least one letter or number, and 40 characters at most.'
+        : 'Not saved. Check your connection and try again.') + (profile.display_name ? ` Your name is still ${profile.display_name}.` : '');
+    }
+  }
+  async function setPublic(v: boolean) {
+    goingPublic = false;
+    if (v === isPublic) return;
     error = '';
     saved = '';
     try {
-      await updateProfile({ display_name: name.trim() || null, visibility: isPublic ? 'public' : 'private' });
-      saved = 'Saved';
-    } catch (e) {
-      const code = (e as { code?: string }).code;
-      error = code === '23505' ? 'This name is taken. Try another one.'
-        : code === '23514' ? 'Use at least one letter or number, and 40 characters at most.' : (e as Error).message;
+      await updateProfile({ visibility: v ? 'public' : 'private' });
+      isPublic = v;
+      saved = 'who';
+    } catch {
+      error = 'Not saved. Check your connection and try again.';
     }
   }
 </script>
@@ -46,18 +71,21 @@
 <h1>Profile</h1>
 {#if profile}
   <label for="name">My name</label>
-  <input id="name" bind:value={name} maxlength="40" />
+  <input id="name" bind:value={name} maxlength="40" autocomplete="off" enterkeyhint="done" oninput={() => { saved = ''; nameError = ''; }} onchange={saveName}
+    onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+  {#if nameError}<p class="error" role="alert">{nameError}</p>{:else if saved === 'name'}<p class="muted" role="status">Saved</p>{/if}
 
   <p class="label" id="who">Who can see my training?</p>
   <div class="choice" role="group" aria-labelledby="who">
-    <button class:on={!isPublic} aria-pressed={!isPublic} onclick={() => (isPublic = false)}><strong>Private</strong><span class="muted">Only my friends</span></button>
-    <button class:on={isPublic} aria-pressed={isPublic} onclick={() => (isPublic = true)}><strong>Public</strong><span class="muted">Everyone in the app</span></button>
+    <button class:on={!isPublic} aria-pressed={!isPublic} onclick={() => setPublic(false)}><strong>Private</strong><span class="muted">Only my friends</span></button>
+    <button class:on={isPublic} aria-pressed={isPublic} onclick={() => (goingPublic = !isPublic)}><strong>Public</strong><span class="muted">Everyone in the app</span></button>
   </div>
+  {#if goingPublic}
+    <p>Let everyone in the app see your training, notes and achievements?</p>
+    <div class="row"><button class="primary" onclick={() => setPublic(true)}>Make public</button><button class="link" onclick={() => (goingPublic = false)}>Keep private</button></div>
+  {/if}
   <p class="muted">{isPublic ? 'Everyone except people you block' : 'Only your friends'} can see and comment on your training, notes and achievements, and copy your exercises. Your weekly reviews stay yours. Anyone can find your name to ask to be your friend.</p>
-  <div class="row">
-    <button class="primary" onclick={save}>Save</button>
-    {#if saved}<span class="muted">{saved}</span>{/if}
-  </div>
+  {#if saved === 'who'}<p class="muted" role="status">Saved</p>{/if}
 
   <div class="spread"><h2>My achievements</h2><button class="link" onclick={() => (location.hash = '/achievement')}>+ Add</button></div>
   {#each achievements as a (a.id)}
