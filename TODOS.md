@@ -61,3 +61,11 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - Searching other climbers' exercises takes about 1.6 s with 500 people (local test, 2026-12-13). The count of climbers per exercise is the slow part. Many people at the same moment wasn't tested.
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.
 - The local test `social.spec.ts` once failed on the order of activities; probably the test database's clock after the Mac slept.
+
+## Moving to getstrong.now
+
+- ✅ The build works at any address (`VITE_BASE: ./`), tested at the old and new kind of path.
+- Owner: verify the domain in GitHub (account settings, Pages), then add the DNS records at Porkbun.
+- Then, with the owner's yes: set the custom domain on the repository, check HTTPS and the forwarding from the old address, set the site address in Supabase, and change the link in `/invitefriend` and `CLAUDE.md`.
+- People log in again and re-add the app to their home screen. Open the old app online first, so offline entries are sent.
+- Later: login emails from our own domain (Brevo, needs DNS records).
