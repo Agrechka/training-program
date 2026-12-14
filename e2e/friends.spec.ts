@@ -58,7 +58,7 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await expect(bob.getByText('Goal of Ann')).toBeVisible();
   const pull = bob.locator('.card', { hasText: 'Weighted pull-ups' });
   await pull.getByRole('button', { name: 'Comment' }).click();
-  await pull.getByLabel('Comment').fill(`Rude ${t}`);
+  await pull.getByLabel('Your comment').fill(`Rude ${t}`);
   await pull.getByRole('button', { name: 'Send' }).click();
   await expect(pull.getByText(`Rude ${t}`)).toBeVisible();
 

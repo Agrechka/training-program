@@ -27,7 +27,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await bob.getByRole('button', { name: 'Friends' }).click();
   const send = bob.locator('.card', { hasText: `The Mandala ${t}` });
   await send.getByRole('button', { name: /Comment/ }).click();
-  await send.getByLabel('Comment').fill(`Huge! 🔥 ${t}`);
+  await send.getByLabel('Your comment').fill(`Huge! 🔥 ${t}`);
   await send.getByRole('button', { name: 'Send' }).click();
   await expect(send.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
   // And gives it a fist bump, takes it back, and gives it again.
@@ -59,7 +59,7 @@ test('friends see each other’s training and comment; only friends, even when p
   // He comments on an exercise she hasn't done yet.
   const pull = bob.locator('.card', { hasText: 'Weighted pull-ups' });
   await pull.getByRole('button', { name: 'Comment' }).click();
-  await pull.getByLabel('Comment').fill(`Go heavy ${t}`);
+  await pull.getByLabel('Your comment').fill(`Go heavy ${t}`);
   await pull.getByRole('button', { name: 'Send' }).click();
   await expect(pull.getByText(`Go heavy ${t}`)).toBeVisible();
 
@@ -106,7 +106,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await mine.locator('button.body').click();
   await expect(mine.getByText(`Go heavy ${t}`)).toBeVisible();
   await mine.getByRole('button', { name: 'Comment', exact: true }).click();
-  await mine.getByLabel('Comment', { exact: true }).fill(`I will ${t}`);
+  await mine.getByLabel('Your comment').fill(`I will ${t}`);
   await mine.getByRole('button', { name: 'Send' }).click();
   await expect(mine.getByLabel('2 comments')).toBeVisible();
   await alice.screenshot({ path: 'test-results/s-comments.png' });

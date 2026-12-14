@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { addComment, deleteComment, type Comment, type Target } from '../lib/social.ts';
 
   import FistBump from './FistBump.svelte';
@@ -16,6 +17,12 @@
   const shown = $derived(all ? list : list.slice(-LAST));
 
   let open = $state(false);
+  let input = $state<HTMLInputElement>();
+  async function write() {
+    open = !open;
+    await tick();
+    input?.focus();
+  }
   let body = $state('');
   let busy = $state(false);
   let error = $state('');
@@ -55,7 +62,7 @@
 <div class="comments">
   <div class="react">
     <FistBump {target} mine={ownerId === myId} {myId} {names} onerror={(m) => (error = m)} />
-    {#if !open}<button class="link cta" onclick={() => (open = true)}><Icon name="message-circle" size={18} /> Comment</button>{/if}
+    <button class="cta" class:on={open} aria-label="Comment" title="Comment" aria-expanded={open} onclick={write}><Icon name="comment" size={34} /></button>
   </div>
   {#if shown.length < list.length}<button class="link" onclick={() => (all = true)}>Show {list.length - shown.length} earlier</button>{/if}
   {#each shown as c (c.id)}
@@ -75,7 +82,7 @@
   {/each}
   {#if open}
     <form onsubmit={send} class="row">
-      <input style="flex:1" maxlength="1000" placeholder="Write a comment" bind:value={body} aria-label="Comment" />
+      <input style="flex:1" maxlength="1000" placeholder="Write a comment" bind:value={body} bind:this={input} aria-label="Your comment" />
       <button class="primary" disabled={busy || !body.trim()}>Send</button>
     </form>
   {/if}
@@ -83,8 +90,9 @@
 </div>
 
 <style>
-  .react { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
-  .cta { display: inline-flex; gap: 6px; align-items: center; }
+  .react { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; }
+  .cta { display: grid; place-items: center; min-height: 44px; padding: 0 6px; background: none; color: var(--muted); }
+  .cta.on { color: var(--text); }
   .comments { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
   .by { color: var(--text); font-weight: 600; padding: 0; text-align: left; }
   .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; padding: 8px 12px; border-radius: 12px; background: var(--field); }
