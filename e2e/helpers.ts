@@ -36,6 +36,8 @@ export async function signUp(page: Page, email: string) {
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
+  // Asked for a name once (tested in gym-loop): most tests start without one.
+  await page.getByRole('button', { name: 'Later' }).click();
   await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
 }
 

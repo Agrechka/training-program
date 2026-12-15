@@ -20,10 +20,24 @@
   import Reports from './screens/Reports.svelte';
   import Message from './screens/Message.svelte';
   import Picture from './screens/Picture.svelte';
+  import NameFirst from './screens/NameFirst.svelte';
+  import { myProfile } from './lib/social.ts';
 
   let session = $state<Session | null>(null);
   let ready = $state(false);
   let route = $state(location.hash.slice(1) || '/');
+  // Someone without a name is asked for one once, right after logging in ("Later" isn't asked again on this phone).
+  let askName = $state(false);
+  const later = (id: string) => `getstrong:name-later:${id}`;
+  $effect(() => {
+    const id = session?.user.id;
+    if (!id || localStorage.getItem(later(id))) return void (askName = false);
+    myProfile().then((p) => (askName = !p.display_name?.trim()), () => {});
+  });
+  function named(name: string | null) {
+    if (!name && session) localStorage.setItem(later(session.user.id), '1');
+    askName = false;
+  }
 
   onMount(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -47,6 +61,8 @@
     <p class="muted">Loading…</p>
   {:else if !session}
     <Login />
+  {:else if askName}
+    <NameFirst email={session.user.email ?? ''} ondone={named} />
   {:else if route === '/review'}
     <Review />
   {:else if route.startsWith('/editor')}

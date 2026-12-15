@@ -18,7 +18,16 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await page.getByLabel('6-digit code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Log in' }).click();
 
+  // First, a name, started from the email; a taken one says so.
+  await expect(page.getByRole('heading', { name: 'What should friends call you?' })).toBeVisible();
+  const first = page.getByLabel('My name');
+  await expect(first).toHaveValue(email.split('@')[0]);
+  await page.screenshot({ path: 'test-results/g-name.png' });
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();
+  expect(sql(`select display_name from public.profiles where id = (select id from auth.users where email = '${email}')`)).toBe(email.split('@')[0]);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible(); // not asked again
   await startFixedBlock(page, email, 'Send my 7C project');
   await expect(page.getByText('Goal: Send my 7C project')).toBeVisible();
   await expect(page.getByText('Week 1 of 5')).toBeVisible();
