@@ -1,7 +1,7 @@
 -- pgTAP: reported problems are seen only by the person and the founder, who alone answers.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice-r@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'bob-r@example.com'),
@@ -47,6 +47,10 @@ select is((select status || ': ' || reply from public.problem_reports where what
 
 -- Messages to the owner: emailed by the server function, readable only by who wrote them.
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+select ok(has_column_privilege('service_role', 'public.profiles', 'display_name', 'SELECT')
+  and has_column_privilege('service_role', 'public.messages', 'emailed_at', 'UPDATE')
+  and has_table_privilege('service_role', 'public.messages', 'DELETE'),
+  'the message function may read names, mark a message emailed and take back one that failed');
 select lives_ok($$ insert into public.messages (topic, body) values ('feedback', 'A beep on the timer?') $$, 'Alice writes to the owner');
 select throws_ok($$ insert into public.messages (body, emailed_at) values ('x', now()) $$, '42501', null, 'she can''t mark it emailed');
 select lives_ok($$ insert into public.messages (body) select 'again ' || n from generate_series(1, 9) n $$, '10 messages a day are fine');
