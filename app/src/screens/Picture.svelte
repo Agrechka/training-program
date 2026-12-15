@@ -138,5 +138,5 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips button { padding: 6px 12px; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
   .chips button.on { box-shadow: 0 0 0 2px var(--text); }
-  .chips .sw { width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+  .chips .sw { width: 40px; height: 40px; min-height: 0; flex: none; padding: 0; border-radius: 50%; }
 </style>
