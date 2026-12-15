@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
-  import { BEARDS, CHARACTERS, HAIR_CHOICES, HAIRC, lineOf, nameOf, preset, SKIN, SKIN_NAMES, WOMAN_HAIR, type Look } from '../lib/avatar.ts';
+  import { BEARDS, CHARACTERS, HAIRC, lineOf, nameOf, preset, SKIN, SKIN_NAMES, WOMAN_HAIR, type Look } from '../lib/avatar.ts';
   import { myPicture, saveLook, saveMantra, savePhoto } from '../lib/pictures.svelte.ts';
   import Avatar from './Avatar.svelte';
 
@@ -97,19 +97,17 @@
     {/each}
   </div>
 
-  <div class="colours">
+  <!-- Two lines: hair colour; then skin, and hairstyle or beard. -->
+  <p class="label">{look.who === 'm' ? 'Hair and beard colour' : 'Hair colour'}</p>
+  <div class="chips">{#each Object.entries(HAIRC) as [k, c] (k)}<button class="sw" class:on={look.hairc === k} style="background:{c}" aria-label={`${k} hair`} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}</div>
+  <div class="pair">
     <div><p class="label">Skin</p>
       <div class="chips">{#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}</div></div>
-    <div><p class="label">{look.who === 'm' ? 'Hair and beard' : 'Hair'}</p>
-      <div class="chips">{#each HAIR_CHOICES as k (k)}<button class="sw" class:on={look.hairc === k} style="background:{HAIRC[k]}" aria-label={`${k} hair`} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}</div></div>
+    <div><p class="label">{look.who === 'w' ? 'Hairstyle' : 'Beard'}</p>
+      <div class="chips small">{#each Object.entries(look.who === 'w' ? WOMAN_HAIR : BEARDS) as [k, v] (k)}
+        {@const on = look.who === 'w' ? look.hair === k : look.beard === k}
+        <button class:on aria-pressed={on} onclick={() => set(look!.who === 'w' ? { hair: k } : { beard: k })}>{v}</button>{/each}</div></div>
   </div>
-  {#if look.who === 'w'}
-    <p class="label">Hairstyle</p>
-    <div class="chips">{#each Object.entries(WOMAN_HAIR) as [k, v] (k)}<button class:on={look.hair === k} aria-pressed={look.hair === k} onclick={() => set({ hair: k })}>{v}</button>{/each}</div>
-  {:else}
-    <p class="label">Beard</p>
-    <div class="chips">{#each Object.entries(BEARDS) as [k, v] (k)}<button class:on={look.beard === k} aria-pressed={look.beard === k} onclick={() => set({ beard: k })}>{v}</button>{/each}</div>
-  {/if}
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -135,7 +133,13 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips button { padding: 6px 12px; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
   .chips button.on { box-shadow: 0 0 0 2px var(--text); }
-  .colours { display: flex; gap: 22px; }
-  .colours .chips { gap: 7px; flex-wrap: nowrap; }
+  .pair { display: flex; gap: 14px; }
+  .pair > div:last-child { flex: 1; min-width: 0; }
+  .pair .chips { gap: 5px; flex-wrap: nowrap; }
+  .pair .sw { width: 30px; height: 30px; }
+  /* The options share what's left of the line, and shrink to fit it on small phones. */
+  /* The oldest small phones (320 px) get them on two lines instead. */
+  @media (max-width: 340px) { .pair { flex-wrap: wrap; row-gap: 0; } }
+  .chips.small button { flex: 1 1 auto; min-width: 0; padding: 6px 4px; min-height: 32px; font-size: 13px; white-space: nowrap; }
   .chips .sw { width: 34px; height: 34px; min-height: 0; flex: none; padding: 0; border-radius: 50%; }
 </style>

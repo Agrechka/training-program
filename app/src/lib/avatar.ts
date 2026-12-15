@@ -2,9 +2,6 @@ import { avatar as draw, BEARDS, HAIRC, SKIN, SKIN_NAMES, THEMES, WOMAN_HAIR } f
 
 export { BEARDS, HAIRC, SKIN, SKIN_NAMES, WOMAN_HAIR };
 
-/** The hair colours people pick from. Pink stays for the Wannabe Pro, who comes with it. */
-export const HAIR_CHOICES = ['black', 'brown', 'auburn', 'blonde', 'gray'] as const satisfies readonly (keyof typeof HAIRC)[];
-
 /** What someone chose. Hats, glasses and clothes come with the character. */
 export interface Look { theme: string; who: 'w' | 'm'; skin: number; hairc: string; hair: string; beard: string }
 
