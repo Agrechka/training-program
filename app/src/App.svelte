@@ -18,6 +18,7 @@
   import AchievementForm from './screens/AchievementForm.svelte';
   import Report from './screens/Report.svelte';
   import Reports from './screens/Reports.svelte';
+  import Message from './screens/Message.svelte';
 
   let session = $state<Session | null>(null);
   let ready = $state(false);
@@ -68,6 +69,8 @@
     <Profile />
   {:else if route === '/report'}
     <Report />
+  {:else if route === '/message'}
+    <Message />
   {:else if route === '/reports'}
     <Reports />
   {:else if route === '/achievement'}

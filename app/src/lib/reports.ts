@@ -89,3 +89,18 @@ export async function shotUrls(paths: string[]): Promise<string[]> {
   if (error) throw error;
   return data.map((d) => d.signedUrl ?? '');
 }
+
+// ---------------------------------------------------------------- "Share your thoughts"
+export const TOPICS = { idea: 'An idea', question: 'A question', liked: 'Something I liked', other: 'Something else' } as const;
+export type Topic = keyof typeof TOPICS;
+
+/** Stored and emailed to the owner by the server function send-message. */
+export async function sendMessage(topic: Topic | null, body: string) {
+  const { error } = await supabase.functions.invoke('send-message', {
+    body: { topic, body: body.trim(), app_version: VERSION, device: navigator.userAgent.slice(0, 400) },
+  });
+  if (!error) return;
+  // The function says what went wrong in plain words; without an answer, we're probably offline.
+  const said = await (error as { context?: Response }).context?.json?.().catch(() => null);
+  throw new Error(said?.error ?? 'It wasn’t sent. Are you online? Your message is still here.');
+}

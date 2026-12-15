@@ -32,6 +32,7 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 | Mix | `climbing = 'both'` |
 | Feed: what friends logged | view `feed`, function `activity()` |
 | Stokes: fist bumps and comments I got | `fist_bumps`, `comments`, function `stokes()` |
+| Share your thoughts (emailed to the owner) | table `messages`, server function `supabase/functions/send-message` |
 | Report a problem / Reported problems (only the founder) | table `problem_reports`, bucket `report-screenshots`, `app/src/lib/reports.ts` |
 | The account that sends every new person a friend request | table `founder` (set by hand, see `supabase/README.md`) |
 
@@ -69,6 +70,7 @@ Needs Docker for the local database. Add `</dev/null` to `supabase` and `psql` c
 npx supabase start            # local database
 npm run dev -w app -- --host 127.0.0.1 --port 5173 --strictPort
 npm run demo                  # a phone-sized window with made-up people (needs both of the above)
+npx supabase functions serve --env-file supabase/functions/test.env   # server functions; emails go to a fake Brevo (e2e/fake-brevo.mts)
 
 npm test                      # coaching logic and app parts
 npx supabase test db          # database
