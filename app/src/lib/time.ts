@@ -13,7 +13,7 @@ export const weekTotal = (week: Week) => `${plural(week.items.length)} · about 
 /** "Week total: 2 h 30 (20 min a day)": the whole week, and that spread over its 7 days. */
 export const weekTime = (week: Week) => {
   const m = minutesOf(week, week.items);
-  return `Week total: ${formatMinutes(m)} (${formatMinutes(m / 7)} a day)`;
+  return { total: `Week total: ${formatMinutes(m)}`, perDay: `(${formatMinutes(m / 7)} a day)` };
 };
 
 /** One session of an exercise while making a block: "15 min", or "15 min each" when it's done more than once a week. */
