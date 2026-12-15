@@ -36,7 +36,7 @@
 {:else}
   <form onsubmit={send}>
     <p class="q" id="topic">What’s it about?</p>
-    <div class="chips" role="group" aria-labelledby="topic">
+    <div class="chips four" role="group" aria-labelledby="topic">
       {#each Object.entries(TOPICS) as [k, label]}<button type="button" class:on={topic === k} aria-pressed={topic === k} onclick={() => (topic = topic === k ? null : k as Topic)}>{label}</button>{/each}
     </div>
     <label for="body">Your message</label>
@@ -52,6 +52,8 @@
   label, .q { display: block; font-weight: 500; font-size: 15px; color: var(--text); margin: 18px 0 8px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips button { min-height: 40px; padding: 8px 14px; border-radius: 20px; font-weight: 400; font-size: 14px; }
+  .four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .chips.four button { padding: 8px 4px; font-size: 13px; white-space: nowrap; }
   .chips button.on { background: var(--text); color: #fff; }
   .small { font-size: 13px; }
   .card p { margin: 4px 0; }

@@ -91,7 +91,7 @@ export async function shotUrls(paths: string[]): Promise<string[]> {
 }
 
 // ---------------------------------------------------------------- "Share your thoughts"
-export const TOPICS = { idea: 'An idea', question: 'A question', liked: 'Something I liked', other: 'Something else' } as const;
+export const TOPICS = { feedback: 'Feedback', question: 'Question', compliment: 'Compliment', other: 'Other' } as const;
 export type Topic = keyof typeof TOPICS;
 
 /** Stored and emailed to the owner by the server function send-message. */

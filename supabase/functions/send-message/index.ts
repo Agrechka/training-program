@@ -5,7 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SUBJECT = '[GETSTRONG - FEEDBACK]';
-const TOPICS: Record<string, string> = { idea: 'An idea', question: 'A question', liked: 'Something I liked', other: 'Something else' };
+const TOPICS: Record<string, string> = { feedback: 'Feedback', question: 'Question', compliment: 'Compliment', other: 'Other' };
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

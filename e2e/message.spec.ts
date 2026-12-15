@@ -16,7 +16,7 @@ test('a message to Asya is emailed to her from the app, with who sent it', async
     await expect(page.getByRole('heading', { name: 'Share your thoughts' })).toBeVisible();
     const send = page.getByRole('button', { name: 'Send' });
     await expect(send).toBeDisabled();
-    await page.getByRole('button', { name: 'An idea' }).click();
+    await page.getByRole('button', { name: 'Feedback' }).click();
     await page.getByLabel('Your message').fill(`Could the timer beep? ${t}`);
     await page.screenshot({ path: 'test-results/m-form.png' });
     await send.click();
@@ -29,7 +29,7 @@ test('a message to Asya is emailed to her from the app, with who sent it', async
     expect(m.subject).toBe('[GETSTRONG - FEEDBACK]');
     expect(m.to).toEqual([{ email: 'owner@example.com' }]);
     expect(m.replyTo).toEqual({ email, name: `Mia ${t}` });
-    expect(m.textContent).toContain(`From: Mia ${t} <${email}>\nAbout: An idea`);
+    expect(m.textContent).toContain(`From: Mia ${t} <${email}>\nAbout: Feedback`);
     expect(m.textContent).toContain(`Could the timer beep? ${t}`);
     expect(m.textContent).toContain(`Account: ${id}`);
     expect(mine[0].headers['api-key']).toBe('local-test');

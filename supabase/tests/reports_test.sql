@@ -47,7 +47,7 @@ select is((select status || ': ' || reply from public.problem_reports where what
 
 -- Messages to the owner: emailed by the server function, readable only by who wrote them.
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
-select lives_ok($$ insert into public.messages (topic, body) values ('idea', 'A beep on the timer?') $$, 'Alice writes to the owner');
+select lives_ok($$ insert into public.messages (topic, body) values ('feedback', 'A beep on the timer?') $$, 'Alice writes to the owner');
 select throws_ok($$ insert into public.messages (body, emailed_at) values ('x', now()) $$, '42501', null, 'she can''t mark it emailed');
 select lives_ok($$ insert into public.messages (body) select 'again ' || n from generate_series(1, 9) n $$, '10 messages a day are fine');
 select throws_like($$ insert into public.messages (body) values ('one more') $$, 'You sent 10 messages today%', 'the 11th waits for tomorrow');
