@@ -19,6 +19,12 @@ test('find, ask, accept; public without being friends; block and unblock', async
   // Bob needs a name before he can ask.
   await bob.goto('/#/friends/list');
   await expect(bob.getByText('Friends can’t find you yet.')).toBeVisible();
+  // Her whole email address finds her too, without showing it; part of it doesn't.
+  await bob.getByLabel('Search climbers').fill(`FA+${t}@example.com`);
+  await expect(bob.getByRole('button', { name: `Add Ann ${t} as a friend` })).toBeVisible();
+  await expect(bob.getByText(`fa+${t}@example.com`)).toHaveCount(0);
+  await bob.getByLabel('Search climbers').fill(`fa+${t}@example`);
+  await expect(bob.getByRole('button', { name: `Add Ann ${t} as a friend` })).toHaveCount(0);
   await bob.getByLabel('Search climbers').fill(`ann ${t}`);
   await bob.getByRole('button', { name: `Add Ann ${t} as a friend` }).click();
   await expect(bob.getByText(/Add your name in your profile first/)).toBeVisible();

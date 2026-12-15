@@ -1,7 +1,7 @@
 -- pgTAP: friends, requests, blocking, and the founder.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(68);
+select plan(72);
 
 update public.profiles set visibility = 'private';
 delete from public.founder;
@@ -35,6 +35,10 @@ select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 select is((select string_agg(name || ':' || relation, ',' order by name) from public.search_people('q') ), null, 'one letter finds nobody');
 select is((select string_agg(name || ':' || relation, ',') from public.search_people('zAlice')), 'Zalice Q:none', 'a private person can be found by name');
 select is((select count(*)::int from public.search_people('%%')), 0, 'wildcards are plain text');
+select is((select string_agg(name, ',') from public.search_people(' Alice@Example.com ')), 'Zalice Q', 'a whole email address finds her, any case');
+select is((select count(*)::int from public.search_people('alice@example')), 0, 'part of an address finds nobody');
+select is((select count(*)::int from public.search_people('%@example.com')), 0, 'nor does a wildcard');
+select is((select string_agg(name, ',') from public.search_people('noname@example.com')), 'A climber without a name yet', 'someone without a name yet can be found by email');
 select is((select count(*)::int from public.achievements), 1, 'Bob sees only public Carol''s achievement');
 delete from public.achievements;
 select is((select count(*)::int from public.achievements), 1, 'and can''t delete it');

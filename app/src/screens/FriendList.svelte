@@ -54,7 +54,7 @@
 {/snippet}
 
 {#if nameless}<p class="note">Friends can’t find you yet. <button class="link" onclick={() => (location.hash = '/profile')}>Add your name in Profile</button></p>{/if}
-<input type="search" aria-label="Search climbers" placeholder="Search climbers by name" maxlength="60" bind:value={q} oninput={search} />
+<input type="search" aria-label="Search climbers" placeholder="Name or email address" maxlength="120" bind:value={q} oninput={search} />
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if found}
