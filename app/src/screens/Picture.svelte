@@ -29,9 +29,23 @@
     }
   });
 
-  // Choosing a character or woman/man starts from that character's own look, keeping the skin.
-  const choose = (theme: string, who: 'w' | 'm') => { look = preset(theme, who, look?.skin ?? 0); photo = null; };
-  const set = (p: Partial<Look>) => { if (look) { look = { ...look, ...p }; photo = null; } };
+  // What I changed on this visit: every character in the grid shows it, and the one I pick keeps it.
+  // Opening the screen again starts from the characters' own looks.
+  let mine = $state<{ skin?: number; hairc?: string; hairW?: string; beard?: string; bald?: boolean }>({});
+  function lookFor(theme: string, who: 'w' | 'm'): Look {
+    const p = preset(theme, who, mine.skin ?? 0);
+    return { ...p, hairc: mine.hairc ?? p.hairc,
+      hair: who === 'w' ? mine.hairW ?? p.hair : mine.bald ? 'bald' : p.hair,
+      beard: who === 'm' ? mine.beard ?? p.beard : 'none' };
+  }
+  const choose = (theme: string, who: 'w' | 'm') => { look = lookFor(theme, who); photo = null; };
+  function set(p: typeof mine) {
+    if (!look) return;
+    mine = { ...mine, ...p };
+    // Until I change it, the skin of my saved picture stays.
+    if (mine.skin === undefined) mine.skin = look.skin;
+    choose(look.theme, look.who);
+  }
 
   async function save() {
     if (!look) return;
@@ -91,22 +105,26 @@
   <div class="grid">
     {#each CHARACTERS as t (t)}
       <button class:on={!photo && look.theme === t} aria-pressed={!photo && look.theme === t} onclick={() => choose(t, look!.who)}>
-        <Avatar look={preset(t, look.who, look.skin)} size={72} />
+        <Avatar look={lookFor(t, look.who)} size={72} />
         <small>{nameOf(t, look.who).replace(/^The /, '')}</small>
       </button>
     {/each}
   </div>
 
-  <!-- Two lines: hair colour; then skin, and hairstyle or beard. -->
-  <p class="label">{look.who === 'm' ? 'Hair and beard colour' : 'Hair colour'}</p>
-  <div class="chips">{#each Object.entries(HAIRC) as [k, c] (k)}<button class="sw" class:on={look.hairc === k} style="background:{c}" aria-label={`${k} hair`} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}</div>
-  <div class="pair">
-    <div><p class="label">Skin</p>
-      <div class="chips">{#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}</div></div>
-    <div><p class="label">{look.who === 'w' ? 'Hairstyle' : 'Beard'}</p>
-      <div class="chips small">{#each Object.entries(look.who === 'w' ? WOMAN_HAIR : BEARDS) as [k, v] (k)}
-        {@const on = look.who === 'w' ? look.hair === k : look.beard === k}
-        <button class:on aria-pressed={on} onclick={() => set(look!.who === 'w' ? { hair: k } : { beard: k })}>{v}</button>{/each}</div></div>
+  <!-- Two lines in one grid, so they line up: hair colour (and bald); skin, then hairstyle or beard. -->
+  {@const man = look.who === 'm'}
+  <div class="looks">
+    <p class="label" style="grid-column: 1 / -1">{man ? 'Hair and beard colour' : 'Hair colour'}</p>
+    {#each Object.entries(HAIRC) as [k, c] (k)}<button class="sw" class:on={look.hairc === k} style="background:{c}" aria-label={`${k} hair`} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}
+    {#if man}<button class="opt" class:on={look.hair === 'bald'} aria-pressed={look.hair === 'bald'}
+      onclick={() => set({ bald: look!.hair !== 'bald' })}>Bald</button>{:else}<span></span>{/if}
+    <p class="label" style="grid-column: 1 / 4">Skin</p>
+    <p class="label" style="grid-column: 4 / -1">{man ? 'Beard' : 'Hairstyle'}</p>
+    {#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}
+    {#each Object.entries(man ? BEARDS : WOMAN_HAIR) as [k, v] (k)}
+      {@const on = man ? look.beard === k : look.hair === k}
+      <button class="opt" class:on aria-pressed={on} onclick={() => set(man ? { beard: k } : { hairW: k })}>{v}</button>
+    {/each}
   </div>
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -130,16 +148,10 @@
   .grid button.on :global(.avatar) { box-shadow: 0 0 0 3px #2f6fe0; }
   .grid small { font-size: 12px; line-height: 1.2; color: var(--text); }
   .label { font-size: 13px; color: var(--muted); margin: 16px 0 6px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chips button { padding: 6px 12px; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
-  .chips button.on { box-shadow: 0 0 0 2px var(--text); }
-  .pair { display: flex; gap: 14px; }
-  .pair > div:last-child { flex: 1; min-width: 0; }
-  .pair .chips { gap: 5px; flex-wrap: nowrap; }
-  .pair .sw { width: 30px; height: 30px; }
-  /* The options share what's left of the line, and shrink to fit it on small phones. */
-  /* The oldest small phones (320 px) get them on two lines instead. */
-  @media (max-width: 340px) { .pair { flex-wrap: wrap; row-gap: 0; } }
-  .chips.small button { flex: 1 1 auto; min-width: 0; padding: 6px 4px; min-height: 32px; font-size: 13px; white-space: nowrap; }
-  .chips .sw { width: 34px; height: 34px; min-height: 0; flex: none; padding: 0; border-radius: 50%; }
+  /* 3 skin circles under the first 3 colours; the 4 options under the other colours and Bald. */
+  .looks { display: grid; grid-template-columns: repeat(3, 32px) repeat(4, minmax(min-content, 1fr)); column-gap: 5px; row-gap: 6px; align-items: center; justify-items: center; }
+  .looks .label { justify-self: start; margin: 10px 0 0; }
+  .looks .sw { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; }
+  .looks .opt { width: 100%; min-height: 32px; padding: 0 4px; border-radius: 16px; font-size: 12px; white-space: nowrap; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
+  .looks .on { box-shadow: 0 0 0 2px var(--text); }
 </style>
