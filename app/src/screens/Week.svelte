@@ -85,8 +85,9 @@
     <div class="title"><h1>{deload ? 'Deload week' : THEME_LABEL[week.program.theme]}</h1>{#if !deload}<BlockGuide theme={week.program.theme} />{/if}</div>
     {#if deload}<p class="about">{DELOAD_TEXT}</p>{/if}
     <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
+    {#if week.items.length}<p class="week-time">{weekTime(week)}</p>{/if}
     <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
-    <div class="spread small"><span>{done}/{week.items.length} done</span>{#if week.items.length}<span class="week-time">{weekTime(week)}</span>{/if}</div>
+    <div class="spread small"><span>{done}/{week.items.length} done</span></div>
   </section>
 
   {#if !planning}
@@ -148,4 +149,5 @@
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
   .small { margin-top: 8px; }
+  .week-time { margin: 8px 0 0; font-size: 14px; opacity: .85; }
 </style>

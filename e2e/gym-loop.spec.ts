@@ -107,7 +107,7 @@ test('every block ends with the same deload week', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Deload week' })).toBeVisible();
   await expect(page.getByText('End of your general fitness block')).toBeVisible();
   await expect(page.getByText('0/7 done')).toBeVisible();
-  await expect(page.getByText('about 3 h 45 (30 min a day)')).toBeVisible();
+  await expect(page.getByText('Week total: 3 h 45 (30 min a day)')).toBeVisible();
   await page.screenshot({ path: 'test-results/d-week.png' });
   // It can be planned and logged, but not changed.
   await expect(page.getByRole('button', { name: 'Edit week' })).toHaveCount(0);
