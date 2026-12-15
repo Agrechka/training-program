@@ -6,14 +6,15 @@ import { me, outbox, supabase } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
 import { saveFile } from './file.ts';
 import { BUCKET } from './library.ts';
+import { SHOTS } from './reports.ts';
 import { formatTarget, readValues } from './values.ts';
 
-/** All my photos, also any whose exercise is gone. */
-async function photos(): Promise<string[]> {
+/** All my photos in one place, also any whose exercise is gone. */
+async function photos(bucket = BUCKET): Promise<string[]> {
   const uid = await me();
   const out: string[] = [];
   for (;;) {
-    const { data, error } = await supabase.storage.from(BUCKET).list(uid, { limit: 100, offset: out.length, sortBy: { column: 'name', order: 'asc' } });
+    const { data, error } = await supabase.storage.from(bucket).list(uid, { limit: 100, offset: out.length, sortBy: { column: 'name', order: 'asc' } });
     if (error) throw error;
     out.push(...data.map((f) => `${uid}/${f.name}`));
     if (data.length < 100) return out;
@@ -48,12 +49,13 @@ function logSheets(d: Record<string, Row[]>): Sheet<Blob>[] {
   ];
 }
 
-/** One zip: the training log as Excel, my photos, and everything the app stores as data.json. */
+/** One zip: the training log as Excel, my photos and screenshots, and everything the app stores as data.json. */
 export async function downloadMyData() {
   if ((await outbox.flush()) > 0) throw new Error('Some logs haven’t synced yet. Try again when you’re online.');
   const [{ zipSync, strToU8 }, { default: write }, { data, error }, paths] = await Promise.all([
     import('fflate'), import('write-excel-file/browser'), supabase.rpc('my_data'), photos(),
   ]);
+  const shots = await photos(SHOTS);
   if (error) throw error;
   const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
   const files: Record<string, Uint8Array> = {
@@ -65,15 +67,22 @@ export async function downloadMyData() {
     if (e) throw e;
     files[`photos/${path.split('/')[1]}`] = await bytes(photo);
   }
+  for (const path of shots) {
+    const { data: shot, error: e } = await supabase.storage.from(SHOTS).download(path);
+    if (e) throw e;
+    files[`screenshots of reported problems/${path.split('/')[1]}`] = await bytes(shot);
+  }
   saveFile(new Blob([zipSync(files, { level: 6 }) as BlobPart], { type: 'application/zip' }), `GetStrong data ${dayOf(new Date())}.zip`);
 }
 
 /** For good: photos, then everything else, then what this phone remembers. */
 export async function deleteMyAccount() {
-  const paths = await photos();
-  for (let i = 0; i < paths.length; i += 100) {
-    const { error } = await supabase.storage.from(BUCKET).remove(paths.slice(i, i + 100));
-    if (error) throw error;
+  for (const bucket of [BUCKET, SHOTS]) {
+    const paths = await photos(bucket);
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await supabase.storage.from(bucket).remove(paths.slice(i, i + 100));
+      if (error) throw error;
+    }
   }
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;

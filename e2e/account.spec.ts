@@ -66,7 +66,7 @@ test('people can report a problem or write, also when they can’t log in', asyn
   await signUp(page, `help+${Date.now()}@example.com`);
   await page.goto('/#/profile');
   const help = page.getByLabel('Help and contact');
-  await expect(help.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', /^mailto:.*problem.*App%20version/);
+  await expect(help.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', '#/report'); // a page in the app, not an email
   await expect(help.getByRole('link', { name: 'Send Asya a message' })).toHaveAttribute('href', /^mailto:/);
   await expect(help.getByRole('link', { name: 'Support GetStrong' })).toHaveAttribute('href', /^https:/);
   await help.evaluate((e) => e.scrollIntoView({ block: 'center' }));

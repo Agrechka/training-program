@@ -1,10 +1,10 @@
 # GetStrong: status
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ## Where it stands
 
-**Live, invite-only.** Training programs with blocks, ready-made plans for each phase and climbing style, weekly planning by day, logging (also offline), next-week suggestions, LogBook, achievements, exercise library with photos, friends, a Feed of what they log, fist bumps and comments with a place for the ones you got (Stokes), blocking, public or private profiles, Excel export, data download, account deletion.
+**Live, invite-only.** Training programs with blocks, ready-made plans for each phase and climbing style, weekly planning by day, logging (also offline), next-week suggestions, LogBook, achievements, exercise library with photos, friends, a Feed of what they log, fist bumps and comments with a place for the ones you got (Stokes), reporting a problem in the app, blocking, public or private profiles, Excel export, data download, account deletion.
 
 **Ready for:** invited friends. **Not ready for:** the public. See below.
 
@@ -18,7 +18,8 @@ Decided by the owner on 2026-12-13: no consent step and no separate health conse
 - A small line under the note field: "No need to share medical details".
 - Delete people who asked to be erased from the backups too.
 - ✅ Download my data. ✅ Delete my account.
-- ✅ Contact address, "Report a problem" and "Send Asya a message" in Profile, "Trouble logging in?" on the login screen. They open an email with a fixed subject; nothing is stored in the app. The address itself isn't written in Profile (the owner's choice, 2026-12-14), so someone without an email app doesn't see it there: put it on the privacy page.
+- ✅ "Report a problem" in Profile opens a page in the app (`#/report`, not an email, the owner's choice on 2026-12-15): what went wrong, where, what they expected, whether it happens again, up to 3 screenshots. The app adds its version, the phone or browser, the screen size and its last 10 error messages. The person sees their reports, the status and the owner's answer. Only the founder sees everyone's reports, in Profile → "Reported problems" (`#/reports`), with a count of new ones; there is no email or push when one comes in. At most 10 reports a day per person. Screenshots are in the private `report-screenshots` bucket, and are included in "Download my data" and deleted with the account. Later: an AI agent could read new reports and suggest a fix.
+- ✅ "Send Asya a message" in Profile and "Trouble logging in?" on the login screen open an email with a fixed subject (someone who can't log in can't use the form). The address itself isn't written in Profile (the owner's choice, 2026-12-14), so someone without an email app doesn't see it there: put it on the privacy page.
 - **Owner:** choose how long backups are kept. Before opening to the public, have someone qualified check the page, the choice to skip consent, and whether a minimum age is needed.
 
 ### 2. From invited people to anyone

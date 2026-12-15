@@ -212,7 +212,8 @@ export async function protocolExercises(p: ProtocolExercise[], mine: LibraryExer
 export async function shrink(file: Blob): Promise<Blob> {
   let bmp: ImageBitmap;
   try {
-    bmp = await createImageBitmap(file);
+    // Some browsers never answer for a damaged file: give up after a while.
+    bmp = await Promise.race([createImageBitmap(file), new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]);
   } catch {
     throw new Error('This image can’t be read. Try a JPEG or PNG.');
   }

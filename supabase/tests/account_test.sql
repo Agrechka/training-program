@@ -22,6 +22,7 @@ begin
   insert into public.week_reviews (program_id, week_no) select id, 1 from public.programs where user_id = auth.uid();
   insert into public.achievements (discipline, name, grade, style, program_id) select 'boulder', 'Send', '7C', 'flash', id from public.programs where user_id = auth.uid();
   insert into public.pauses (reason) values ('finger');
+  insert into public.problem_reports (what) values ('broken for ' || who);
 end $$;
 select pg_temp.fill('11111111-1111-1111-1111-111111111111');
 select pg_temp.fill('22222222-2222-2222-2222-222222222222');

@@ -16,6 +16,8 @@
   import Exercises from './screens/Exercises.svelte';
   import ExerciseForm from './screens/ExerciseForm.svelte';
   import AchievementForm from './screens/AchievementForm.svelte';
+  import Report from './screens/Report.svelte';
+  import Reports from './screens/Reports.svelte';
 
   let session = $state<Session | null>(null);
   let ready = $state(false);
@@ -64,6 +66,10 @@
     {#key route}<Person id={route.slice('/person/'.length)} />{/key}
   {:else if route === '/profile'}
     <Profile />
+  {:else if route === '/report'}
+    <Report />
+  {:else if route === '/reports'}
+    <Reports />
   {:else if route === '/achievement'}
     <AchievementForm />
   {:else}

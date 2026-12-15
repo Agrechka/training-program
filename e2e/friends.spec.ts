@@ -100,7 +100,10 @@ test('find, ask, accept; public without being friends; block and unblock', async
 
 test('who made the app asks new people, who accept or decline', async ({ browser }) => {
   const t = Date.now();
-  const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'founder+${t}@example.com') returning id`);
+  // Signed up through the app, so that it can log in later to read reported problems.
+  const boss = await (await browser.newContext()).newPage();
+  await signUp(boss, `founder+${t}@example.com`);
+  const id = sql(`select id from auth.users where email = 'founder+${t}@example.com'`);
   sql(`update public.profiles set display_name = 'Founder ${t}' where id = '${id}'; delete from public.founder; insert into public.founder values ('${id}')`);
   const friends = () => sql(`select count(*) || '/' || count(*) filter (where accepted) from public.friendships join auth.users u on u.id = addressee_id where requester_id = '${id}' and u.email like '%+${t}@example.com'`); // not the sign-ups of other tests
   try {
@@ -135,6 +138,26 @@ test('who made the app asks new people, who accept or decline', async ({ browser
     await no.reload();
     await expect(no.getByRole('button', { name: 'Create a training program' })).toBeVisible();
     await expect(no.getByLabel('Welcome')).toHaveCount(0);
+
+    // A reported problem reaches the founder, who answers it.
+    await yes.goto('/#/report');
+    await yes.getByLabel('What went wrong?').fill(`Broken ${t}`);
+    await yes.getByRole('button', { name: 'Send' }).click();
+    await expect(yes.getByText('Thanks, it’s sent.')).toBeVisible();
+    await boss.goto('/#/profile');
+    await boss.getByRole('link', { name: /Reported problems.*new/ }).click();
+    const report = boss.locator('.card', { hasText: `Broken ${t}` });
+    await expect(report.getByRole('button', { name: 'Climber' })).toBeVisible(); // no name yet
+    await report.getByLabel('Status').selectOption('fixed');
+    await report.getByLabel(/^Answer/).fill(`Fixed it, thanks! ${t}`);
+    await report.getByRole('button', { name: 'Save' }).click();
+    await expect(report.getByText('Saved')).toBeVisible();
+    await boss.screenshot({ path: 'test-results/r-founder.png' });
+    await yes.reload();
+    const mine = yes.locator('.card', { hasText: `Broken ${t}` });
+    await expect(mine.getByText('Fixed', { exact: true })).toBeVisible();
+    await expect(mine).toContainText(`Asya: Fixed it, thanks! ${t}`);
+    await yes.screenshot({ path: 'test-results/r-answer.png' });
   } finally {
     sql(`delete from public.founder where user_id = '${id}'`);
   }
