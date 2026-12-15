@@ -10,7 +10,7 @@
   import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
   import { sessionPlace } from '../lib/order.ts';
-  import { minutesOf, weekTotal } from '../lib/time.ts';
+  import { minutesOf, weekTime } from '../lib/time.ts';
   import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
@@ -86,7 +86,7 @@
     {#if deload}<p class="about">{DELOAD_TEXT}</p>{/if}
     <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
     <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
-    <div class="spread small"><span>{done}/{week.items.length} done</span></div>
+    <div class="spread small"><span>{done}/{week.items.length} done</span>{#if week.items.length}<span class="week-time">{weekTime(week)}</span>{/if}</div>
   </section>
 
   {#if !planning}
@@ -109,7 +109,7 @@
   {#each [1, 2, 3, 4, 5, 6, 7, null].filter((d) => on(d).length) as d (d)}
   <div role="group" aria-label={d ? DAYS[d - 1] : 'Any day'}>
   {#if planned}<h2>{d ? DAYS[d - 1] : 'Any day'}{#if d === today}<span class="tag">Today</span>{/if}<span class="time">{formatMinutes(minutesOf(week, on(d)))}</span></h2>
-  {:else}<p class="muted total">{weekTotal(week)}</p>{/if}
+  {/if}
   {#each on(d) as item (item.id)}
     {@const ex = nameOf(item.exercise_id)!}
     <ItemCard {week} {item} exercise={ex} lastNote={sessionPlace(item, week.items) === 1 ? week.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} />
@@ -143,7 +143,6 @@
   h2 { display: flex; align-items: center; gap: 8px; }
   h2 .tag { font-weight: 500; }
   h2 .time { font-size: 14px; font-weight: 400; color: var(--muted); }
-  .total { margin: 14px 0 8px; }
   section h1 { font-size: 20px; margin: 2px 0 4px; }
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }

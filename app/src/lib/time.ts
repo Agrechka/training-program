@@ -10,6 +10,12 @@ const plural = (n: number) => `${n} exercise${n === 1 ? '' : 's'}`;
 /** "11 exercises · about 2 h 30" */
 export const weekTotal = (week: Week) => `${plural(week.items.length)} · about ${formatMinutes(minutesOf(week, week.items))}`;
 
+/** "about 2 h 30 (20 min a day)": the whole week, and that spread over its 7 days. */
+export const weekTime = (week: Week) => {
+  const m = minutesOf(week, week.items);
+  return `about ${formatMinutes(m)} (${formatMinutes(m / 7)} a day)`;
+};
+
 /** One session of an exercise while making a block: "15 min", or "15 min each" when it's done more than once a week. */
 export const sessionTime = (e: NewExercise) =>
   `${formatMinutes(estimateMinutes(e, e.target).minutes)}${e.sessions_per_week > 1 ? ' each' : ''}`;

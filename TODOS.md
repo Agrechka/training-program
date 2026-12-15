@@ -50,6 +50,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - ✅ Stored in `profiles.avatar` (the look) and `profiles.photo_path`. Photos: a 320 px square JPEG in the private `profile-photos` bucket, in "Download my data", deleted with the account. A new photo or a character deletes the old photo.
 - ✅ Who sees what (`pictures()`): the character is seen by everyone, like the name, so friend requests and search show it; the photo only by whoever can see the profile; nothing between people who blocked each other.
 - ✅ Shown in the Feed, friend requests, friends, search, and at the top of a friend's page, where a tap shows it full screen with the character's line.
+- ✅ Home page: the week's total time with the daily average, "about 2 h 30 (20 min a day)", next to the progress (2026-12-15, `weekTime` in `app/src/lib/time.ts`).
 - ✅ Find a friend by name, or by their whole email address (2026-12-15, `search_people`): only an exact address finds someone, any case, and the address is never shown. Someone without a name yet shows as "A climber without a name yet".
 - ✅ Feed: one card per person per day, picture and name first, exercises as small rows. A tap on a row shows the result, note, fist bump and comments.
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
