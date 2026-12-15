@@ -3,8 +3,10 @@
   import { pictureOf } from '../lib/pictures.svelte.ts';
 
   /** Someone's picture, or a given look (the picker). With zoom, a tap shows it full screen. */
-  let { id = '', look, size = 44, zoom = false, name = '' }: { id?: string; look?: Look; size?: number; zoom?: boolean; name?: string } = $props();
-  const pic = $derived(look ? { look, photo: null, mantra: null } : pictureOf(id));
+  let { id = '', look, photo = null, mantra = null, size = 44, zoom = false, name = '', head = false }: {
+    id?: string; look?: Look; /** With a look: what isn't saved yet (the picture screen). */ photo?: string | null; mantra?: string | null;
+    size?: number; zoom?: boolean; name?: string; /** Only the head, bigger: to compare hairstyles. */ head?: boolean } = $props();
+  const pic = $derived(look ? { look, photo, mantra } : pictureOf(id));
   let big = $state(false);
   let close = $state<HTMLButtonElement>();
   $effect(() => { if (big) close?.focus(); });
@@ -12,7 +14,7 @@
 
 {#snippet face(px: number)}
   <span class="avatar" style="width:{px}px;height:{px}px" aria-hidden="true">
-    {#if pic.photo}<img src={pic.photo} alt="" />{:else}{@html svg(pic.look)}{/if}
+    {#if pic.photo}<img src={pic.photo} alt="" />{:else}{@html head ? svg(pic.look).replace('viewBox="0 0 120 120"', 'viewBox="24 22 72 72"') : svg(pic.look)}{/if}
   </span>
 {/snippet}
 

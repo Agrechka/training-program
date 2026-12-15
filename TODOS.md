@@ -44,7 +44,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - **Owner:** check what donors see about you on Ko-fi, and how donations are taxed.
 
 ## Profile pictures (2026-12-15)
-- ✅ Profile → tap the picture → `#/picture`: "Use my own photo", Woman/Man, 15 drawn characters (5 rows of 3), then a grid of two lines that line up: hair colour (and bald, for men), then skin and hairstyle (women) or beard (men). Hats, glasses and clothes come with the character. Drawings are our own, in `app/src/lib/avatar-art.ts`; the sketch page they came from was a scratch file.
+- ✅ Profile → tap the picture → `#/picture`: "Use my own photo", Woman/Man, 15 drawn characters (5 rows of 3), then two rows of 7 equal circles: hair colours (7 for women, with green; 6 and bald for men), then skin and small previews of each hairstyle or beard. The big picture opens full screen there too. Hats, glasses and clothes come with the character. Drawings are our own, in `app/src/lib/avatar-art.ts`; the sketch page they came from was a scratch file.
 - ✅ A mantra (`profiles.mantra`, 100 characters at most), written by tapping the line under the picture on the same screen: shown under the picture and full screen, in place of the character's line. Seen, like the photo, only by whoever can see the profile.
 - ✅ Before choosing, everyone gets a character picked from their account id: always the same, chosen at random.
 - ✅ Stored in `profiles.avatar` (the look) and `profiles.photo_path`. Photos: a 320 px square JPEG in the private `profile-photos` bucket, in "Download my data", deleted with the account. A new photo or a character deletes the old photo.

@@ -80,7 +80,7 @@
 <h1>My picture</h1>
 {#if look}
   <div class="preview">
-    {#if photo}<img src={photo} alt="Me" />{:else}<Avatar {look} size={120} />{/if}
+    <Avatar {look} {photo} mantra={mantra.trim() || null} size={120} zoom />
     <div class="words">{#if !photo}<strong>{nameOf(look.theme, look.who)}</strong>{/if}
       <!-- A tap on the line under the picture writes my own: my mantra. Emptied, the character's line comes back. -->
       {#if writing}
@@ -111,19 +111,20 @@
     {/each}
   </div>
 
-  <!-- Two lines in one grid, so they line up: hair colour (and bald); skin, then hairstyle or beard. -->
+  <!-- Two lines of 7 equal circles: hair colours (for men, the 7th is bald); then skin, and previews of hairstyles or beards. -->
   {@const man = look.who === 'm'}
   <div class="looks">
     <p class="label" style="grid-column: 1 / -1">{man ? 'Hair and beard colour' : 'Hair colour'}</p>
-    {#each Object.entries(HAIRC) as [k, c] (k)}<button class="sw" class:on={look.hairc === k} style="background:{c}" aria-label={`${k} hair`} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}
-    {#if man}<button class="opt" class:on={look.hair === 'bald'} aria-pressed={look.hair === 'bald'}
-      onclick={() => set({ bald: look!.hair !== 'bald' })}>Bald</button>{:else}<span></span>{/if}
+    {#each Object.entries(HAIRC).filter(([k]) => !man || k !== 'green') as [k, c] (k)}<button class="sw" class:on={look.hairc === k} style="background:{c}" aria-label={`${k} hair`} title={k} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}
+    {#if man}<button class="sw pic" class:on={look.hair === 'bald'} aria-pressed={look.hair === 'bald'} aria-label="Bald" title="Bald"
+      onclick={() => set({ bald: look!.hair !== 'bald' })}><Avatar look={{ ...look, hair: 'bald' }} size={38} head /></button>{/if}
     <p class="label" style="grid-column: 1 / 4">Skin</p>
     <p class="label" style="grid-column: 4 / -1">{man ? 'Beard' : 'Hairstyle'}</p>
-    {#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}
+    {#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} title={SKIN_NAMES[i]} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}
     {#each Object.entries(man ? BEARDS : WOMAN_HAIR) as [k, v] (k)}
       {@const on = man ? look.beard === k : look.hair === k}
-      <button class="opt" class:on aria-pressed={on} onclick={() => set(man ? { beard: k } : { hairW: k })}>{v}</button>
+      <button class="sw pic" class:on aria-pressed={on} aria-label={v} title={v} onclick={() => set(man ? { beard: k } : { hairW: k })}>
+        <Avatar look={man ? { ...look, beard: k } : { ...look, hair: k }} size={38} head /></button>
     {/each}
   </div>
 {/if}
@@ -131,7 +132,6 @@
 
 <style>
   .preview { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
-  .preview img { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; }
   .words { flex: 1; min-width: 0; }
   .line { display: block; width: 100%; margin-top: 4px; padding: 0; background: none; text-align: left; font-weight: 400; font-size: 14px; color: var(--muted); min-height: 0; }
   .line.mine { color: var(--text); }
@@ -148,10 +148,9 @@
   .grid button.on :global(.avatar) { box-shadow: 0 0 0 3px #2f6fe0; }
   .grid small { font-size: 12px; line-height: 1.2; color: var(--text); }
   .label { font-size: 13px; color: var(--muted); margin: 16px 0 6px; }
-  /* 3 skin circles under the first 3 colours; the 4 options under the other colours and Bald. */
-  .looks { display: grid; grid-template-columns: repeat(3, 32px) repeat(4, minmax(min-content, 1fr)); column-gap: 5px; row-gap: 6px; align-items: center; justify-items: center; }
+  .looks { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 6px; align-items: center; justify-items: center; }
   .looks .label { justify-self: start; margin: 10px 0 0; }
-  .looks .sw { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; }
-  .looks .opt { width: 100%; min-height: 32px; padding: 0 4px; border-radius: 16px; font-size: 12px; white-space: nowrap; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
+  .looks .sw { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%; overflow: hidden; }
+  .looks .pic { background: var(--field); line-height: 0; }
   .looks .on { box-shadow: 0 0 0 2px var(--text); }
 </style>

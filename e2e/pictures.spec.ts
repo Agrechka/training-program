@@ -44,6 +44,10 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
   await expect(page.getByLabel('My mantra', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Write my mantra' })).toContainText('Crimp hard, rest harder');
   await page.screenshot({ path: 'test-results/p-mantra.png' });
+  // The big picture opens full screen here too, with the mantra not saved yet.
+  await page.getByRole('button', { name: 'See the picture' }).click();
+  await expect(page.getByRole('dialog').getByText('Crimp hard, rest harder')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/#\/profile$/);
   expect(photos()).toBe('0');
