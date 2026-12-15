@@ -4,7 +4,7 @@ create table public.messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
-  topic text check (topic in ('feedback', 'question', 'compliment', 'other')),
+  topic text check (topic in ('feedback', 'question', 'kudos', 'other')),
   body text not null check (length(trim(body)) between 1 and 4000),
   app_version text check (length(app_version) <= 40),
   device text check (length(device) <= 400),
