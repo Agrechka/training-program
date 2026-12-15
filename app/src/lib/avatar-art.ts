@@ -2,7 +2,7 @@
 // Our own drawings: 15 characters, each as a woman and a man, in three skin tones.
 export const SKIN = ['#f6d9c6', '#c98f66', '#86532f'];
 export const SKIN_NAMES = ['Pale', 'Tan', 'Black'];
-export const HAIRC = { black: '#2b2220', brown: '#4a2c18', auburn: '#a5512d', blonde: '#dfb55a', gray: '#b9b4ae', pink: '#e37fb0', green: '#4f9a5b' };
+export const HAIRC = { black: '#2b2220', brown: '#4a2c18', auburn: '#a5512d', blonde: '#dfb55a', gray: '#b9b4ae', pink: '#e37fb0', blue: '#3f74c9' };
 export const WOMAN_HAIR = { long: 'Long', bob: 'Bob', ponytail: 'Ponytail', braids: 'Braids' };
 export const BEARDS = { none: 'None', mustache: 'Mustache', full: 'Full', huge: 'Huge' };
 
