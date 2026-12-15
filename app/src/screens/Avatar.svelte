@@ -7,6 +7,9 @@
     id?: string; look?: Look; /** With a look: what isn't saved yet (the picture screen). */ photo?: string | null; mantra?: string | null;
     size?: number; zoom?: boolean; name?: string; /** Only the head, bigger: to compare hairstyles. */ head?: boolean } = $props();
   const pic = $derived(look ? { look, photo, mantra } : pictureOf(id));
+  // Close on the head, on a blue-gray that stands apart from every skin tone.
+  const headOnly = (svg: string) => svg.replace('viewBox="0 0 120 120"', 'viewBox="24 22 72 72"')
+    .replace(/(<rect width="120" height="120" fill=")[^"]+"/, '$1#c3d0de"');
   let big = $state(false);
   let close = $state<HTMLButtonElement>();
   $effect(() => { if (big) close?.focus(); });
@@ -14,7 +17,7 @@
 
 {#snippet face(px: number)}
   <span class="avatar" style="width:{px}px;height:{px}px" aria-hidden="true">
-    {#if pic.photo}<img src={pic.photo} alt="" />{:else}{@html head ? svg(pic.look).replace('viewBox="0 0 120 120"', 'viewBox="24 22 72 72"') : svg(pic.look)}{/if}
+    {#if pic.photo}<img src={pic.photo} alt="" />{:else}{@html head ? headOnly(svg(pic.look)) : svg(pic.look)}{/if}
   </span>
 {/snippet}
 
