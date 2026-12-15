@@ -30,7 +30,7 @@
 {#if sent}
   <div class="card" role="status">
     <strong>Thanks, it’s sent.</strong>
-    <p>Asya will answer you by email.</p>
+    <p>Asya reads everything and does her best to answer each one.</p>
     <button class="link" onclick={() => (sent = false)}>Send another message</button>
   </div>
 {:else}

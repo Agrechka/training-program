@@ -37,7 +37,9 @@ Deno.serve(async (req) => {
   const { data: profile } = await admin.from('profiles').select('display_name').eq('id', user.id).single();
   const name = profile?.display_name?.trim() || 'A climber without a name yet';
   const text = [
-    `From: ${name} <${user.email}>`,
+    // No angle brackets: Brevo reads <…> as a tag and drops the address.
+    `From: ${name}`,
+    `Email: ${user.email}`,
     row.topic ? `About: ${TOPICS[row.topic]}` : '',
     `Sent: ${row.created_at.slice(0, 16).replace('T', ' ')} UTC`,
     '',
@@ -50,7 +52,7 @@ Deno.serve(async (req) => {
     `Phone or browser: ${row.device ?? 'unknown'}`,
     '',
     'Reply to this email to answer them.',
-  ].filter((l, i) => l !== '' || i !== 1).join('\n');
+  ].filter((l, i) => l !== '' || i !== 2).join('\n');
 
   const sent = await fetch(env('BREVO_URL') || 'https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
@@ -59,7 +61,7 @@ Deno.serve(async (req) => {
       sender: { name: 'GetStrong', email: from },
       to: [{ email: to }],
       replyTo: { email: user.email, name },
-      subject: SUBJECT,
+      subject: `${SUBJECT} ${name} (${user.email})`,
       textContent: text,
     }),
   }).catch(() => null);

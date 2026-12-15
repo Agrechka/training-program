@@ -26,10 +26,11 @@ test('a message to Asya is emailed to her from the app, with who sent it', async
     const mine = mails.filter((m) => m.body.textContent.includes(`${t}`));
     expect(mine).toHaveLength(1);
     const m = mine[0].body;
-    expect(m.subject).toBe('[GETSTRONG - FEEDBACK]');
+    expect(m.subject).toBe(`[GETSTRONG - FEEDBACK] Mia ${t} (${email})`);
     expect(m.to).toEqual([{ email: 'owner@example.com' }]);
     expect(m.replyTo).toEqual({ email, name: `Mia ${t}` });
-    expect(m.textContent).toContain(`From: Mia ${t} <${email}>\nAbout: Feedback`);
+    expect(m.textContent).toContain(`From: Mia ${t}\nEmail: ${email}\nAbout: Feedback`);
+    expect(m.textContent).not.toContain('<');
     expect(m.textContent).toContain(`Could the timer beep? ${t}`);
     expect(m.textContent).toContain(`Account: ${id}`);
     expect(mine[0].headers['api-key']).toBe('local-test');
