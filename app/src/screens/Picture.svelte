@@ -111,13 +111,16 @@
     {/each}
   </div>
 
-  <!-- Two lines of 7 equal circles: hair colours (for men, the 7th is bald); then skin, and previews of hairstyles or beards. -->
+  <!-- Two lines of 7 equal circles: hair colours; then skin, and previews of hairstyles or beards.
+       A man who taps his colour again goes bald; his beard keeps the colour. -->
   {@const man = look.who === 'm'}
   <div class="looks">
-    <p class="label" style="grid-column: 1 / -1">{man ? 'Hair and beard colour' : 'Hair colour'}</p>
-    {#each Object.entries(HAIRC).filter(([k]) => !man || k !== 'green') as [k, c] (k)}<button class="sw" class:on={look.hairc === k} style="background:{c}" aria-label={`${k} hair`} title={k} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}
-    {#if man}<button class="sw pic" class:on={look.hair === 'bald'} aria-pressed={look.hair === 'bald'} aria-label="Bald" title="Bald"
-      onclick={() => set({ bald: look!.hair !== 'bald' })}><Avatar look={{ ...look, hair: 'bald' }} size={38} head /></button>{/if}
+    <p class="label" style="grid-column: 1 / -1">{man ? 'Hair and beard colour' : 'Hair colour'}{#if man}<span class="tip">&nbsp;· {look.hair === 'bald' ? 'bald: tap a colour for hair again' : 'tap it again to go bald'}</span>{/if}</p>
+    {#each Object.entries(HAIRC) as [k, c] (k)}
+      {@const on = look.hairc === k && look.hair !== 'bald'}
+      <button class="sw" class:on style="background:{c}" aria-label={`${k} hair`} title={k} aria-pressed={on}
+        onclick={() => set(man && on ? { bald: true } : { hairc: k, bald: false })}></button>
+    {/each}
     <p class="label" style="grid-column: 1 / 4">Skin</p>
     <p class="label" style="grid-column: 4 / -1">{man ? 'Beard' : 'Hairstyle'}</p>
     {#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} title={SKIN_NAMES[i]} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}
@@ -150,6 +153,7 @@
   .label { font-size: 13px; color: var(--muted); margin: 16px 0 6px; }
   .looks { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 6px; align-items: center; justify-items: center; }
   .looks .label { justify-self: start; margin: 10px 0 0; }
+  .tip { font-size: 12px; opacity: .8; }
   .looks .sw { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 50%; overflow: hidden; }
   .looks .pic { background: var(--field); line-height: 0; }
   .looks .on { box-shadow: 0 0 0 2px var(--text); }

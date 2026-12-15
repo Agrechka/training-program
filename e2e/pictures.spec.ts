@@ -19,7 +19,11 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
   await page.getByRole('button', { name: /Pro Climber/ }).click();
   await expect(page.getByText('Red Bull cap on')).toBeVisible();
   await page.getByRole('button', { name: 'gray hair' }).click();
-  await page.getByRole('button', { name: 'Bald' }).click();
+  await expect(page.getByText('tap it again to go bald')).toBeVisible();
+  // Tapping his colour again makes him bald; the beard keeps the colour.
+  await page.getByRole('button', { name: 'gray hair' }).click();
+  await expect(page.getByRole('button', { name: 'gray hair' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('bald: tap a colour for hair again')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-picker.png', fullPage: true });
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/#\/profile$/);
