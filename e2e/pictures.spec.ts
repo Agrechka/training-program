@@ -12,17 +12,17 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
   sql(`update public.profiles set display_name = 'Pic ${t}' where id = '${uid}'`);
   const photos = () => sql(`select count(*) from storage.objects where bucket_id = 'profile-photos' and name like '${uid}/%'`);
 
-  // A character, as a bald man.
+  // A character, as a man with gray hair.
   await page.goto('/#/profile');
   await page.getByRole('button', { name: 'Change my picture' }).click();
   await page.getByRole('button', { name: 'Man', exact: true }).click();
   await page.getByRole('button', { name: /Pro Climber/ }).click();
   await expect(page.getByText('Red Bull cap on')).toBeVisible();
-  await page.getByRole('button', { name: 'Bald' }).click();
+  await page.getByRole('button', { name: 'gray hair' }).click();
   await page.screenshot({ path: 'test-results/p-picker.png', fullPage: true });
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page).toHaveURL(/#\/profile$/);
-  expect(JSON.parse(sql(`select avatar from public.profiles where id = '${uid}'`))).toMatchObject({ theme: 'elite', who: 'm', hair: 'bald' });
+  expect(JSON.parse(sql(`select avatar from public.profiles where id = '${uid}'`))).toMatchObject({ theme: 'elite', who: 'm', hairc: 'gray' });
 
   // Then my own photo, which replaces it; then a character again, which deletes the photo.
   await page.getByRole('button', { name: 'Change my picture' }).click();

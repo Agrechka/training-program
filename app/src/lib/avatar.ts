@@ -2,6 +2,9 @@ import { avatar as draw, BEARDS, HAIRC, SKIN, SKIN_NAMES, THEMES, WOMAN_HAIR } f
 
 export { BEARDS, HAIRC, SKIN, SKIN_NAMES, WOMAN_HAIR };
 
+/** The hair colours people pick from. Pink stays for the Wannabe Pro, who comes with it. */
+export const HAIR_CHOICES = ['black', 'brown', 'auburn', 'blonde', 'gray'] as const satisfies readonly (keyof typeof HAIRC)[];
+
 /** What someone chose. Hats, glasses and clothes come with the character. */
 export interface Look { theme: string; who: 'w' | 'm'; skin: number; hairc: string; hair: string; beard: string }
 
@@ -36,8 +39,8 @@ export function readLook(raw: unknown): Look | null {
     ...base,
     skin: typeof r.skin === 'number' && SKIN[r.skin] ? r.skin : 0,
     hairc: pick(r.hairc, HAIRC, base.hairc),
-    // Women choose a hairstyle, men can be bald; otherwise the character's own.
-    hair: r.who === 'w' ? pick(r.hair, WOMAN_HAIR, base.hair) : r.hair === 'bald' ? 'bald' : base.hair,
+    // Women choose a hairstyle; men have the character's own.
+    hair: r.who === 'w' ? pick(r.hair, WOMAN_HAIR, base.hair) : base.hair,
     beard: r.who === 'm' ? pick(r.beard, BEARDS, base.beard) : 'none',
   };
 }

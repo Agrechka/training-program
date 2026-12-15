@@ -20,8 +20,9 @@ describe('profile pictures', () => {
   });
 
   it('reads a stored look, and refuses what it can’t draw', () => {
-    const l = { theme: 'elite', who: 'm', skin: 2, hairc: 'gray', hair: 'bald', beard: 'full' };
+    const l = { theme: 'elite', who: 'm', skin: 2, hairc: 'gray', hair: 'short', beard: 'full' };
     expect(readLook(l)).toEqual(l);
+    expect(readLook({ ...l, hair: 'bald' })!.hair).toBe('short');
     expect(readLook(null)).toBeNull();
     expect(readLook({ theme: 'astronaut', who: 'w' })).toBeNull();
     expect(readLook({ theme: 'van', who: 'x' })).toBeNull();

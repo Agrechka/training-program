@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import Icon from './Icon.svelte';
-  import { BEARDS, CHARACTERS, HAIRC, lineOf, nameOf, preset, SKIN, SKIN_NAMES, WOMAN_HAIR, type Look } from '../lib/avatar.ts';
+  import { BEARDS, CHARACTERS, HAIR_CHOICES, HAIRC, lineOf, nameOf, preset, SKIN, SKIN_NAMES, WOMAN_HAIR, type Look } from '../lib/avatar.ts';
   import { myPicture, saveLook, saveMantra, savePhoto } from '../lib/pictures.svelte.ts';
   import Avatar from './Avatar.svelte';
 
@@ -97,14 +97,11 @@
     {/each}
   </div>
 
-  <p class="label">Skin</p>
-  <div class="chips">{#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={SKIN_NAMES[i]} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}</div>
-  <p class="label">{look.who === 'm' ? 'Hair and beard colour' : 'Hair colour'}</p>
-  <div class="chips">
-    {#each Object.entries(HAIRC) as [k, c] (k)}<button class="sw" class:on={look.hairc === k && look.hair !== 'bald'} style="background:{c}" aria-label={k} aria-pressed={look.hairc === k}
-      onclick={() => set({ hairc: k, hair: look!.hair === 'bald' ? preset(look!.theme, look!.who).hair : look!.hair })}></button>{/each}
-    {#if look.who === 'm'}<button class:on={look.hair === 'bald'} aria-pressed={look.hair === 'bald'}
-      onclick={() => set({ hair: look!.hair === 'bald' ? preset(look!.theme, 'm').hair : 'bald' })}>Bald</button>{/if}
+  <div class="colours">
+    <div><p class="label">Skin</p>
+      <div class="chips">{#each SKIN as c, i (c)}<button class="sw" class:on={look.skin === i} style="background:{c}" aria-label={`${SKIN_NAMES[i]} skin`} aria-pressed={look.skin === i} onclick={() => set({ skin: i })}></button>{/each}</div></div>
+    <div><p class="label">{look.who === 'm' ? 'Hair and beard' : 'Hair'}</p>
+      <div class="chips">{#each HAIR_CHOICES as k (k)}<button class="sw" class:on={look.hairc === k} style="background:{HAIRC[k]}" aria-label={`${k} hair`} aria-pressed={look.hairc === k} onclick={() => set({ hairc: k })}></button>{/each}</div></div>
   </div>
   {#if look.who === 'w'}
     <p class="label">Hairstyle</p>
@@ -138,5 +135,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips button { padding: 6px 12px; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
   .chips button.on { box-shadow: 0 0 0 2px var(--text); }
-  .chips .sw { width: 40px; height: 40px; min-height: 0; flex: none; padding: 0; border-radius: 50%; }
+  .colours { display: flex; gap: 22px; }
+  .colours .chips { gap: 7px; flex-wrap: nowrap; }
+  .chips .sw { width: 34px; height: 34px; min-height: 0; flex: none; padding: 0; border-radius: 50%; }
 </style>
