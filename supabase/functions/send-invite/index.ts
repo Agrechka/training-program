@@ -9,8 +9,11 @@ const answer = (status: number, body: unknown) =>
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return answer(405, { error: 'POST only' });
   const env = (k: string) => Deno.env.get(k) ?? '';
-  const serverKey = env('SUPABASE_SERVICE_ROLE_KEY');
-  if (!serverKey || req.headers.get('Authorization') !== `Bearer ${serverKey}`) return answer(403, { error: 'Only the invite command can send invitations.' });
+  // Only a server key (old or new kind) may list accounts: Supabase itself decides, whichever key the command has.
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
+  const admin = createClient(env('SUPABASE_URL'), token || 'none', { auth: { persistSession: false } });
+  const { error: notServer } = await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
+  if (!token || notServer) return answer(403, { error: 'Only the invite command can send invitations.' });
   const key = env('BREVO_API_KEY'), from = env('MESSAGE_FROM');
   if (!key || !from) return answer(503, { error: 'Emails aren’t set up yet.' });
 
@@ -19,7 +22,6 @@ Deno.serve(async (req) => {
   const to = String(input.to ?? '').trim().toLowerCase(), subject = String(input.subject ?? '').trim(), text = String(input.text ?? '');
   if (!to || !subject || !text || subject.length > 200 || text.length > 5000) return answer(400, { error: 'Bad request' });
 
-  const admin = createClient(env('SUPABASE_URL'), serverKey);
   const { data: listed } = await admin.from('allowed_emails').select('email').eq('email', to).maybeSingle();
   if (!listed) return answer(400, { error: 'That address isn’t on the invitation list.' });
   const { data: founder } = await admin.from('founder').select('profiles(display_name)').limit(1).maybeSingle();

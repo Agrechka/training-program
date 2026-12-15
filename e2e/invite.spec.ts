@@ -32,6 +32,7 @@ test('the invite command emails the invitation, and only it can', async () => {
       body: JSON.stringify({ to, subject: 'x', text: 'x' }),
     });
     expect((await call(s.ANON_KEY, email)).status).toBe(403);
+    expect((await call('not-a-key', email)).status).toBe(401);
     const off = await call(s.SERVICE_ROLE_KEY, `nobody+${Date.now()}@example.com`);
     expect(off.status).toBe(400);
     expect(mails.filter((m) => m.body.subject === 'x')).toHaveLength(0);
