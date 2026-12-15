@@ -15,10 +15,10 @@ const clock = (minutes: number) => {
   const m = Math.round(minutes / 5) * 5;
   return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 };
-/** "Week total: 2:30 (20 min/day)": the whole week, and that spread over its 7 days. */
+/** "Week total: 2:30 (20 min a day)": the whole week, and that spread over its 7 days. */
 export const weekTime = (week: Week) => {
   const m = minutesOf(week, week.items), day = Math.max(5, Math.round(m / 7 / 5) * 5);
-  return { total: `Week total: ${clock(m)}`, perDay: `(${day < 60 ? `${day} min` : clock(day)}/day)` };
+  return { total: `Week total: ${clock(m)}`, perDay: `(${day < 60 ? `${day} min` : clock(day)} a day)` };
 };
 
 /** One session of an exercise while making a block: "15 min", or "15 min each" when it's done more than once a week. */
