@@ -25,7 +25,7 @@ export const THEMES = {
             w: { hair: 'long', hairc: 'brown', hat: 'helmet', beard: 'none', glasses: 'glacier' }, m: { hair: 'short', hairc: 'gray', hat: 'helmet', beard: 'huge', glasses: 'glacier' } },
   dog:    { name: 'The Crag Dog Parent', line: 'Counts the dog\u2019s scramble as a send. Logs it too.', bg: '#bfe0a6',
             w: { hair: 'ponytail', hairc: 'brown', hat: 'none', beard: 'none', glasses: 'none' }, m: { hair: 'short', hairc: 'blonde', hat: 'none', beard: 'full', glasses: 'none' } },
-  parent: { name: 'The Parent Coach', line: 'Their kid will be world champion. Hangboard installed above the crib.', bg: '#e6dcf2',
+  parent: { name: 'The Parent Coach', line: 'Their kid will be world champion. Hangboard installed above the crib.', bg: '#9fd9cb',
             w: { hair: 'ponytail', hairc: 'brown', hat: 'none', beard: 'none', glasses: 'sun' }, m: { hair: 'short', hairc: 'gray', hat: 'cap', beard: 'mustache', glasses: 'none' } },
   partner:{ name: 'The Girlfriend / Boyfriend', names: { w: 'The Girlfriend', m: 'The Boyfriend' }, line: 'Moral support only. Blamed for not filming the send.', bg: '#d4efe0',
             w: { hair: 'bob', hairc: 'black', hat: 'none', beard: 'none', glasses: 'none' }, m: { hair: 'short', hairc: 'brown', hat: 'none', beard: 'full', glasses: 'none' } },
