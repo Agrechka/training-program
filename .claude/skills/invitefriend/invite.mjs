@@ -1,7 +1,9 @@
-// Adds an email to GetStrong's invitation list and prepares the message. Sends nothing.
+// Adds an email to GetStrong's invitation list and emails them the invitation from MESSAGE_FROM
+// (server function send-invite). If that fails, it opens a draft instead.
 // node invite.mjs <email> [--check] [--local]
-//   --check  only looks the email up    --local  uses the local test database, opens nothing
+//   --check  only looks the email up    --local  uses the local test database and functions, opens nothing
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,16 +56,45 @@ if (check) {
 4. In Profile, add your name so friends can find you.
 
 Your training is private: only friends you choose can see it. You'll find a friend request from me: I'd love it if you accept!`;
-  if (!local) {
+  const subject = 'Try my climbing training app';
+  const sent = await send(subject, message);
+  if (sent.ok) console.log(`EMAIL SENT from ${sent.from}`);
+  else console.log(`EMAIL NOT SENT: ${sent.error}`);
+  if (!sent.ok && !local) {
     try {
       execFileSync('pbcopy', { input: message, env: { ...process.env, LANG: 'en_US.UTF-8' } });
       console.log('MESSAGE COPIED');
     } catch { console.log('MESSAGE NOT COPIED'); }
     try {
-      execFileSync('open', [`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Try my climbing training app')}&body=${encodeURIComponent(message)}`]);
+      execFileSync('open', [`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`]);
       console.log('EMAIL DRAFT OPENED (not sent)');
     } catch { console.log('EMAIL DRAFT NOT OPENED'); }
   }
   console.log(`\n${message}\n`);
 }
 console.log(`YOUR NAME: ${name}`);
+
+// The project's server key is fetched here and only sent to our own function: never printed or saved.
+async function send(subject, text) {
+  let url, key;
+  try {
+    const run = (a) => execFileSync('npx', ['supabase', ...a], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60_000 });
+    if (local) {
+      const s = JSON.parse(run(['status', '-o', 'json']));
+      url = s.API_URL; key = s.SERVICE_ROLE_KEY;
+    } else {
+      const keys = JSON.parse(run(['projects', 'api-keys', '--remote', '--output-format', 'json']));
+      key = (Array.isArray(keys) ? keys : keys.keys ?? []).find((k) => k.id === 'service_role')?.api_key;
+      url = `https://${readFileSync(join(root, 'supabase/.temp/project-ref'), 'utf8').trim()}.supabase.co`;
+    }
+  } catch { return { ok: false, error: 'couldn’t reach Supabase' }; }
+  if (!url || !key) return { ok: false, error: 'couldn’t reach Supabase' };
+  try {
+    const r = await fetch(`${url}/functions/v1/send-invite`, {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: email, subject, text }),
+    });
+    const body = await r.json().catch(() => ({}));
+    return r.ok ? { ok: true, from: body.from } : { ok: false, error: body.error ?? body.message ?? `answer ${r.status}` };
+  } catch { return { ok: false, error: 'no connection' }; }
+}

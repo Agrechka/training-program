@@ -1,7 +1,7 @@
 -- pgTAP: reported problems are seen only by the person and the founder, who alone answers.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice-r@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'bob-r@example.com'),
@@ -51,6 +51,8 @@ select ok(has_column_privilege('service_role', 'public.profiles', 'display_name'
   and has_column_privilege('service_role', 'public.messages', 'emailed_at', 'UPDATE')
   and has_table_privilege('service_role', 'public.messages', 'DELETE'),
   'the message function may read names, mark a message emailed and take back one that failed');
+select ok(has_table_privilege('service_role', 'public.allowed_emails', 'SELECT') and has_table_privilege('service_role', 'public.founder', 'SELECT'),
+  'the invitation function may read the invitation list and who the founder is');
 select lives_ok($$ insert into public.messages (topic, body) values ('feedback', 'A beep on the timer?') $$, 'Alice writes to the owner');
 select throws_ok($$ insert into public.messages (body, emailed_at) values ('x', now()) $$, '42501', null, 'she can''t mark it emailed');
 select lives_ok($$ insert into public.messages (body) select 'again ' || n from generate_series(1, 9) n $$, '10 messages a day are fine');

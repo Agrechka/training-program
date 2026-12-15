@@ -33,6 +33,7 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 | Feed: what friends logged | view `feed`, function `activity()` |
 | Stokes: fist bumps and comments I got | `fist_bumps`, `comments`, function `stokes()` |
 | Share your thoughts (emailed to the owner) | table `messages`, server function `supabase/functions/send-message` |
+| Invitations sent by `/invitefriend` | table `allowed_emails`, server function `supabase/functions/send-invite` (only the server key may call it) |
 | Report a problem / Reported problems (only the founder) | table `problem_reports`, bucket `report-screenshots`, `app/src/lib/reports.ts` |
 | Profile picture: a drawn character or an own photo | `profiles.avatar`, `profiles.photo_path`, bucket `profile-photos`, function `pictures()`, `app/src/lib/avatar.ts` |
 | The account that sends every new person a friend request | table `founder` (set by hand, see `supabase/README.md`) |
