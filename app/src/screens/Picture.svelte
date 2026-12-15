@@ -59,9 +59,8 @@
     }
     busy = false;
   }
-  async function upload() {
-    const f = file?.files?.[0];
-    if (!f) return;
+  async function upload(f = file?.files?.[0]) {
+    if (!f || busy) return;
     busy = true;
     error = '';
     try {
@@ -71,9 +70,28 @@
       error = (e as Error).message.includes('image') ? (e as Error).message : 'Not saved. Check your connection and try again.';
     }
     busy = false;
-    file!.value = '';
+    if (file) file.value = '';
+  }
+
+  // On a computer, a photo can be dropped anywhere on this screen.
+  let dragging = $state(false);
+  const hasFile = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+  function over(e: DragEvent) {
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    dragging = true;
+  }
+  function drop(e: DragEvent) {
+    if (!hasFile(e)) return;
+    e.preventDefault();
+    dragging = false;
+    const f = [...(e.dataTransfer?.files ?? [])].find((x) => x.type.startsWith('image/'));
+    if (f) void upload(f);
+    else error = 'Drop a photo: a JPEG or PNG.';
   }
 </script>
+
+<svelte:window ondragover={over} ondrop={drop} ondragleave={(e) => { if (!e.relatedTarget) dragging = false; }} />
 
 <div class="spread"><button class="link" onclick={() => history.back()}>‹ Back</button>
   <button class="primary" disabled={busy || !look} onclick={save}>Save</button></div>
@@ -94,8 +112,8 @@
     </div>
   </div>
 
-  <input bind:this={file} type="file" accept="image/*" hidden onchange={upload} />
-  <button class="photo" disabled={busy} onclick={() => file?.click()}>{photo ? 'Change my photo' : 'Use my own photo'}</button>
+  <input bind:this={file} type="file" accept="image/*" hidden onchange={() => upload()} />
+  <button class="photo" class:drop={dragging} disabled={busy} onclick={() => file?.click()}>{dragging ? 'Drop your photo here' : photo ? 'Change my photo' : 'Use my own photo'}</button>
 
   <div class="seg" role="group" aria-label="Woman or man">
     <button class:on={look.who === 'w'} aria-pressed={look.who === 'w'} onclick={() => choose(look!.theme, 'w')}>Woman</button>
@@ -142,6 +160,7 @@
   .line :global(svg) { display: inline-block; margin-left: 6px; vertical-align: -2px; opacity: .6; }
   .words textarea { width: 100%; margin-top: 4px; font: inherit; font-size: 14px; resize: none; }
   .photo { width: 100%; margin-bottom: 14px; }
+  .photo.drop { background: #e6efff; box-shadow: 0 0 0 2px #2f6fe0 inset; color: #2f6fe0; }
   .seg { display: flex; background: var(--field); border-radius: 14px; padding: 4px; margin-bottom: 14px; }
   .seg button { flex: 1; background: none; color: var(--muted); padding: 8px; }
   .seg button.on { background: #fff; color: var(--text); box-shadow: var(--shadow); }

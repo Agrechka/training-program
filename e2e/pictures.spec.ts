@@ -31,7 +31,16 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
 
   // Then my own photo, which replaces it; then a character again, which deletes the photo.
   await page.getByRole('button', { name: 'Change my picture' }).click();
-  await page.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  // Dragged and dropped onto the screen, as on a computer.
+  const png = (await page.screenshot()).toString('base64');
+  const drag = await page.evaluateHandle((b64) => {
+    const dt = new DataTransfer();
+    dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'me.png', { type: 'image/png' }));
+    return dt;
+  }, png);
+  await page.dispatchEvent('main', 'dragover', { dataTransfer: drag });
+  await expect(page.getByRole('button', { name: 'Drop your photo here' })).toBeVisible();
+  await page.dispatchEvent('main', 'drop', { dataTransfer: drag });
   await expect(page).toHaveURL(/#\/profile$/);
   expect(photos()).toBe('1');
   await page.reload();
