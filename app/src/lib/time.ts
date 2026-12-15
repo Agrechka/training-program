@@ -10,10 +10,15 @@ const plural = (n: number) => `${n} exercise${n === 1 ? '' : 's'}`;
 /** "11 exercises · about 2 h 30" */
 export const weekTotal = (week: Week) => `${plural(week.items.length)} · about ${formatMinutes(minutesOf(week, week.items))}`;
 
-/** "Week total: 2 h 30 (20 min a day)": the whole week, and that spread over its 7 days. */
+/** To the nearest 5 minutes, like every time in the app: "2:30", "0:45". */
+const clock = (minutes: number) => {
+  const m = Math.round(minutes / 5) * 5;
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+};
+/** "Week total: 2:30 (20min/day)": the whole week, and that spread over its 7 days. */
 export const weekTime = (week: Week) => {
-  const m = minutesOf(week, week.items);
-  return { total: `Week total: ${formatMinutes(m)}`, perDay: `(${formatMinutes(m / 7)} a day)` };
+  const m = minutesOf(week, week.items), day = Math.max(5, Math.round(m / 7 / 5) * 5);
+  return { total: `Week total: ${clock(m)}`, perDay: `(${day < 60 ? `${day}min` : clock(day)}/day)` };
 };
 
 /** One session of an exercise while making a block: "15 min", or "15 min each" when it's done more than once a week. */
