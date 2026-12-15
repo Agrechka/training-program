@@ -28,7 +28,9 @@ test('download my data, then delete my account', async ({ browser }) => {
   const photoCount = () => sql(`select count(*) from storage.objects where bucket_id = 'exercise-images' and name like '${uid}/%'`);
   expect(photoCount()).toBe('1');
 
-  await page.goto('/#/profile');
+  await page.goto('/#/picture');
+  await page.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await expect(page).toHaveURL(/#\/profile$/);
   const wait = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download my data' }).click();
   const file = await wait;
@@ -36,6 +38,7 @@ test('download my data, then delete my account', async ({ browser }) => {
   await file.saveAs('test-results/data.zip');
   const zip = unzipSync(readFileSync('test-results/data.zip'));
   expect(Object.keys(zip).filter((n) => /^photos\/.+\.jpg$/.test(n))).toHaveLength(1);
+  expect(zip['my profile picture.jpg']).toBeTruthy();
   const data = JSON.parse(strFromU8(zip['data.json']));
   expect(data.account.email).toBe(email);
   expect(data.training_programs[0].goal).toBe('My secret goal');
@@ -50,6 +53,7 @@ test('download my data, then delete my account', async ({ browser }) => {
   await expect(page.getByLabel('Email')).toBeVisible();
   expect(sql(`select (select count(*) from auth.users where id = '${uid}') + (select count(*) from public.profiles where id = '${uid}') + (select count(*) from public.allowed_emails where email = '${email}')`)).toBe('0');
   expect(photoCount()).toBe('0');
+  expect(sql(`select count(*) from storage.objects where bucket_id = 'profile-photos' and name like '${uid}/%'`)).toBe('0');
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 
   // The friend keeps their own training, without them.

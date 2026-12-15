@@ -7,6 +7,8 @@
   import Comments from './Comments.svelte';
   import DeleteAchievement from './DeleteAchievement.svelte';
   import Nav from './Nav.svelte';
+  import Avatar from './Avatar.svelte';
+  import { loadPictures } from '../lib/pictures.svelte.ts';
 
   let profile = $state<Profile | null>(null);
   let name = $state('');
@@ -29,6 +31,7 @@
       profile = await myProfile();
       name = profile.display_name ?? '';
       isPublic = profile.visibility === 'public';
+      void loadPictures([profile.id]);
       achievements = await achievementsOf(profile.id);
       comments = await commentsFor([], achievements.map((a) => a.id));
     } catch (e) {
@@ -90,6 +93,8 @@
 <Nav current="profile" />
 <h1>Profile</h1>
 {#if profile}
+  <button class="me" onclick={() => (location.hash = '/picture')} aria-label="Change my picture">
+    <Avatar id={profile.id} size={84} /><span class="link">Change picture</span></button>
   <label for="name">My name</label>
   <input id="name" bind:value={name} maxlength="40" autocomplete="off" enterkeyhint="done" oninput={typing} onchange={saveName}
     onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
@@ -128,6 +133,7 @@
 {#if error}<p class="error">{error}</p>{/if}
 
 <style>
+  .me { display: flex; align-items: center; gap: 14px; background: none; padding: 0; margin-bottom: 8px; color: var(--text); }
   .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
   .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .choice button { display: grid; gap: 2px; padding: 14px; text-align: left; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; }

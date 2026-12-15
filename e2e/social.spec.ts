@@ -23,9 +23,14 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.getByRole('button', { name: 'Save' }).click();
   await expect(alice.getByText('Week 1 of 5')).toBeVisible();
 
-  // Bob (private) sees Alice in Friends and comments on her achievement.
+  // Bob (private) sees Alice in Friends: one card for her day, with her picture. He opens her achievement and comments.
   await bob.getByRole('button', { name: 'Friends' }).click();
-  const send = bob.locator('.card', { hasText: `The Mandala ${t}` });
+  const day = bob.locator('.card', { hasText: `The Mandala ${t}` });
+  await expect(day.locator('.who svg')).toBeVisible();
+  const row = (name: string) => day.getByRole('button', { name: new RegExp(name) });
+  await row(`Sent The Mandala ${t}`).click();
+  const send = day.locator('.detail');
+  await expect(send.getByText('7C')).toBeVisible();
   await send.getByRole('button', { name: /Comment/ }).click();
   await send.getByLabel('Your comment').fill(`Huge! 🔥 ${t}`);
   await send.getByRole('button', { name: 'Send' }).click();
@@ -41,13 +46,12 @@ test('friends see each other’s training and comment; only friends, even when p
   await send.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('Half a thought');
-  // A tap on another card's bubble opens that one instead.
-  const other = bob.locator('.card', { hasText: 'Max hangs' }).first();
-  await other.getByRole('button', { name: 'Comment', exact: true }).click();
+  // Opening another exercise closes this one; the closed row still says it has a comment.
+  await row('Max hangs').click();
   await expect(field).toHaveCount(0);
-  await expect(other.getByLabel('Your comment')).toBeFocused();
-  await other.getByRole('button', { name: 'Comment', exact: true }).click();
-  await expect(other.getByLabel('Your comment')).toHaveCount(0);
+  await expect(day.locator('.detail')).toHaveCount(1);
+  await expect(row(`Sent The Mandala ${t}`)).toContainText('1');
+  await row(`Sent The Mandala ${t}`).click();
   // And gives it a fist bump, takes it back, and gives it again.
   const fist = send.getByRole('button', { name: 'Fist bump', exact: true });
   const given = () => sql(`select count(*) from public.fist_bumps b join public.achievements a on a.id = b.achievement_id where a.name = 'The Mandala ${t}'`);
@@ -60,6 +64,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await fist.click();
   await expect.poll(given).toBe('1');
   await bob.reload();
+  await row(`Sent The Mandala ${t}`).click();
   await expect(fist).toHaveAttribute('aria-pressed', 'true');
   await send.getByRole('button', { name: '1 fist bump: see who' }).click();
   await expect(send.getByRole('dialog', { name: 'Fist bumps' }).locator('.person')).toHaveText(['You']);
@@ -139,11 +144,11 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.getByRole('button', { name: 'Profile' }).click();
   await expect(alice.getByText(`Huge! 🔥 ${t}`)).toBeVisible();
 
-  // Most recent first.
+  // One card for her day, most recent first.
   await bob.goto('/#/friends');
   const hers = bob.locator('.card', { hasText: `Alice ${t}` });
-  await expect(hers).toHaveCount(2);
-  await expect(hers.first()).toContainText('The Mandala');
+  await expect(hers).toHaveCount(1);
+  await expect(hers.locator('.ex')).toHaveText([new RegExp(`Sent The Mandala ${t}`), /Max hangs/]);
   await bob.screenshot({ path: 'test-results/s-feed.png' });
   // Deleted from her profile, it's gone for her friends too, with its comments.
   const bin = alice.getByRole('button', { name: `Delete The Mandala ${t}` });
@@ -153,7 +158,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(alice.getByText('No sends logged yet.')).toBeVisible();
   await bob.reload();
-  await expect(hers).toHaveCount(1);
+  await expect(hers.locator('.ex')).toHaveText([/Max hangs/]);
   expect(sql(`select count(*) from public.comments where body = 'Huge! 🔥 ${t}'`)).toBe('0');
 
   // No longer friends: private means nothing is left to see.

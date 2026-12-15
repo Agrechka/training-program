@@ -19,6 +19,7 @@
   import Report from './screens/Report.svelte';
   import Reports from './screens/Reports.svelte';
   import Message from './screens/Message.svelte';
+  import Picture from './screens/Picture.svelte';
 
   let session = $state<Session | null>(null);
   let ready = $state(false);
@@ -69,6 +70,8 @@
     <Profile />
   {:else if route === '/report'}
     <Report />
+  {:else if route === '/picture'}
+    <Picture />
   {:else if route === '/message'}
     <Message />
   {:else if route === '/reports'}

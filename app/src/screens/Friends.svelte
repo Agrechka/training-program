@@ -11,6 +11,9 @@
   import StokeList from './StokeList.svelte';
   import Nav from './Nav.svelte';
   import Comments from './Comments.svelte';
+  import Avatar from './Avatar.svelte';
+  import { dayOf } from '../lib/dates.ts';
+  import { loadPictures } from '../lib/pictures.svelte.ts';
 
   let { tab }: { tab: 'feed' | 'stokes' | 'list' } = $props();
   let items = $state<FeedItem[]>([]);
@@ -24,6 +27,7 @@
       myId = await me();
       if (tab === 'feed') {
         items = await feed();
+        void loadPictures(items.map((i) => i.user_id));
         comments = await commentsFor(
           items.flatMap((i) => i.week_item_id ?? []),
           items.filter((i) => i.kind === 'achievement').map((i) => i.id),
@@ -35,6 +39,20 @@
     loaded = true;
   });
 
+  /** One card per person per day, most recent first. */
+  const days = $derived.by(() => {
+    const out: { key: string; user_id: string; name: string; at: string; items: FeedItem[] }[] = [];
+    for (const it of items) {
+      const key = `${it.user_id}/${dayOf(it.at)}`;
+      const card = out.find((c) => c.key === key);
+      if (card) card.items.push(it);
+      else out.push({ key, user_id: it.user_id, name: it.display_name || 'Climber', at: it.at, items: [it] });
+    }
+    return out;
+  });
+  /** The exercise whose details and comments are open. */
+  let open = $state('');
+  const idOf = (it: FeedItem) => it.week_item_id ?? it.id;
 </script>
 
 <Nav current="friends" />
@@ -52,29 +70,29 @@
 {:else if tab === 'stokes'}
   <StokeList />
 {:else}
-  {#each items as it (it.kind + it.id)}
+  {#each days as d (d.key)}
     <div class="card">
-      <div class="item">
-        <ExerciseIcon of={it} trophy={it.kind === 'achievement'} />
-        <div class="text">
-          <strong>{it.title}</strong>
-          <span class="muted">
-            <button class="link who" onclick={() => (location.hash = `/person/${it.user_id}`)}>{it.display_name || 'Climber'}</button>
-            · {when(it.at)}
-          </span>
-        </div>
-        <div class="right">
-          {#if it.kind === 'achievement'}
-            <strong>{it.grade}</strong><span class="muted">{it.style}</span>
-          {:else}
-            <span>{it.type ? formatTarget(it.type, { ...it.target, ...it.actual }) : ''}</span>
-            {#if it.rpe}<span class="muted">RPE {it.rpe}</span>{/if}
-          {/if}
-        </div>
-      </div>
-      {#if it.note}<div class="muted">“{it.note}”</div>{/if}
-      <Comments target={it.week_item_id ? { week_item_id: it.week_item_id } : { achievement_id: it.id }} ownerId={it.user_id} {myId}
-        bind:comments={comments[it.week_item_id ?? it.id]} />
+      <button class="who" onclick={() => (location.hash = `/person/${d.user_id}`)}>
+        <Avatar id={d.user_id} size={48} />
+        <span><strong>{d.name}</strong><span class="muted">{when(d.at)}</span></span>
+      </button>
+      {#each d.items as it (it.kind + it.id)}
+        {@const n = comments[idOf(it)]?.length ?? 0}
+        <button class="ex" class:open={open === it.kind + it.id} aria-expanded={open === it.kind + it.id}
+          onclick={() => (open = open === it.kind + it.id ? '' : it.kind + it.id)}>
+          <ExerciseIcon of={it} trophy={it.kind === 'achievement'} size={30} />
+          <span class="name">{it.kind === 'achievement' ? `Sent ${it.title}` : it.title}</span>
+          {#if n}<span class="muted count" aria-label={`${n} comment${n > 1 ? 's' : ''}`}>💬 {n}</span>{/if}
+        </button>
+        {#if open === it.kind + it.id}
+          <div class="detail">
+            <span>{it.kind === 'achievement' ? `${it.grade} · ${it.style}` : it.type ? formatTarget(it.type, { ...it.target, ...it.actual }) : ''}{#if it.rpe}<span class="muted"> · RPE {it.rpe}</span>{/if}</span>
+            {#if it.note}<div class="muted">“{it.note}”</div>{/if}
+            <Comments target={it.week_item_id ? { week_item_id: it.week_item_id } : { achievement_id: it.id }} ownerId={it.user_id} {myId}
+              bind:comments={comments[idOf(it)]} />
+          </div>
+        {/if}
+      {/each}
     </div>
   {:else}
     {#if !error}<p class="muted">Nothing in your feed yet. What your friends log shows up here.</p><button onclick={() => (location.hash = '/friends/list')}>Find friends</button>{/if}
@@ -86,9 +104,11 @@
   .tabs button { flex: 1; background: none; color: var(--muted); padding: 8px 2px; font-size: 14px; white-space: nowrap; }
   .tabs button.on { background: #fff; color: var(--text); box-shadow: var(--shadow); }
   .badge { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 5px; border-radius: 10px; background: #c62f2f; color: #fff; font-size: 12px; line-height: 20px; }
-  .item { display: flex; gap: 12px; align-items: center; }
-  .text { flex: 1; min-width: 0; }
-  .text strong, .right strong { display: block; font-weight: 500; }
-  .right { text-align: right; display: flex; flex-direction: column; font-size: 14px; max-width: 45%; }
-  .who { color: var(--text); padding: 0; font-size: 13px; }
+  .who { display: flex; gap: 12px; align-items: center; width: 100%; background: none; padding: 0 0 6px; color: var(--text); text-align: left; }
+  .who strong { display: block; font-size: 17px; }
+  .who .muted { font-size: 13px; font-weight: 400; }
+  .ex { display: flex; gap: 10px; align-items: center; width: 100%; background: none; padding: 5px 0; color: var(--text); text-align: left; font-weight: 400; font-size: 14px; }
+  .ex .name { flex: 1; min-width: 0; }
+  .count { font-size: 12px; }
+  .detail { padding: 0 0 6px 40px; font-size: 14px; }
 </style>

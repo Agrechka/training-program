@@ -7,6 +7,7 @@ import { dayOf } from './dates.ts';
 import { saveFile } from './file.ts';
 import { BUCKET } from './library.ts';
 import { SHOTS } from './reports.ts';
+import { PHOTOS } from './pictures.svelte.ts';
 import { formatTarget, readValues } from './values.ts';
 
 /** All my photos in one place, also any whose exercise is gone. */
@@ -49,13 +50,14 @@ function logSheets(d: Record<string, Row[]>): Sheet<Blob>[] {
   ];
 }
 
-/** One zip: the training log as Excel, my photos and screenshots, and everything the app stores as data.json. */
+/** One zip: the training log as Excel, my photos, screenshots and profile picture, and everything the app stores as data.json. */
 export async function downloadMyData() {
   if ((await outbox.flush()) > 0) throw new Error('Some logs haven’t synced yet. Try again when you’re online.');
   const [{ zipSync, strToU8 }, { default: write }, { data, error }, paths] = await Promise.all([
     import('fflate'), import('write-excel-file/browser'), supabase.rpc('my_data'), photos(),
   ]);
   const shots = await photos(SHOTS);
+  const mine = await photos(PHOTOS);
   if (error) throw error;
   const bytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
   const files: Record<string, Uint8Array> = {
@@ -72,12 +74,17 @@ export async function downloadMyData() {
     if (e) throw e;
     files[`screenshots of reported problems/${path.split('/')[1]}`] = await bytes(shot);
   }
+  for (const path of mine) {
+    const { data: pic, error: e } = await supabase.storage.from(PHOTOS).download(path);
+    if (e) throw e;
+    files[`my profile picture.jpg`] = await bytes(pic);
+  }
   saveFile(new Blob([zipSync(files, { level: 6 }) as BlobPart], { type: 'application/zip' }), `GetStrong data ${dayOf(new Date())}.zip`);
 }
 
 /** For good: photos, then everything else, then what this phone remembers. */
 export async function deleteMyAccount() {
-  for (const bucket of [BUCKET, SHOTS]) {
+  for (const bucket of [BUCKET, SHOTS, PHOTOS]) {
     const paths = await photos(bucket);
     for (let i = 0; i < paths.length; i += 100) {
       const { error } = await supabase.storage.from(bucket).remove(paths.slice(i, i + 100));

@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test';
+import { befriend, signUp, signUpWithBlock, sql } from './helpers.ts';
+
+test('pick a character or a photo, and friends see it in the Feed', async ({ browser }) => {
+  const t = Date.now();
+  const email = `pic+${t}@example.com`, friend = `picfriend+${t}@example.com`;
+  const page = await (await browser.newContext()).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUpWithBlock(page, email, 'Picture goal');
+  const uid = sql(`select id from auth.users where email = '${email}'`);
+  sql(`update public.profiles set display_name = 'Pic ${t}' where id = '${uid}'`);
+  const photos = () => sql(`select count(*) from storage.objects where bucket_id = 'profile-photos' and name like '${uid}/%'`);
+
+  // A character, as a bald man.
+  await page.goto('/#/profile');
+  await page.getByRole('button', { name: 'Change my picture' }).click();
+  await page.getByRole('button', { name: 'Man', exact: true }).click();
+  await page.getByRole('button', { name: /Pro Climber/ }).click();
+  await expect(page.getByText('Red Bull cap on')).toBeVisible();
+  await page.getByRole('button', { name: 'Bald' }).click();
+  await page.screenshot({ path: 'test-results/p-picker.png', fullPage: true });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/#\/profile$/);
+  expect(JSON.parse(sql(`select avatar from public.profiles where id = '${uid}'`))).toMatchObject({ theme: 'elite', who: 'm', hair: 'bald' });
+
+  // Then my own photo, which replaces it; then a character again, which deletes the photo.
+  await page.getByRole('button', { name: 'Change my picture' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await expect(page).toHaveURL(/#\/profile$/);
+  expect(photos()).toBe('1');
+  await page.reload();
+  await expect(page.locator('.me img')).toBeVisible();
+  await page.getByRole('button', { name: 'Change my picture' }).click();
+  await page.getByRole('button', { name: /Gumby/ }).click();
+  // A tap on the character's line under the picture writes my own mantra in its place.
+  await page.getByRole('button', { name: 'Write my mantra' }).click();
+  await expect(page.getByLabel('My mantra', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('My mantra', { exact: true })).toHaveAttribute('placeholder', /Falls off the warm-up/);
+  await page.getByLabel('My mantra', { exact: true }).fill('  Crimp   hard, rest harder  ');
+  await page.screenshot({ path: 'test-results/p-mantra-writing.png' });
+  await page.getByLabel('My mantra', { exact: true }).press('Enter');
+  await expect(page.getByLabel('My mantra', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Write my mantra' })).toContainText('Crimp hard, rest harder');
+  await page.screenshot({ path: 'test-results/p-mantra.png' });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/#\/profile$/);
+  expect(photos()).toBe('0');
+  expect(sql(`select coalesce(photo_path, 'none') || ' ' || (avatar->>'theme') || ' ' || mantra from public.profiles where id = '${uid}'`)).toBe('none gumby Crimp hard, rest harder');
+
+  // A friend sees one card for the day, with the picture and the name first.
+  await page.goto('/');
+  await page.locator('.card', { hasText: 'Max hangs' }).first().locator('button.body').click();
+  await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
+  await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+  const other = await (await browser.newContext()).newPage();
+  await signUp(other, friend);
+  befriend(email, friend);
+  await other.goto('/#/friends');
+  const card = other.locator('.card', { hasText: `Pic ${t}` });
+  await expect(card.locator('.who svg')).toBeVisible();
+  await card.getByRole('button', { name: /Max hangs/ }).click();
+  await expect(card.getByText(/RPE 7/)).toBeVisible();
+  await other.screenshot({ path: 'test-results/p-feed.png' });
+
+  // On their page, a tap on the picture shows it full screen, with the mantra in place of the character's line.
+  await card.locator('.who').click();
+  await other.getByRole('button', { name: `See Pic ${t}’s picture` }).click();
+  const full = other.getByRole('dialog', { name: `Pic ${t}` });
+  await expect(full.getByText('The Gumby')).toBeVisible();
+  await expect(full.getByText('Crimp hard, rest harder')).toBeVisible();
+  await expect(full.getByText(/Falls off the warm-up/)).toHaveCount(0);
+  await other.screenshot({ path: 'test-results/p-full.png' });
+  await full.getByRole('button', { name: 'Close' }).click();
+  await expect(full).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

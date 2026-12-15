@@ -3,7 +3,8 @@
   import { myPeople, founderRequest, searchPeople, type Person, type Relation } from '../lib/friends.svelte.ts';
   import { myProfile } from '../lib/social.ts';
   import FriendButtons from './FriendButtons.svelte';
-  import Icon from './Icon.svelte';
+  import Avatar from './Avatar.svelte';
+  import { loadPictures } from '../lib/pictures.svelte.ts';
 
   let mine = $state<Person[] | null>(null);
   let nameless = $state(false);
@@ -18,6 +19,7 @@
       const people = await myPeople();
       maker = people.some((p) => p.relation === 'asks_me') ? await founderRequest() : null;
       mine = people;
+      void loadPictures(people.map((p) => p.id));
       error = '';
     } catch (e) {
       error = (e as Error).message;
@@ -34,7 +36,7 @@
     if (n !== run) return;
     try {
       const r = await searchPeople(q);
-      if (n === run) found = r;
+      if (n === run) { found = r; void loadPictures(r.map((p) => p.id)); }
     } catch (e) {
       if (n === run) error = (e as Error).message;
     }
@@ -45,8 +47,8 @@
 
 {#snippet row(p: Person)}
   <div class="card person">
-    {#if p.relation === 'blocked'}<span class="who"><Icon name="user" /><span>{p.name}</span></span>
-    {:else}<button class="who" onclick={() => (location.hash = `/person/${p.id}`)}><Icon name="user" /><span>{p.name}</span></button>{/if}
+    {#if p.relation === 'blocked'}<span class="who"><Avatar id={p.id} size={40} /><span>{p.name}</span></span>
+    {:else}<button class="who" onclick={() => (location.hash = `/person/${p.id}`)}><Avatar id={p.id} size={40} /><span>{p.name}</span></button>{/if}
     {#if p.relation !== 'friend' || found}<FriendButtons person={p} onchange={changed} />{/if}
   </div>
 {/snippet}

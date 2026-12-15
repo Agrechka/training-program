@@ -9,6 +9,8 @@
   import Comments from './Comments.svelte';
   import Danger from './Danger.svelte';
   import FriendButtons from './FriendButtons.svelte';
+  import Avatar from './Avatar.svelte';
+  import { loadPictures } from '../lib/pictures.svelte.ts';
   import { act, person, type Person } from '../lib/friends.svelte.ts';
 
   let { id }: { id: string } = $props();
@@ -25,6 +27,7 @@
     error = '';
     try {
       myId = await me();
+      void loadPictures([id]);
       const p = await person(id);
       who = p;
       hidden = !p?.visible;
@@ -40,7 +43,7 @@
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
 {#if who}
-  <div class="spread"><h1>{who.name}</h1><FriendButtons person={who} onchange={load} /></div>
+  <div class="spread"><div class="head"><Avatar {id} size={64} zoom name={who.name} /><h1>{who.name}</h1></div><FriendButtons person={who} onchange={load} /></div>
 {/if}
 {#if hidden}
   <p class="muted">{!who ? 'This profile isn’t available.' : who.relation === 'blocked' ? 'You blocked this person. You don’t see each other’s profiles, activity or comments.'
@@ -92,3 +95,8 @@
   ]} />
 {/if}
 {#if error}<p class="error">{error}</p>{/if}
+
+<style>
+  .head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .head h1 { margin: 0; overflow-wrap: anywhere; }
+</style>

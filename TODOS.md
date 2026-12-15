@@ -4,7 +4,7 @@ Last updated: 2026-12-15
 
 ## Where it stands
 
-**Live, invite-only.** Training programs with blocks, ready-made plans for each phase and climbing style, weekly planning by day, logging (also offline), next-week suggestions, LogBook, achievements, exercise library with photos, friends, a Feed of what they log, fist bumps and comments with a place for the ones you got (Stokes), reporting a problem in the app, blocking, public or private profiles, Excel export, data download, account deletion.
+**Live, invite-only.** Training programs with blocks, ready-made plans for each phase and climbing style, weekly planning by day, logging (also offline), next-week suggestions, LogBook, achievements, exercise library with photos, friends, profile pictures (a drawn character or an own photo), a Feed with one card per person per day, fist bumps and comments with a place for the ones you got (Stokes), reporting a problem in the app, blocking, public or private profiles, Excel export, data download, account deletion.
 
 **Ready for:** invited friends. **Not ready for:** the public. See below.
 
@@ -42,6 +42,16 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - ✅ "Support GetStrong" in Profile opens the owner's Ko-fi page (`DONATE_URL` in `app/src/lib/contact.ts`; empty hides it).
 - Keep it a gift: nothing in the app is unlocked by it, otherwise it becomes a sale with other rules.
 - **Owner:** check what donors see about you on Ko-fi, and how donations are taxed.
+
+## Profile pictures (2026-12-15)
+- ✅ Profile → tap the picture → `#/picture`: "Use my own photo", Woman/Man, 15 drawn characters (5 rows of 3), then skin, hair colour, and hairstyle (women) or beard and bald (men). Hats, glasses and clothes come with the character. Drawings are our own, in `app/src/lib/avatar-art.ts`; the sketch page they came from was a scratch file.
+- ✅ A mantra (`profiles.mantra`, 100 characters at most), written by tapping the line under the picture on the same screen: shown under the picture and full screen, in place of the character's line. Seen, like the photo, only by whoever can see the profile.
+- ✅ Before choosing, everyone gets a character picked from their account id: always the same, chosen at random.
+- ✅ Stored in `profiles.avatar` (the look) and `profiles.photo_path`. Photos: a 320 px square JPEG in the private `profile-photos` bucket, in "Download my data", deleted with the account. A new photo or a character deletes the old photo.
+- ✅ Who sees what (`pictures()`): the character is seen by everyone, like the name, so friend requests and search show it; the photo only by whoever can see the profile; nothing between people who blocked each other.
+- ✅ Shown in the Feed, friend requests, friends, search, and at the top of a friend's page, where a tap shows it full screen with the character's line.
+- ✅ Feed: one card per person per day, picture and name first, exercises as small rows. A tap on a row shows the result, note, fist bump and comments.
+- Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 
 ## Next features
 - **Time of an exercise someone made:** counts as 1 min in the weekly plan, unless they typed minutes. Later an AI estimates it when the exercise is created (`coach-core/src/duration.ts`).
