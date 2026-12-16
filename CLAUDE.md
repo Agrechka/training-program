@@ -36,7 +36,7 @@ The owner is not a programmer. Explain in plain words, say what was and wasn't t
 | Invitations sent by `/invitefriend` | table `allowed_emails`, server function `supabase/functions/send-invite` (only the server key may call it) |
 | Report a problem / Reported problems (only the founder) | table `problem_reports`, bucket `report-screenshots`, `app/src/lib/reports.ts` |
 | Profile picture: a drawn character or an own photo | `profiles.avatar`, `profiles.photo_path`, bucket `profile-photos`, function `pictures()`, `app/src/lib/avatar.ts` |
-| Line of the day under "Welcome back" | `app/src/lib/quotes.json` (500 lines), `app/src/lib/quote.ts`; written and judged by `.claude/agents/motivational-writer.md` and `motivational-judge.md` |
+| Line of the day under "Welcome back" | `app/src/lib/quotes.json` (373 lines), `app/src/lib/quote.ts`; written and judged by `.claude/agents/motivational-writer.md`, `motivational-judge.md` and `motivational-clarity-judge.md` |
 | The account that sends every new person a friend request | table `founder` (set by hand, see `supabase/README.md`) |
 
 **Exercises:** recommended ones (`catalog.ts`, the GetStrong tab) are the same for everyone and can't be edited. "My exercises" holds what someone made or copied, and the recommended ones they chose to keep (`saved`). Blocks also create rows in `exercise_library`; `inMyList()` leaves those out. Community shows what friends and public climbers made, without the recommended ones.
