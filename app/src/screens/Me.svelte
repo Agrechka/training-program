@@ -30,6 +30,7 @@
   .hi { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
   .hi strong { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nudge { font-size: 13px; color: var(--muted); }
-  .me:has(+ .quote) { margin-bottom: 4px; }
-  .quote { margin: 0 0 14px; font-size: 14px; line-height: 1.4; font-style: italic; color: var(--muted); }
+  .me:has(+ .quote) { margin-bottom: 16px; }
+  .quote { margin: 0 0 20px; padding: 0 18px; text-align: center; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--text); }
+  .quote::before { content: '\201C'; display: block; margin-bottom: -2px; font: 700 40px/0.9 Georgia, serif; color: var(--gold); }
 </style>
