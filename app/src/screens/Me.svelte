@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Top of the home page: my picture, name and mantra. A tap opens Profile; without a name, it asks for one.
+  // Top of the home page: my picture, name and mantra. A tap on the picture shows it big; changes are made in Profile.
   import { onMount } from 'svelte';
   import { myProfile } from '../lib/social.ts';
   import { loadPictures } from '../lib/pictures.svelte.ts';
@@ -14,16 +14,16 @@
 </script>
 
 {#if id}
-  <button class="me" onclick={() => (location.hash = '/profile')}>
-    <Avatar {id} size={56} />
-    <span class="who"><strong>{name ?? 'Climber'}</strong>
-      {#if name}<Mantra {id} lines={2} />{:else}<span class="nudge">Add your name ›</span>{/if}</span>
-  </button>
+  <div class="me">
+    <Avatar {id} size={56} zoom name={name ?? 'Climber'} />
+    <div class="who"><strong>{name ?? 'Climber'}</strong>
+      {#if name}<Mantra {id} lines={2} />{:else}<span class="nudge">Add your name in Profile</span>{/if}</div>
+  </div>
 {/if}
 
 <style>
-  .me { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 0; background: none; text-align: left; color: var(--text); }
+  .me { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; color: var(--text); }
   .who { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; flex: 1; font-weight: 400; }
   .who strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nudge { font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+  .nudge { font-size: 13px; color: var(--muted); }
 </style>

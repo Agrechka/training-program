@@ -28,12 +28,14 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   expect(sql(`select display_name from public.profiles where id = (select id from auth.users where email = '${email}')`)).toBe(email.split('@')[0]);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible(); // not asked again
-  // The home page shows who I am, with my character's line; a tap opens Profile.
-  await expect(page.locator('.me strong')).toHaveText(email.split('@')[0]);
+  // The home page shows who I am, with my character's line; a tap on the picture shows it big.
+  const myName = email.split('@')[0];
+  await expect(page.locator('.me strong')).toHaveText(myName);
   await expect(page.locator('.me .line')).not.toBeEmpty();
-  await page.locator('.me').click();
-  await expect(page).toHaveURL(/#\/profile$/);
-  await page.goto('/');
+  await page.getByRole('button', { name: `See ${myName}’s picture` }).click();
+  await expect(page.getByRole('dialog', { name: myName })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page).not.toHaveURL(/profile/);
   await startFixedBlock(page, email, 'Send my 7C project');
   await expect(page.getByText('Goal: Send my 7C project')).toBeVisible();
   await expect(page.getByText('Week 1 of 5')).toBeVisible();
