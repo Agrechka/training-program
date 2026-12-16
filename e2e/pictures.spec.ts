@@ -75,9 +75,8 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
 
   // A friend sees one card for the day, with the picture and the name first.
   await page.goto('/');
-  // Home starts with my picture, name and mantra; a tap opens Profile.
-  await expect(page.locator('.me')).toContainText(`Pic ${t}`);
-  await expect(page.locator('.me')).toContainText('Send it, then rest');
+  // Home welcomes me by name, with my picture; the mantra is in the full-screen view.
+  await expect(page.locator('.me')).toContainText(`Welcome back, Pic ${t}`);
   await page.screenshot({ path: 'test-results/p-home.png' });
   await page.locator('.card', { hasText: 'Max hangs' }).first().locator('button.body').click();
   await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
