@@ -8,6 +8,8 @@
   import DeleteAchievement from './DeleteAchievement.svelte';
   import Nav from './Nav.svelte';
   import Avatar from './Avatar.svelte';
+  import Mantra from './Mantra.svelte';
+  import Icon from './Icon.svelte';
   import { loadPictures } from '../lib/pictures.svelte.ts';
 
   let profile = $state<Profile | null>(null);
@@ -93,8 +95,11 @@
 <Nav current="profile" />
 <h1>Profile</h1>
 {#if profile}
-  <button class="me" onclick={() => (location.hash = '/picture')} aria-label="Change my picture">
-    <Avatar id={profile.id} size={84} /><span class="link">Change picture</span></button>
+  <div class="me">
+    <button class="pic" onclick={() => (location.hash = '/picture')} aria-label="Change my picture">
+      <Avatar id={profile.id} size={84} /><span class="pen"><Icon name="pencil" size={15} /></span></button>
+    <div class="words"><Mantra id={profile.id} edit /></div>
+  </div>
   <label for="name">My name</label>
   <input id="name" bind:value={name} maxlength="40" autocomplete="off" enterkeyhint="done" oninput={typing} onchange={saveName}
     onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
@@ -133,7 +138,10 @@
 {#if error}<p class="error">{error}</p>{/if}
 
 <style>
-  .me { display: flex; align-items: center; gap: 14px; background: none; padding: 0; margin-bottom: 8px; color: var(--text); }
+  .me { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+  .pic { position: relative; flex: none; background: none; padding: 0; min-height: 0; line-height: 0; }
+  .pen { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow); color: var(--text); }
+  .words { flex: 1; min-width: 0; }
   .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
   .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .choice button { display: grid; gap: 2px; padding: 14px; text-align: left; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; }

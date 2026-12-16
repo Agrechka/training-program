@@ -10,6 +10,7 @@
   import Danger from './Danger.svelte';
   import FriendButtons from './FriendButtons.svelte';
   import Avatar from './Avatar.svelte';
+  import Mantra from './Mantra.svelte';
   import { loadPictures } from '../lib/pictures.svelte.ts';
   import { act, person, type Person } from '../lib/friends.svelte.ts';
 
@@ -43,7 +44,7 @@
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
 {#if who}
-  <div class="spread"><div class="head"><Avatar {id} size={64} zoom name={who.name} /><h1>{who.name}</h1></div><FriendButtons person={who} onchange={load} /></div>
+  <div class="spread"><div class="head"><Avatar {id} size={64} zoom name={who.name} /><div class="who"><h1>{who.name}</h1><Mantra {id} lines={3} /></div></div><FriendButtons person={who} onchange={load} /></div>
 {/if}
 {#if hidden}
   <p class="muted">{!who ? 'This profile isn’t available.' : who.relation === 'blocked' ? 'You blocked this person. You don’t see each other’s profiles, activity or comments.'
@@ -99,4 +100,5 @@
 <style>
   .head { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .head h1 { margin: 0; overflow-wrap: anywhere; }
+  .who { min-width: 0; }
 </style>

@@ -65,9 +65,20 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
   await expect(page).toHaveURL(/#\/profile$/);
   expect(photos()).toBe('0');
   expect(sql(`select coalesce(photo_path, 'none') || ' ' || (avatar->>'theme') || ' ' || mantra from public.profiles where id = '${uid}'`)).toBe('none gumby Crimp hard, rest harder');
+  // The mantra can also be changed right on Profile, by tapping it.
+  await page.getByRole('button', { name: 'Write my mantra' }).click();
+  await page.getByLabel('My mantra', { exact: true }).fill('Send it, then rest');
+  await page.getByLabel('My mantra', { exact: true }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Write my mantra' })).toContainText('Send it, then rest');
+  await expect.poll(() => sql(`select mantra from public.profiles where id = '${uid}'`)).toBe('Send it, then rest');
+  await page.screenshot({ path: 'test-results/p-profile.png' });
 
   // A friend sees one card for the day, with the picture and the name first.
   await page.goto('/');
+  // Home starts with my picture, name and mantra; a tap opens Profile.
+  await expect(page.locator('.me')).toContainText(`Pic ${t}`);
+  await expect(page.locator('.me')).toContainText('Send it, then rest');
+  await page.screenshot({ path: 'test-results/p-home.png' });
   await page.locator('.card', { hasText: 'Max hangs' }).first().locator('button.body').click();
   await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
@@ -83,13 +94,23 @@ test('pick a character or a photo, and friends see it in the Feed', async ({ bro
 
   // On their page, a tap on the picture shows it full screen, with the mantra in place of the character's line.
   await card.locator('.who').click();
+  await expect(other.locator('.head')).toContainText('Send it, then rest'); // their mantra under their name
+  await other.screenshot({ path: 'test-results/p-person.png' });
   await other.getByRole('button', { name: `See Pic ${t}’s picture` }).click();
   const full = other.getByRole('dialog', { name: `Pic ${t}` });
   await expect(full.getByText('The Gumby')).toBeVisible();
-  await expect(full.getByText('Crimp hard, rest harder')).toBeVisible();
+  await expect(full.getByText('Send it, then rest')).toBeVisible();
   await expect(full.getByText(/Falls off the warm-up/)).toHaveCount(0);
   await other.screenshot({ path: 'test-results/p-full.png' });
   await full.getByRole('button', { name: 'Close' }).click();
   await expect(full).toHaveCount(0);
+
+  // Another character brings its own line back in place of my mantra.
+  await page.goto('/#/picture');
+  await page.getByRole('button', { name: /Van Bum/ }).click();
+  await expect(page.getByRole('button', { name: 'Write my mantra' })).not.toContainText('Send it');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page).toHaveURL(/#\/profile$/);
+  expect(sql(`select coalesce(mantra, 'none') from public.profiles where id = '${uid}'`)).toBe('none');
   expect(errors).toEqual([]);
 });

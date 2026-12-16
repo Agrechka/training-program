@@ -38,6 +38,7 @@
       hair: who === 'w' ? mine.hairW ?? p.hair : mine.bald ? 'bald' : p.hair,
       beard: who === 'm' ? mine.beard ?? p.beard : 'none' };
   }
+  // A new character brings its own line back (mantra emptied); a different look or woman/man keeps mine.
   const choose = (theme: string, who: 'w' | 'm') => { look = lookFor(theme, who); photo = null; };
   function set(p: typeof mine) {
     if (!look) return;
@@ -122,7 +123,7 @@
 
   <div class="grid">
     {#each CHARACTERS as t (t)}
-      <button class:on={!photo && look.theme === t} aria-pressed={!photo && look.theme === t} onclick={() => choose(t, look!.who)}>
+      <button class:on={!photo && look.theme === t} aria-pressed={!photo && look.theme === t} onclick={() => { if (photo || look!.theme !== t) mantra = ''; choose(t, look!.who); }}>
         <Avatar look={lookFor(t, look.who)} size={72} />
         <small>{nameOf(t, look.who).replace(/^The /, '')}</small>
       </button>
