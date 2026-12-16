@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { createProgram, finishDeload, latestCode, MAIL, signUp, signUpWithBlock, sql, startFixedBlock } from './helpers.ts';
 
@@ -31,6 +32,9 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   // The home page welcomes me, with my picture on the right; a tap shows it big.
   const myName = email.split('@')[0];
   await expect(page.locator('.me strong')).toHaveText(`Welcome back, ${myName}`);
+  // The line of the day sits under it, taken from the list in the app.
+  const lines: string[] = JSON.parse(readFileSync('app/src/lib/quotes.json', 'utf8'));
+  expect(lines).toContain((await page.locator('.me + .quote').textContent())?.trim());
   await page.getByRole('button', { name: `See ${myName}’s picture` }).click();
   await expect(page.getByRole('dialog', { name: myName })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
