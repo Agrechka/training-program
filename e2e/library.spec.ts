@@ -36,7 +36,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   // And creates one that isn't in a block; icon and focus are optional.
   await alice.getByRole('button', { name: 'Exercises' }).click();
   await alice.getByRole('button', { name: '+ New exercise' }).click();
-  await alice.getByLabel('Name').fill(`Dragon flag ${t}`);
+  await alice.getByLabel('Name', { exact: true }).fill(`Dragon flag ${t}`);
   await alice.getByLabel('Description').fill('Slow on the way down');
   await alice.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await alice.screenshot() });
   await alice.getByRole('button', { name: 'Save', exact: true }).click();
@@ -145,10 +145,10 @@ test('my exercises start empty, and recommended ones are kept or turned into my 
   // My own version needs its own name.
   await pulls.getByRole('button', { name: 'Make my own version' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('My weighted pull-ups');
-  await page.getByLabel('Name').fill('weighted Pull-ups');
+  await page.getByLabel('Name', { exact: true }).fill('weighted Pull-ups');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('is already a GetStrong exercise')).toBeVisible();
-  await page.getByLabel('Name').fill('Asymmetric pull-ups');
+  await page.getByLabel('Name', { exact: true }).fill('Asymmetric pull-ups');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Made by me' })).toBeVisible();
   await page.screenshot({ path: 'test-results/x-mine.png' });

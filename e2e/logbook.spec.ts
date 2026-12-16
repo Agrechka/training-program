@@ -33,7 +33,7 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await card('Running').getByRole('button', { name: 'RPE 6', exact: true }).click();
   await synced();
   await page.getByRole('button', { name: 'Add achievement' }).click();
-  await page.getByLabel('Name').fill('The Mandala');
+  await page.getByLabel('Name', { exact: true }).fill('The Mandala');
   await page.getByLabel('Grade').fill('7C');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Week 1 of 5')).toBeVisible();

@@ -194,7 +194,7 @@ test('an exercise I made can be swapped in and out of a block', async ({ page })
   await signUp(page, `swap+${Date.now()}@example.com`);
   await page.getByRole('button', { name: 'Exercises' }).click();
   await page.getByRole('button', { name: '+ New exercise' }).click();
-  await page.getByLabel('Name').fill('Shrimp squats');
+  await page.getByLabel('Name', { exact: true }).fill('Shrimp squats');
   await page.getByRole('button', { name: 'Legs', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.card', { hasText: 'Shrimp squats' })).toBeVisible();

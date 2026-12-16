@@ -9,6 +9,7 @@
   import CycleCard from './CycleCard.svelte';
   import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
+  import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
   import { minutesOf, weekTime } from '../lib/time.ts';
   import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
@@ -62,7 +63,7 @@
   const today = (new Date().getDay() + 6) % 7 + 1; // 1 = Monday
 </script>
 
-{#if !planning}<Nav current="week" />{/if}
+{#if !planning}<Nav current="week" /><Me />{/if}
 {#if loaded && !week}<Welcome />{/if}
 {#if !loaded}
   <p class="muted">Loading…</p>

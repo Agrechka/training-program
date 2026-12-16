@@ -4,7 +4,8 @@ import { defaultLook, readLook, type Look } from './avatar.ts';
 export const PHOTOS = 'profile-photos';
 
 /** mantra: what they wrote under their picture; null shows the character's line. */
-export interface Picture { look: Look; photo: string | null; mantra: string | null }
+/** chosen: they picked a character or a photo themselves (not the random one they started with). */
+export interface Picture { look: Look; photo: string | null; mantra: string | null; chosen?: boolean }
 
 /** Pictures by person, filled in as screens ask for them. */
 export const pictures = $state<Record<string, Picture>>({});
@@ -24,7 +25,7 @@ export async function loadPictures(ids: string[]) {
     for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
   }
   for (const r of rows) {
-    pictures[r.id] = { look: readLook(r.avatar) ?? defaultLook(r.id), photo: (r.photo_path && urls.get(r.photo_path)) || null, mantra: r.mantra };
+    pictures[r.id] = { look: readLook(r.avatar) ?? defaultLook(r.id), photo: (r.photo_path && urls.get(r.photo_path)) || null, mantra: r.mantra, chosen: !!r.avatar || !!r.photo_path };
   }
 }
 
@@ -38,7 +39,7 @@ export async function saveLook(look: Look, mantra: string) {
   const { error } = await supabase.from('profiles').update({ avatar: look, photo_path: null, mantra: m }).eq('id', id);
   if (error) throw error;
   await removePhotos(id);
-  pictures[id] = { look, photo: null, mantra: m };
+  pictures[id] = { look, photo: null, mantra: m, chosen: true };
 }
 
 /** Only the mantra: for someone keeping their photo. */
@@ -83,7 +84,7 @@ export async function savePhoto(file: Blob) {
     throw e;
   }
   await removePhotos(id, path);
-  pictures[id] = { look: pictures[id]?.look ?? defaultLook(id), photo: URL.createObjectURL(image), mantra: pictures[id]?.mantra ?? null };
+  pictures[id] = { look: pictures[id]?.look ?? defaultLook(id), photo: URL.createObjectURL(image), mantra: pictures[id]?.mantra ?? null, chosen: true };
 }
 
 /** Best effort: a leftover file is harmless, and "Delete my account" removes it anyway. */

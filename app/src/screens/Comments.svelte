@@ -4,12 +4,15 @@
 
   import FistBump from './FistBump.svelte';
   import Icon from './Icon.svelte';
+  import Avatar from './Avatar.svelte';
+  import { loadPictures } from '../lib/pictures.svelte.ts';
 
   // comments may be undefined until the parent has loaded them.
   let { target, ownerId, myId, comments = $bindable(), names = false }: {
     target: Target; ownerId: string; myId: string; comments?: Comment[]; /** Say who gave a fist bump without a tap. */ names?: boolean;
   } = $props();
   const list = $derived(comments ?? []);
+  $effect(() => { void loadPictures([myId, ...list.map((c) => c.author_id)].filter(Boolean)); });
 
   /** Long conversations start with the latest ones. */
   const LAST = 3;
@@ -82,6 +85,8 @@
   {#if shown.length < list.length}<button class="link" onclick={() => (all = true)}>Show {list.length - shown.length} earlier</button>{/if}
   {#each shown as c (c.id)}
     <div class="c">
+      <Avatar id={c.author_id} size={26} />
+      <div class="text">
       {#if c.author_id === myId}<strong>{c.author_name}</strong>{:else}<button class="link by" onclick={() => (location.hash = `/person/${c.author_id}`)}>{c.author_name}</button>{/if} {c.body}
       {#if c.author_id === myId || ownerId === myId}
         <button class="link" onclick={() => (asking = asking === c.id ? '' : c.id)} aria-expanded={asking === c.id} aria-label="Delete comment">✕</button>
@@ -93,10 +98,12 @@
           <button class="link" onclick={() => (asking = '')}>Cancel</button>
         </div>
       {/if}
+      </div>
     </div>
   {/each}
   {#if open}
     <form bind:this={form} onsubmit={send} class="row">
+      {#if myId}<Avatar id={myId} size={26} />{/if}
       <input style="flex:1" maxlength="1000" placeholder="Write a comment" bind:value={body} bind:this={input} aria-label="Your comment" />
       <button class="primary" disabled={busy || !body.trim()}>Send</button>
     </form>
@@ -114,5 +121,7 @@
   .ask span { flex-basis: 100%; }
   .ask button { min-height: 40px; font-size: 14px; }
   .yes { padding: 6px 14px; background: var(--warn); color: #fff; }
-  .c { font-size: 14px; margin: 4px 0; }
+  .c { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; margin: 6px 0; }
+  .c .text { flex: 1; min-width: 0; padding-top: 3px; }
+  .row { align-items: center; }
 </style>

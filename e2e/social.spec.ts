@@ -18,7 +18,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await alice.locator('.card', { hasText: 'Max hangs' }).first().getByRole('button', { name: 'RPE 7', exact: true }).click();
   await expect(alice.getByText(/waiting to sync/)).toHaveCount(0);
   await alice.getByRole('button', { name: 'Add achievement' }).click();
-  await alice.getByLabel('Name').fill(`The Mandala ${t}`);
+  await alice.getByLabel('Name', { exact: true }).fill(`The Mandala ${t}`);
   await alice.getByLabel('Grade').fill('7C');
   await alice.getByRole('button', { name: 'Save' }).click();
   await expect(alice.getByText('Week 1 of 5')).toBeVisible();
@@ -132,6 +132,8 @@ test('friends see each other’s training and comment; only friends, even when p
   await mine.getByLabel('Your comment').fill(`I will ${t}`);
   await mine.getByRole('button', { name: 'Send' }).click();
   await expect(mine.getByLabel('2 comments')).toBeVisible();
+  // Each comment has its writer's picture beside it.
+  await expect(mine.locator('.comments .c .avatar')).toHaveCount(2);
   await alice.screenshot({ path: 'test-results/s-comments.png' });
   await bob.reload();
   await expect(bob.getByText(`I will ${t}`)).toBeVisible();

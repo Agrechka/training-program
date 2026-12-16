@@ -54,7 +54,7 @@ export async function startFixedBlock(page: Page, email: string, goal: string) {
 /** Through the screens: ends on the new block screen. */
 export async function createProgram(page: Page, climbing: 'Bouldering' | 'Sport climbing' | 'Mix', goal: string) {
   await page.getByRole('button', { name: 'Create a training program' }).click();
-  await page.getByLabel('Name').fill('Winter 2027');
+  await page.getByLabel('Name', { exact: true }).fill('Winter 2027');
   await page.getByLabel('Final goal').fill(goal);
   await page.getByRole('button', { name: climbing, exact: true }).click();
   await page.getByRole('button', { name: 'Create training program' }).click();

@@ -55,7 +55,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card('Wrist curl')).toContainText('Slow and full range');
   await page.getByRole('button', { name: 'Edit Wrist curl' }).click();
-  await page.getByLabel('Name').fill('Wrist curls');
+  await page.getByLabel('Name', { exact: true }).fill('Wrist curls');
   await expect(page.getByRole('group', { name: 'Colour' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Fingers', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
