@@ -1,7 +1,7 @@
 -- pgTAP: reported problems are seen only by the person and the founder, who alone answers.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice-r@example.com'),
   ('22222222-2222-2222-2222-222222222222', 'bob-r@example.com'),
@@ -58,6 +58,7 @@ select throws_ok($$ insert into public.messages (body, emailed_at) values ('x', 
 select lives_ok($$ insert into public.messages (body) select 'again ' || n from generate_series(1, 9) n $$, '10 messages a day are fine');
 select throws_like($$ insert into public.messages (body) values ('one more') $$, 'You sent 10 messages today%', 'the 11th waits for tomorrow');
 select pg_temp.as_user('33333333-3333-3333-3333-333333333333');
+select lives_ok($$ insert into public.messages (body) select 'test ' || n from generate_series(1, 12) n $$, 'the founder has no daily limit');
 select is((select count(*)::int from public.messages where user_id = '11111111-1111-1111-1111-111111111111'), 0, 'nobody else reads them, not even the founder: they''re in her inbox');
 
 select * from finish();
