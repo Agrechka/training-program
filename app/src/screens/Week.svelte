@@ -99,7 +99,7 @@
       {#if pace}<span class="now" style:left={`${pace.goal * 100}%`}></span>{/if}
     </div>
     {#if pace}<p class="day" style:left={`clamp(0px, calc(${pace.goal * 100}% - 56px), calc(100% - 112px))`}>Today: day {pace.day}{pace.day <= 7 ? ' of 7' : ''}</p>{/if}
-    {#if week.items.length}<p class="small">Done: {clock(minutes.done)} of {clock(minutes.total)} · {done} of {expected.length} exercises</p>{/if}
+    {#if week.items.length}<p class="small">Weekly completion: {clock(minutes.done)} / {clock(minutes.total)} · {expected.length - done} / {expected.length} exercises left</p>{/if}
   </section>
 
   {#if !planning}
@@ -160,7 +160,7 @@
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
-  .small { margin: 8px 0 0; font-size: 14px; color: #c9cbd3; white-space: nowrap; }
+  .small { margin: 8px 0 0; font-size: 14px; color: #c9cbd3; }
   .pace { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
   .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
   .dot.late { background: #ff9a9a; }

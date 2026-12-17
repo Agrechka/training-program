@@ -22,7 +22,7 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   page.on('pageerror', (e) => errors.push(e.message));
   await signUpWithBlock(page, email, 'Goal');
   const day = (name: string) => page.getByRole('group', { name, exact: true });
-  await expect(page.getByText('Done: 0:00 of 2:30 · 0 of 11 exercises')).toBeVisible(); // time and count, done of the week
+  await expect(page.getByText('Weekly completion: 0:00 / 2:30 · 11 / 11 exercises left')).toBeVisible(); // time and count, done of the week
   await page.screenshot({ path: 'test-results/t-home.png' });
   // Climbing, then what the block is for, then mobility and cardio.
   const order = await page.locator('.card strong').allInnerTexts();
@@ -105,7 +105,7 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   await expect(day('Any day').locator('.card')).toHaveCount(9);
   await expect(day('Monday').getByRole('heading')).toContainText('15 min');
   await expect(day('Thursday').getByRole('heading')).toContainText('10 min');
-  await expect(page.getByText('Done: 0:00 of 2:30 · 0 of 11 exercises')).toBeVisible(); // still there once planned
+  await expect(page.getByText('Weekly completion: 0:00 / 2:30 · 11 / 11 exercises left')).toBeVisible(); // still there once planned
   await day('Monday').locator('.card button.body').click();
   await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
   await expect(day('Monday').getByText('RPE 7')).toBeVisible();

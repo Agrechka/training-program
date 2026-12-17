@@ -41,13 +41,14 @@ export function paceOf({ items, logs, started, today = dayOf(new Date()), deload
   const by = (n: number) => (total * Math.min(7, n)) / 7;
   const late = Math.round((by(day - 1) - done) / 5) * 5; // before today: today isn't over
   const goal = by(day);
+  const close = total / 14; // half a day's share: closer than that is on schedule
   const all = open.every((i) => logs[i.id]?.done);
-  const state = all ? 'done' : deload ? 'easy' : day > 7 ? 'over' : late > 0 ? 'behind' : done > goal ? 'ahead' : 'on';
+  const state = all ? 'done' : deload ? 'easy' : day > 7 ? 'over' : late > close ? 'behind' : done > goal + close ? 'ahead' : 'on';
   return {
     day, done, total, goal: total ? goal / total : 1, state,
     text: {
-      done: done ? 'All done this week' : 'Nothing left this week', easy: 'An easy week: no rush', ahead: 'You’re ahead of this week’s targets',
-      on: 'You’re on track to meet your targets', behind: `Hurry up, you’re ${formatMinutes(late)} behind`,
+      done: done ? 'All done this week' : 'Nothing left this week', easy: 'An easy week: no rush', ahead: 'Ahead of schedule for this week’s objectives',
+      on: 'On schedule to meet this week’s objectives', behind: `Behind schedule by ${formatMinutes(late)}: pick up the pace`,
       over: 'The 7 days are over: finish the week when you’re ready',
     }[state],
   };

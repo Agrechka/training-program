@@ -16,13 +16,20 @@ describe('the pace of a week, in time', () => {
     expect(at(17, seven, first(3))).toMatchObject({ day: 4, state: 'on', done: 60, goal: 4 / 7 });
     expect(at(17, seven, first(4)).state).toBe('on');
     expect(at(17, seven, first(5)).state).toBe('ahead');
-    expect(at(17, seven, [0])).toMatchObject({ state: 'behind', text: 'Hurry up, you’re 40 min behind' });
+    expect(at(17, seven, [0])).toMatchObject({ state: 'behind', text: 'Behind schedule by 40 min: pick up the pace' });
+  });
+  it('close to the line, by half a day’s share or less, is on schedule', () => {
+    const fourteen = Array<number>(14).fill(10); // 140 min: 20 a day, 10 is close
+    expect(at(15, fourteen, first(1))).toMatchObject({ state: 'on', text: 'On schedule to meet this week’s objectives' });
+    expect(at(15, fourteen, []).state).toBe('behind');
+    expect(at(15, fourteen, first(5)).state).toBe('on');
+    expect(at(15, fourteen, first(6))).toMatchObject({ state: 'ahead', text: 'Ahead of schedule for this week’s objectives' });
   });
   it('a long exercise counts for more than a short one', () => {
     const week = [90, 10, 10, 10]; // 120 min: 3 days gone is about 51 min
     expect(at(17, week, [0]).state).toBe('ahead');
-    expect(at(17, week, [1, 2, 3])).toMatchObject({ state: 'behind', text: 'Hurry up, you’re 20 min behind' });
-    expect(at(20, [300, 10], [1]).text).toBe('Hurry up, you’re 4 h 15 behind');
+    expect(at(17, week, [1, 2, 3])).toMatchObject({ state: 'behind', text: 'Behind schedule by 20 min: pick up the pace' });
+    expect(at(20, [300, 10], [1]).text).toBe('Behind schedule by 4 h 15: pick up the pace');
   });
   it('a skipped one isn’t expected, and all done is all done', () => {
     expect(paceOf({ items: items([20, 120]), logs: logs([0], ['1']), started: '2026-12-14', today: '2026-12-19' })!.state).toBe('done');

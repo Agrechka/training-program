@@ -11,20 +11,20 @@ test('the home page says where I am in the week, and whether I keep up', async (
   const on = async (day: string) => { await page.clock.setFixedTime(new Date(`${day}T10:00`)); await page.reload(); await expect(card.getByText(/^Today: day/)).toBeVisible(); };
 
   await on('2026-12-14');
-  await expect(card).toContainText('You’re on track to meet your targets');
+  await expect(card).toContainText('On schedule to meet this week’s objectives');
   await expect(card).toContainText('Today: day 1 of 7');
   await card.screenshot({ path: 'test-results/pace-1.png' });
 
   await on('2026-12-17'); // Thursday, nothing done: 3 days of the week's time are gone
-  await expect(card).toContainText(/Hurry up, you’re (\d+ h )?\d+( min)? behind/);
+  await expect(card).toContainText(/Behind schedule by (\d+ h )?\d+( min)?: pick up the pace/);
   await expect(card.locator('progress')).not.toHaveClass(/met/); // yellow
-  await expect(card).toContainText(/^.*Done: 0:00 of \d+:\d\d · 0 of 11 exercises/s);
+  await expect(card).toContainText(/Weekly completion: 0:00 \/ \d+:\d\d · 11 \/ 11 exercises left/);
   await card.screenshot({ path: 'test-results/pace-behind.png' });
 
   // Doing them moves it on, at once.
   sql(`insert into public.logs (week_item_id, user_id, rpe) select w.id, p.user_id, 7 from public.week_items w join public.programs p on p.id = w.program_id join public.exercises e on e.id = w.exercise_id where p.id = ${P} and e.name <> 'Running'`);
   await on('2026-12-17');
-  await expect(card).toContainText('You’re ahead of this week’s targets');
+  await expect(card).toContainText('On schedule to meet this week’s objectives'); // 1:30 done, 1:26 due by tonight: close
   await expect(card.locator('progress')).toHaveClass(/met/); // green: today's share is done
   await card.screenshot({ path: 'test-results/pace-on.png' });
   const before = await card.locator('progress').getAttribute('value');
