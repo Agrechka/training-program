@@ -9,6 +9,7 @@
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import LastTime from './LastTime.svelte';
+  import { fitLine } from '../lib/fit-line.ts';
   import SetFields from './SetFields.svelte';
   import Comments from './Comments.svelte';
   import Icon from './Icon.svelte';
@@ -110,7 +111,7 @@
   </button>
   {#if !log && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
   </div>
-  {#if needsRpe}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises need an RPE</p>{/if}
+  {#if needsRpe}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises require an RPE</p>{/if}
 
   {#if open}
     <div class="edit">
@@ -126,7 +127,7 @@
           <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
         {/each}
       </div>
-      {#if rpe != null}<p class="means" aria-live="polite"><strong>{rpe}</strong> {rpeText(rpe, tracks, isSession, actual)}</p>{/if}
+      {#if rpe != null}{@const means = rpeText(rpe, tracks, isSession, actual)}<p class="means" aria-live="polite" use:fitLine={means} in:fade={{ duration: 150 }}>{means}</p>{/if}
       {#if last}<LastTime past={last} />{/if}
 
       {#if details}
@@ -183,7 +184,8 @@
   .chips.five { grid-template-columns: repeat(5, 1fr); }
   .chip { padding: 0; min-height: 44px; border-radius: 10px; font-size: 15px; }
   .chip.on { background: var(--text); color: #fff; }
-  .means { font-size: 14px; margin: 8px 0; }
+  /* What the tapped RPE means: one quiet line, shrunk to fit (fit-line.ts). */
+  .means { margin: 8px 0; padding: 7px 12px; border-radius: 10px; background: rgb(23 24 28 / 0.05); color: rgb(23 24 28 / 0.68); line-height: 1.3; overflow: hidden; }
   .skipped { opacity: 0.6; }
   .edit { margin-top: 12px; }
   .actions { margin-top: 12px; gap: 16px; }

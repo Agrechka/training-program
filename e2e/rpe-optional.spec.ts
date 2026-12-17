@@ -43,7 +43,7 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await pull.locator('button.body').click();
   await expect(pull.getByText('How hard was it?', { exact: true })).toBeVisible();
   // The circle says so, quietly, until a number is chosen.
-  const needs = pull.getByText('Adaptive exercises need an RPE');
+  const needs = pull.getByText('Adaptive exercises require an RPE');
   await expect(needs).toHaveCount(0);
   await pull.getByRole('button', { name: 'Mark Weighted pull-ups done' }).click();
   await expect(needs).toBeVisible();
