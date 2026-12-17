@@ -62,6 +62,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ Find a friend by name, or by their whole email address (2026-12-15, `search_people`): only an exact address finds someone, any case, and the address is never shown. Someone without a name yet shows as "A climber without a name yet".
 - ✅ Feed: one card per person per day, picture and name first, exercises as small rows. A tap on a row shows the result, note, fist bump and comments.
 - ✅ The type of an exercise someone makes (2026-12-17): the form asks "What do you log?" with four cards (sets and reps, time, hang, climbing session), none chosen in advance, and it can be corrected later. What was logged keeps its numbers; this week's other sessions switch (`decisions/2026-12-17-exercise-type-chosen-and-correctable.md`). Needs the migration `20261217110000`.
+- ✅ A skipped exercise has "Undo skip" in its card, instead of "Clear" (2026-12-17).
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 
 ## Next features

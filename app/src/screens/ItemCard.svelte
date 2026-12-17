@@ -66,7 +66,7 @@
   ].filter(Boolean).join(' · '));
 </script>
 
-<div class="card" class:skipped={log && !log.done}>
+<div class="card" class:skipped={log && !log.done && !open}>
   <button class="body" onclick={expand} aria-expanded={open}>
     <ExerciseIcon of={{ ...exercise, ...exercise.library }} />
     <span class="text">
@@ -121,8 +121,11 @@
       {/if}
       <div class="row actions">
         {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add note' : 'Numbers & note'}</button>{/if}
-        <button class="link" onclick={skip}>Skip</button>
-        {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
+        {#if log && !log.done}<button onclick={clear}>Undo skip</button>
+        {:else}
+          <button class="link" onclick={skip}>Skip</button>
+          {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
+        {/if}
         {#if exercise.library_id && !isRecommended(exercise)}
           <button class="link edit-ex" aria-label={`Edit ${exercise.name}`} title="Edit exercise"
             onclick={() => (location.hash = `/exercise/${exercise.library_id}`)}><Icon name="pencil" size={18} /></button>
