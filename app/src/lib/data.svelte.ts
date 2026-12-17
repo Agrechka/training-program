@@ -395,6 +395,8 @@ export interface NewExercise {
   id?: string;
   name: string; movement_key: string; type: ExType; discipline?: string | null; grip?: string | null;
   coach_enabled: boolean; sessions_per_week: number; target: Values;
+  /** In a running week: the exercise it was swapped for. Its sessions keep their days. */
+  replaces?: string;
 }
 /** Adds a block to the active training program. */
 export async function createProgram(p: { theme: Theme; weeks: number; start_date: string; exercises: NewExercise[] }) {
@@ -415,8 +417,12 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
     Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
       exercise_id: e.id, program_id: week.program.id, type: e.type, week_no: week.weekNo, session_no: from + i,
       ...writeValues(e.target, 'target_'), reason: 'added by you',
+      day: week.items.find((x) => x.exercise_id === (e.replaces ?? e.id) && x.session_no === from + i)?.day ?? null,
     }));
 
+  // Removed or swapped away, then back again: the same exercise, not a second one.
+  for (const e of list) if (!e.id)
+    e.id = week.exercises.find((x) => x.movement_key === e.movement_key && x.type === e.type && x.grip === (e.grip ?? null) && !list.some((o) => o.id === x.id))?.id;
   let order = Math.max(-1, ...week.exercises.map((e) => e.sort_order));
   for (const e of list) {
     const old = week.exercises.find((x) => x.id === e.id);

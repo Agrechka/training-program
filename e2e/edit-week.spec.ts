@@ -105,3 +105,63 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   expect(mine(`select count(*) from public.logs where user_id = $ME`)).toBe('1');
   expect(errors).toEqual([]);
 });
+
+test('an exercise of the running week can be swapped, and keeps its days', async ({ page }) => {
+  const email = `swapweek+${Date.now()}@example.com`;
+  await signUp(page, email);
+  sql(`select set_config('request.jwt.claims', json_build_object('sub', id, 'role', 'authenticated')::text, false) from auth.users where email = '${email}';
+    insert into public.cycles (user_id, name, goal, climbing) select id, 'Winter', 'Goal', 'bouldering' from auth.users where email = '${email}';
+    select public.create_program('{"theme":"strength","weeks":4,"exercises":[{"name":"Weighted pull-ups","movement_key":"weighted-pullup","type":"REPS","target":{"sets":3,"reps":3,"added_kg":18}},
+      {"name":"Pistol squats","movement_key":"pistol-squat","type":"REPS","sessions_per_week":2,"target":{"sets":3,"reps":5,"added_kg":0}}]}')`);
+  const name = 'Pistol squats';
+  const mine = (q: string) => sql(q.replaceAll('$P', `(select p.id from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}')`));
+  mine(`update public.week_items set day = 2 * session_no where program_id = $P and exercise_id = (select id from public.exercises where program_id = $P and name = '${name}')`);
+  const days = () => mine(`select string_agg(e.name || ' ' || coalesce(w.day::text, '-'), ', ' order by w.session_no) from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = $P and w.day is not null`);
+  const planned = days();
+  expect(planned).toBe('Pistol squats 2, Pistol squats 4');
+  await page.goto('/#/');
+  await page.reload();
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  const list = page.locator('[data-ex] .text strong'), names = () => list.allTextContents();
+  await expect(list.first()).toBeVisible();
+  const before = await names(), at = before.indexOf(name);
+  await page.screenshot({ path: 'test-results/swap-week.png', fullPage: true });
+
+  await page.getByRole('button', { name: `Swap ${name} for another` }).click();
+  await expect.poll(async () => (await names())[at]).not.toBe(name);
+  const other = (await names())[at];
+  expect((await names()).filter((_, i) => i !== at)).toEqual(before.filter((_, i) => i !== at));
+  await page.getByRole('button', { name: 'Save this week' }).click();
+  await expect(page.getByRole('button', { name: 'Edit week' })).toBeVisible();
+  await expect(page.locator('.card', { hasText: other }).first()).toBeVisible();
+  await expect(page.locator('.card', { hasText: name })).toHaveCount(0);
+  expect(days()).toBe(planned.replaceAll(name, other)); // the same days and as often
+
+  // Around and back to the same one, in one go: still one exercise, with its sessions.
+  const ids = () => mine(`select string_agg(distinct w.exercise_id::text, ',' order by w.exercise_id::text) from public.week_items w where w.program_id = $P`);
+  const was = ids();
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await expect(list.first()).toBeVisible();
+  const place = (await names()).indexOf(other);
+  for (let i = 0; i < 12; i++) {
+    const now = (await names())[place];
+    await page.getByRole('button', { name: `Swap ${now} for another` }).click();
+    await expect.poll(async () => (await names())[place]).not.toBe(now);
+    if ((await names())[place] === other) break;
+  }
+  expect((await names())[place]).toBe(other);
+  await page.getByRole('button', { name: 'Save this week' }).click();
+  await expect(page.getByRole('button', { name: 'Edit week' })).toBeVisible();
+  await expect(page.locator('.card', { hasText: other }).first()).toBeVisible();
+  expect(ids()).toBe(was);
+  expect(days()).toBe(planned.replaceAll(name, other));
+
+  // Once logged, it can't be swapped: that would take the log away.
+  await page.locator('.card', { hasText: other }).first().locator('button.body').click();
+  await page.locator('.card', { hasText: other }).first().getByRole('button', { name: 'RPE 8', exact: true }).click();
+  await expect.poll(() => mine('select count(*) from public.logs l join public.week_items w on w.id = l.week_item_id where w.program_id = $P')).toBe('1');
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await expect(list.first()).toBeVisible();
+  await expect(page.getByRole('button', { name: `Swap ${other} for another` })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Remove ${other}` })).toBeVisible();
+});

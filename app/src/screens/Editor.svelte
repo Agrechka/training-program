@@ -177,7 +177,7 @@
     const mine = library.filter((l) => !isRecommended(l));
     const ownOf = (e: NewExercise) => mine.find((m) => isSame(m, { ...e, grip: e.grip ?? null }));
     const current = catalogOf(ex)?.id ?? ownOf(ex);
-    return current ? swapFor(theme, current, exercises.flatMap((e) => catalogOf(e)?.id ?? ownOf(e)?.id ?? []), mine) : null;
+    return current ? swapFor(week?.program.theme ?? theme, current, exercises.flatMap((e) => catalogOf(e)?.id ?? ownOf(e)?.id ?? []), mine) : null;
   }
   /** Another exercise of the same kind, in the same place and as often. */
   const swap = (ex: NewExercise) => attempt(async () => {
@@ -185,6 +185,7 @@
     if (!to) return;
     typed.set(idOf(ex), $state.snapshot(ex.target) as Values);
     const times = { sessions_per_week: ex.sessions_per_week };
+    const replaces = ex.replaces ?? ex.id;
     const next = 'own' in to
       ? { ...await asBlockExercise($state.snapshot(to.own) as LibraryExercise), ...times }
       : (await protocolExercises([{ ...to, ...times }], $state.snapshot(library) as LibraryExercise[]))[0];
@@ -195,6 +196,7 @@
     if (before) next.target = { ...before };
     removed.delete(idOf(next));
     drawn = drawn.map((id) => (id === idOf(ex) ? idOf(next) : id));
+    if (replaces) next.replaces = replaces;
     const i = exercises.indexOf(ex);
     if (i >= 0) exercises[i] = next;
   });
@@ -344,7 +346,7 @@
             <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, ex.target.minutes && !ex.target.sets ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
-        {#if !week && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
+        {#if !logged(ex.id).length && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
         <button class="icon" aria-expanded={removing === ex} onclick={() => (removing = removing === ex ? null : ex)} aria-label={`Remove ${ex.name}`}>✕</button>
       </div>
       {#if removing === ex}
