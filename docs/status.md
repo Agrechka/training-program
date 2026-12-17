@@ -94,6 +94,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - Fist bumps are counted by the server and their names load 50 at a time (tested with 120 on one thing). Comments aren't: a page loads every comment of the cards it shows, though each card shows the last 3. Fine for friends; with hundreds per card, load them in pages too.
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.
 - The click-through tests share the fake Brevo port and a few rows: run them with `--workers=1` (GitHub does), or `message` and `invite` can fail together.
+- On GitHub, `gym-loop.spec.ts` "every tab fills the screen" failed once (the menu bar measured while a tab was loading) and passed when rerun (2026-12-17).
 - The local test `social.spec.ts` once failed on the order of activities; probably the test database's clock after the Mac slept.
 
 ## getstrong.now
