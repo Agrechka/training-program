@@ -29,7 +29,7 @@ What made this need a design:
 | Demo | new step | Once a pull request is open, `/fixreports` starts the app from the fix's worktree on a free port and `npm run demo` (a phone-sized window with made-up people, local database only), sets up the case if the demo lacks it, and tells the owner where to tap. The owner's verdict counts like a fourth review (asked for on 2026-12-17) |
 | Green label | rule | `risk:green` needs all three: the script says green, the judge says it's a `bug` (a wish changes the product: the owner decides), and all three reviewers approved in the last round |
 | Pull requests | rule | Pull requests from reports mention `report:<id8>`, describe the problem in the agent's words, and never contain the report's text, a name, email, device or screenshot |
-| Replies to reporters | unchanged | The owner sends them in `#/reports` and sets the status; the agent only drafts them |
+| Replies to reporters | rule | The agent drafts each reply; with the owner's yes naming the report, status and text, it sets them on the live database (one `update` of `problem_reports` per report). A fix is answered only once it's live, with `fixed`; ASK gets `looking`, DECLINE `not_a_bug`. Without a yes, the owner sends it in `#/reports` (the owner's choice, 2026-12-17, after the first report was answered this way) |
 | Report `cfb804bb` | first fix | Migration `20261217100000_rpe_optional.sql` drops `logs_check`. In `ItemCard.svelte`, when "Suggest next week's target" is off, the RPE is "(optional)" and a "Done" button logs the target; such a log shows "Done" instead of "RPE n" (`effort()` in `values.ts`). Suggestions already keep the target when a log has no RPE |
 
 ## Alternatives
