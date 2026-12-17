@@ -65,7 +65,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 
 **Pictures.** People have a round picture: a drawn character (`avatar-art.ts`, our own drawings) or their photo. A tap on a big picture shows it full screen with the mantra.
 
-**A short explanation of a choice** (what the tapped RPE means): one line in a soft grey box (5 % black, text 68 % black), without repeating the choice, shrunk down to 10.5 px to stay on one line (`app/src/lib/fit-line.ts`).
+**A short explanation of a choice** (what the tapped RPE means): one line without a box and without repeating the choice: the feeling in black ("Hard"), the detail in grey ("· about 2 reps left"), shrunk down to 10.5 px to stay on one line (`app/src/lib/fit-line.ts`).
 
 **Numbers of an exercise.** Always `SetFields.svelte`. The usual case first (one line for every set); rest, "Different for each set" and "1× a week" are small links that open on a tap. A dotted underline under a unit means a tap changes it.
 

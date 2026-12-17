@@ -59,6 +59,18 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await synced();
   await expect.poll(logs).toBe('Running:true:5,Running:true:-,Weighted pull-ups:true:8');
 
+  // Skipping one that asked for an RPE: the note goes too, also when it's opened again.
+  const hang = card('Max hangs').first();
+  await hang.locator('button.body').click();
+  await hang.getByRole('button', { name: 'Mark Max hangs done' }).click();
+  const hangNeeds = hang.getByText('Adaptive exercises require an RPE');
+  await expect(hangNeeds).toBeVisible();
+  await hang.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(hangNeeds).toHaveCount(0);
+  await hang.locator('button.body').click();
+  await expect(hangNeeds).toHaveCount(0);
+  await hang.locator('button.body').click();
+
   // The LogBook shows it as done, without "RPE null".
   await page.getByRole('button', { name: 'LogBook', exact: true }).click();
   await expect(page.locator('.rpe', { hasText: 'Done' })).toHaveCount(1);

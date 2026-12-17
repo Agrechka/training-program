@@ -51,7 +51,7 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   await expect(card.getByRole('note', { name: 'Last time' })).toHaveCount(0); // the first time
   for (const [i, n] of [12, 10, 9, 7].entries()) await card.getByLabel(`Set ${i + 1} reps`).fill(String(n));
   await card.getByRole('button', { name: 'RPE 9', exact: true }).click();
-  await expect(card.getByText('Very hard: 1 rep left.', { exact: true })).toBeVisible();
+  await expect(card.locator('.means')).toHaveText('Very hard · 1 rep left');
   await card.screenshot({ path: 'test-results/n-log-max.png' });
   await save(page);
   await expect(card).toContainText('12, 10, 9, 7 reps');
@@ -111,10 +111,10 @@ test('hangs that differ per set, weight taken off, and the RPE keeps the card op
   await card.first().locator('button.body').click();
   // One tap logs the plan. The card stays open and says what the number means.
   await card.first().getByRole('button', { name: 'RPE 8', exact: true }).click();
-  await expect(card.first().getByText('Hard: a little left at the end.', { exact: true })).toBeVisible();
+  await expect(card.first().locator('.means')).toHaveText('Hard · a little left at the end');
   await expect(card.first().locator('.rpe')).toHaveText('RPE 8');
   await card.first().getByRole('button', { name: 'RPE 7', exact: true }).click(); // and can be changed
-  await expect(card.first().getByText('Fairly hard, still under control.', { exact: true })).toBeVisible();
+  await expect(card.first().locator('.means')).toHaveText('Fairly hard · still under control');
   await synced(page);
   await expect.poll(() => mine(`select rpe || ' ' || actual_by_set::text from public.logs where user_id = $ME`)).toBe('7 [{"edge_mm": 10, "seconds": 10, "added_kg": 5}, {"edge_mm": 20, "seconds": 7, "added_kg": 12.5}, {"edge_mm": 20, "seconds": 7, "added_kg": -5}]');
 
@@ -171,10 +171,10 @@ test('other ticks later: logs stay, the sessions to do ask for the new numbers',
   await card.last().locator('button.body').click();
   await card.last().getByRole('button', { name: 'Numbers & note' }).click();
   await card.last().getByRole('button', { name: 'RPE 8', exact: true }).click();
-  await expect(card.last().getByText('Hard: you could have held about 3 s more.', { exact: true })).toBeVisible();
+  await expect(card.last().locator('.means')).toHaveText('Hard · you could have held about 3 s more');
   await card.last().getByLabel('sec', { exact: true }).fill('5');
   const means = card.last().locator('.means');
-  await expect(means).toHaveText('Hard: you could have held about 1 s more.'); // no number first: it's the one tapped
+  await expect(means).toHaveText('Hard · you could have held about 1 s more'); // no number first: it's the one tapped
   for (const width of [390, 320]) { // on one line, smaller if needed
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(() => means.evaluate((e) => e.getBoundingClientRect().height < 36 && e.scrollWidth <= e.clientWidth)).toBe(true);
@@ -237,7 +237,7 @@ test('a run with a distance, and something with nothing to count', async ({ page
   await expect(card('Trail run')).toContainText('7.5 km in 20 min');
   await card('Slackline').locator('button.body').click();
   await card('Slackline').getByRole('button', { name: 'RPE 3', exact: true }).click();
-  await expect(card('Slackline').getByText('Easy.', { exact: true })).toBeVisible();
+  await expect(card('Slackline').locator('.means')).toHaveText('Easy');
   await expect(card('Slackline').getByRole('button', { name: 'Add note' })).toBeVisible();
   await synced(page);
   expect(mine(`select rpe || coalesce(actual_sets::text, '-') from public.logs where user_id = $ME`)).toBe('3-');
