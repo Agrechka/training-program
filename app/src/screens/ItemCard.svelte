@@ -43,8 +43,11 @@
     rpe = r;
     if (!details) save();
   }
-  // The RPE feeds next week's suggestion. Without one (Suggest off), it's optional: "Done" logs the target.
+  // The RPE feeds next week's suggestion. Without one (Suggest off), it's optional: a tap on the circle logs the target as done.
   const rpeOptional = $derived(!exercise.coach_enabled);
+  function quickDone() {
+    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: { ...item.target }, note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
+  }
   function save() {
     if (rpe == null && !rpeOptional) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
@@ -68,6 +71,7 @@
 </script>
 
 <div class="card" class:skipped={log && !log.done}>
+  <div class="top">
   <button class="body" onclick={expand} aria-expanded={open}>
     <ExerciseIcon of={{ ...exercise, ...exercise.library }} />
     <span class="text">
@@ -78,8 +82,10 @@
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
     {#if log?.done}<span class="rpe">{effort(log.rpe)}</span>
     {:else if log}<span class="muted">skipped</span>
-    {:else}<span class="todo" aria-hidden="true"></span>{/if}
+    {:else if !rpeOptional}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
+  {#if !log && rpeOptional}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={quickDone}></button>{/if}
+  </div>
 
   {#if open}
     <div class="edit">
@@ -121,7 +127,6 @@
         <p class="muted">“{log.note}”</p>
       {/if}
       <div class="row actions">
-        {#if !details && rpeOptional}<button class="link" onclick={save}>Done</button>{/if}
         {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add note' : 'Numbers & note'}</button>{/if}
         <button class="link" onclick={skip}>Skip</button>
         {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
@@ -142,6 +147,12 @@
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .text strong { font-weight: 500; }
   .rpe { background: var(--green); border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .top { display: flex; align-items: center; }
+  /* The circle as a button: 44 px to tap, the same 22 px circle to see. */
+  .tick { all: unset; flex: none; width: 44px; height: 44px; margin: -11px -7px -11px 0; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+  .tick::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; box-sizing: border-box; }
+  .tick:hover::before { border-color: var(--muted); }
+  .tick:focus-visible { outline: 2px solid var(--text); }
   .todo { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; flex: none; margin-right: 4px; }
   .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }
   .chips.five { grid-template-columns: repeat(5, 1fr); }
