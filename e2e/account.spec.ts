@@ -22,7 +22,7 @@ test('download my data, then delete my account', async ({ browser }) => {
   await page.goto('/#/exercises');
   await page.getByRole('button', { name: /New exercise|Create/ }).first().click();
   await page.getByLabel('Name', { exact: true }).fill(`Photo move ${t}`);
-  await page.getByRole('button', { name: /^Sets and reps/ }).click();
+  for (const name of ['Sets', 'Reps', 'Weight']) await page.getByRole('button', { name, exact: true }).click();
   await page.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await page.screenshot() });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.card', { hasText: `Photo move ${t}` })).toBeVisible();

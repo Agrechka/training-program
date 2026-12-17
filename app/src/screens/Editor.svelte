@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -9,14 +9,16 @@
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, currentCycle, deleteBlock, loadWeek, previousExercises, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, currentCycle, deleteBlock, lastTimes, loadWeek, previousExercises, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Past, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
   import { blockWeekTotal, sessionTime } from '../lib/time.ts';
   import Icon from './Icon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
-  import { fieldsFor, formatTarget, LABEL, startTarget } from '../lib/values.ts';
+  import LastTime from './LastTime.svelte';
+  import SetFields from './SetFields.svelte';
+  import { asTracked, formatTarget } from '../lib/values.ts';
 
   let { phase: wanted }: { phase?: string } = $props(); // chosen on the training program
   let week = $state<Week | null>(null);
@@ -67,7 +69,7 @@
         library = lib;
         previous = prev;
         // Same climbing volume as the last block.
-        const n = prev.filter((e) => e.type === 'SESSION').reduce((sum, e) => sum + e.sessions_per_week, 0);
+        const n = prev.filter(isClimbing).reduce((sum, e) => sum + e.sessions_per_week, 0);
         if (n) climbs = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, n));
         await fill('new');
       }
@@ -78,6 +80,21 @@
   });
 
   const idOf = (e: { movement_key: string; type: string; grip?: string | null }) => [e.movement_key, e.type, e.grip ?? ''].join('|');
+  const entryOf = (e: NewExercise) => library.find((l) => e.movement_key && isSame(l, { ...e, grip: e.grip ?? null }));
+  const tracksOfEx = (e: NewExercise) => tracksFor({ ...e, tracks: entryOf(e)?.tracks }, e.target);
+  /** Nothing to suggest for max sets, or a plan where the sets differ. */
+  const suggests = (e: NewExercise) => !e.target.max && !e.target.by_set;
+
+  // The last time I did each exercise, looked up when it's opened. Missing offline.
+  let past = $state<Record<string, Past | null>>({});
+  $effect(() => {
+    const ex = opened;
+    if (!ex?.movement_key) return;
+    const id = idOf(ex);
+    if (id in past) return;
+    void lastTimes([{ ...ex, id }]).then((p) => (past[id] = p[id] ?? null), () => {});
+  });
+  let often = $state(false); // "1× a week" opened
   const catalogOf = (e: NewExercise) => CATALOG.find((c) => idOf(c) === idOf(e));
 
   /** Climbing first, cardio last. What I made is placed by its tags. */
@@ -228,15 +245,14 @@
     const ex = form!.ex;
     library = [...library.filter((l) => l.id !== e.id), e];
     if (ex) {
-      const before = idOf(ex), retyped = ex.type !== e.type;
-      Object.assign(ex, { name: e.name, type: e.type, discipline: e.discipline, grip: e.grip });
-      if (retyped) ex.target = startTarget(e.type);
+      const before = idOf(ex);
+      Object.assign(ex, { name: e.name, discipline: e.discipline, grip: e.grip, target: asTracked(e, $state.snapshot(ex.target) as Values) });
       if (idOf(ex) !== before) {
         drawn = drawn.map((id) => (id === before ? idOf(ex) : id));
         const place = standIn.get(before);
         if (place && standIn.delete(before)) standIn.set(idOf(ex), place);
-        if (week) week = await loadWeek(); // its sessions changed too
       }
+      if (week) week = await loadWeek(); // its sessions changed too
     }
     const added = ex ? null : await asBlockExercise(e);
     form = null;
@@ -257,8 +273,6 @@
       : { sets: t.sets, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: t.added_kg, edge_mm: t.edge_mm };
   }
 
-  const num = (v: string) => (v === '' ? null : Number(v));
-
   function valid(): boolean {
     if (exercises.some((e) => !(e.sessions_per_week >= 1 && e.sessions_per_week <= 7))) error = 'Times a week must be 1 to 7.';
     else if (!exercises.length) error = 'Add at least one exercise.';
@@ -267,7 +281,7 @@
   }
   /** Recommended exercises first get an entry with their description and icon. It isn't added to my exercises. */
   async function prepared(): Promise<NewExercise[]> {
-    const rows = $state.snapshot(exercises) as NewExercise[];
+    const rows = ($state.snapshot(exercises) as NewExercise[]).map((e) => ({ ...e, target: tidy(e.target, tracksOfEx(e)) }));
     const mine = $state.snapshot(library) as LibraryExercise[];
     const added = new Set(rows.filter((e) => !e.id).flatMap((e) => catalogOf(e) ?? []));
     await Promise.all([...added].map((c) => addFromCatalog(c, mine)));
@@ -326,10 +340,10 @@
     {@const info = infoOf(ex)}
     <div class="card" data-ex={i}>
       <div class="head">
-        <button class="body" aria-expanded={opened === ex} onclick={() => (opened = opened === ex ? null : ex)}>
+        <button class="body" aria-expanded={opened === ex} onclick={() => { opened = opened === ex ? null : ex; often = false; }}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null })) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, ex.target.minutes ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
+            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, ex.target.minutes && !ex.target.sets ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         {#if !week && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
@@ -344,23 +358,15 @@
       {/if}
       {#if opened === ex}
       <ExerciseInfo name={ex.name} description={info.description} image_path={info.image_path} />
+      {#if past[idOf(ex)]}<LastTime past={past[idOf(ex)]!} />{/if}
+      <SetFields id={`n-${i}`} bind:value={ex.target} tracks={tracksOfEx(ex)} own={!isRecommended(ex)}>
+        <button type="button" class="link" aria-expanded={often} onclick={() => (often = !often)}>{ex.sessions_per_week}× a week</button>
+      </SetFields>
+      {#if often}<label for={`n-${i}-spw`}>Times a week</label><input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />{/if}
+      {#if suggests(ex)}<label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>{/if}
       <div class="row">
-        {#each fieldsFor(ex.type, ex.target) as f}
-          <span>
-            <label for={`n-${i}-${f}`}>{LABEL[f]}</label>
-            <input id={`n-${i}-${f}`} type="number" inputmode="decimal" min="0" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1}
-              value={ex.target[f] ?? ''} oninput={(e) => (ex.target[f] = num((e.currentTarget as HTMLInputElement).value))} />
-          </span>
-        {/each}
-        <span>
-          <label for={`n-${i}-spw`}>per week</label>
-          <input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />
-        </span>
-      </div>
-      <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>
-      <div class="row">
-        {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Name, type, description</span></button>{/if}
-        {#if !ex.id && ex.type === 'HANG'}<button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>{/if}
+        {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Edit exercise</span></button>{/if}
+        {#if !ex.id && ex.type === 'HANG' && isRecommended(ex)}<button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>{/if}
       </div>
       {/if}
     </div>

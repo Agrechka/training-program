@@ -72,10 +72,10 @@ select throws_ok($$ update public.programs set theme = 'endurance' $$, '23514', 
 update public.programs set theme = 'strength';
 
 -- ---- constraints (D7, D11)
-select throws_ok($$ update public.week_items set target_added_kg = -2 where type = 'HANG' $$,
-  '23514', null, 'negative added weight is rejected');
-select throws_ok($$ update public.week_items set target_edge_mm = null where type = 'HANG' $$,
-  '23514', null, 'a hang needs an edge');
+select throws_ok($$ update public.week_items set target_added_kg = -600 where type = 'HANG' $$,
+  '23514', null, 'an absurd weight is rejected (below 0 is weight taken off)');
+select throws_ok($$ update public.week_items set target_edge_mm = 0 where type = 'HANG' $$,
+  '23514', null, 'an edge has a size');
 update public.week_items set type = 'TIMED' where type = 'HANG';
 select is((select count(*)::int from public.week_items where type = 'TIMED'), 0,
   'type cannot drift from the exercise (trigger re-copies it)');
@@ -122,7 +122,7 @@ select is((select count(*)::int from public.week_items where week_no = 2), 4, 'd
 -- rollback: a bad row aborts the whole step
 insert into public.week_reviews (program_id, week_no) select id, 2 from public.programs;
 select throws_ok($$ select public.start_next_week((select id from public.week_reviews where week_no = 2),
-  (select jsonb_build_array(jsonb_build_object('exercise_id', id, 'target', '{"sets":3,"reps":3,"added_kg":-5}'::jsonb))
+  (select jsonb_build_array(jsonb_build_object('exercise_id', id, 'target', '{"sets":3,"reps":3,"added_kg":-600}'::jsonb))
    from public.exercises where movement_key = 'weighted-pullup')) $$,
   '23514', null, 'invalid target aborts start_next_week');
 select is((select count(*)::int from public.week_items where week_no = 3), 0, 'nothing from the failed step remains');

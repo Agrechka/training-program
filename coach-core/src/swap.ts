@@ -2,6 +2,7 @@
 // block have hand-picked groups (protocol.ts); the tags are for the ones people make themselves.
 
 import { CATALOG, type CatalogExercise, type Focus } from './catalog.ts';
+import { isClimbing } from './order.ts';
 import type { ExType, Theme } from './types.ts';
 
 const PHASE_TAGS: readonly Focus[] = ['strength', 'power', 'power_endurance', 'endurance', 'general'];
@@ -14,13 +15,13 @@ const phasesOf = (e: Tagged) => e.focus.filter((f) => PHASE_TAGS.includes(f));
 const bodyOf = (e: Tagged) => e.focus.filter((f) => !PHASE_TAGS.includes(f)).sort().join() || (e.type === 'HANG' ? 'fingers' : '');
 
 /**
- * Exercises: the same body parts. Climbing sessions: the same discipline. And a phase in common when
+ * Exercises: the same body parts. Climbing: the same discipline. And a phase in common when
  * both name one: the form doesn't ask for it, so what people make usually has none.
  */
 export function canSwap(a: Tagged, b: Tagged): boolean {
   const [pa, pb] = [phasesOf(a), phasesOf(b)];
   if (pa.length && pb.length && !pa.some((f) => pb.includes(f))) return false;
-  if (a.type === 'SESSION' || b.type === 'SESSION') return a.type === b.type && a.discipline === b.discipline;
+  if (isClimbing(a) || isClimbing(b)) return a.discipline === b.discipline;
   return bodyOf(a) !== '' && bodyOf(a) === bodyOf(b);
 }
 

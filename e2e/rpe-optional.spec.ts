@@ -32,7 +32,7 @@ test('the RPE is optional when the app doesn’t suggest next week’s target', 
   const run2 = card('Running').nth(1);
   await run2.locator('button.body').click();
   await run2.getByRole('button', { name: 'Numbers & note' }).click();
-  await run2.getByLabel('min').fill('40');
+  await run2.getByLabel('min', { exact: true }).fill('40');
   await run2.getByRole('button', { name: 'Save' }).click();
   await synced();
   expect(logs()).toBe('Running:true:5,Running:true:-');

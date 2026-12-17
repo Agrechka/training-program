@@ -3,7 +3,7 @@
   import { isDeload, THEME_LABEL } from 'coach-core';
   import { me } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
-  import { effort, formatTarget } from '../lib/values.ts';
+  import { effort, formatTarget, performed } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import Comments from './Comments.svelte';
@@ -59,7 +59,7 @@
         <div class="row" style="flex-wrap:nowrap;gap:12px">
           <ExerciseIcon of={{ ...it, ...it.library }} />
           <div style="flex:1;min-width:0"><strong>{it.name}</strong>
-            <div class="muted">{formatTarget(it.type, { ...it.target, ...(it.log?.actual ?? {}) })}</div></div>
+            <div class="muted">{formatTarget(it.type, performed(it.target, it.log?.actual))}</div></div>
           <span class="muted">{it.log ? (it.log.done ? effort(it.log.rpe) : 'skipped') : ''}</span>
         </div>
         {#if it.session_no === 1 && (it.library?.description || it.library?.image_path)}

@@ -4,7 +4,7 @@
   import { dayOf, longDay } from '../lib/dates.ts';
   import type { Entry } from '../lib/logbook.ts';
   import { commentsFor, type Comment } from '../lib/social.ts';
-  import { effort, formatTarget } from '../lib/values.ts';
+  import { effort, formatTarget, performed } from '../lib/values.ts';
   import Comments from './Comments.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
 
@@ -13,7 +13,7 @@
   let comments = $state<Comment[] | undefined>();
 
   const planned = $derived(formatTarget(e.type, e.target));
-  const logged = $derived(e.log?.done ? formatTarget(e.type, { ...e.target, ...e.log.actual }) : null);
+  const logged = $derived(e.log?.done ? formatTarget(e.type, performed(e.target, e.log.actual)) : null);
   function toggle() {
     open = !open;
     if (open && !comments) commentsFor([e.item_id], []).then((c) => (comments = c[e.item_id]), () => {});

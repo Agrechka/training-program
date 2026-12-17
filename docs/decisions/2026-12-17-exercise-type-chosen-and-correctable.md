@@ -1,10 +1,12 @@
 ---
 date: 2026-12-17T16:30
-status: accepted
-superseded_by:
+status: superseded
+superseded_by: 2026-12-17-track-numbers-instead-of-type.md
 affects: [app/src/screens/ExerciseForm.svelte, app/src/lib/library.ts, app/src/lib/data.svelte.ts, supabase/migrations/20261217110000_change_exercise_type.sql]
 ---
 # The type of an exercise is chosen on sight, and can be corrected later without rewriting logs
+
+Never published: replaced the same day, before its migration left this branch.
 
 ## Context
 

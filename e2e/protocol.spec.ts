@@ -63,15 +63,15 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   // My own weight and my own addition survive a shuffle; the random picks change.
   const pull = page.locator('.card').nth(first.indexOf('Weighted pull-ups'));
   await pull.locator('button.body').click();
-  await pull.getByLabel('kg').fill('20');
+  await pull.getByLabel('kg', { exact: true }).fill('20');
   await page.getByRole('button', { name: '+ Add exercise' }).click();
   await page.getByLabel('Search exercises').fill('Finger rolls');
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('Finger rolls');
-  await page.getByRole('button', { name: /^Sets and reps/ }).click();
+  for (const name of ['Sets', 'Reps', 'Weight']) await page.getByRole('button', { name, exact: true }).click();
   // What it trains decides the swaps; the form says which.
   await expect(page.getByRole('button', { name: 'Strength', exact: true })).toHaveCount(0); // no phase to fill in
-  await page.getByRole('group', { name: 'Body part' }).getByRole('button', { name: 'Legs' }).click();
+  await page.getByRole('group', { name: 'What does it train?' }).getByRole('button', { name: 'Legs' }).click();
   await expect(page.getByText('Can be swapped with Pistol squats, Single-leg deadlifts, Hamstring curls and 5 more.')).toBeVisible();
   await page.screenshot({ path: 'test-results/p-trains.png', fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -196,7 +196,7 @@ test('an exercise I made can be swapped in and out of a block', async ({ page })
   await page.getByRole('button', { name: 'Exercises' }).click();
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Shrimp squats');
-  await page.getByRole('button', { name: /^Sets and reps/ }).click();
+  for (const name of ['Sets', 'Reps', 'Weight']) await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: 'Legs', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.card', { hasText: 'Shrimp squats' })).toBeVisible();

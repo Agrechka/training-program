@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { DELOAD_TEXT, isDeload, type WeekStats } from 'coach-core';
+  import { DELOAD_TEXT, isDeload, tidy, type WeekStats } from 'coach-core';
   import { startDeload } from '../lib/deload.ts';
-  import { loadWeek, openReview, saveDraftEdits, startNextWeek, type ProposalRow, type Week } from '../lib/data.svelte.ts';
+  import { loadWeek, openReview, saveDraftEdits, startNextWeek, tracksOfItem, type ProposalRow, type Week } from '../lib/data.svelte.ts';
+  import { isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import SetFields from './SetFields.svelte';
+  import { formatTarget, performed } from '../lib/values.ts';
 
   let week = $state<Week | null>(null);
   let reviewId = $state('');
@@ -30,8 +32,7 @@
     }
   });
 
-  function edit(row: ProposalRow, f: string, v: string) {
-    (row.target as Record<string, number | null>)[f] = v === '' ? null : Number(v);
+  function edit(row: ProposalRow) {
     row.reason = 'edited by you';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void saveDraftEdits(reviewId, $state.snapshot(rows)), 600);
@@ -41,7 +42,7 @@
     busy = true;
     error = '';
     try {
-      await startNextWeek(reviewId, $state.snapshot(rows));
+      await startNextWeek(reviewId, ($state.snapshot(rows) as ProposalRow[]).map((r) => ({ ...r, target: tidy(r.target, ticks(r)) })));
       location.hash = '/';
     } catch (e) {
       error = (e as Error).message;
@@ -63,7 +64,15 @@
   }
 
   const exerciseOf = (id: string) => week?.exercises.find((e) => e.id === id);
-  const changed = (r: ProposalRow) => JSON.stringify(r.target) !== JSON.stringify(r.baseline.target);
+  const ticks = (r: ProposalRow) => tracksOfItem(exerciseOf(r.exercise_id)!, r.target);
+  const changed = (r: ProposalRow) => formatTarget(r.type, r.target) !== formatTarget(r.type, r.baseline.target);
+  /** The latest session I did of it this week, when it wasn't exactly the plan. */
+  function did(r: ProposalRow): string {
+    const done = week!.items.filter((i) => i.exercise_id === r.exercise_id && week!.logs[i.id]?.done)
+      .sort((a, b) => Date.parse(week!.logs[b.id].logged_at) - Date.parse(week!.logs[a.id].logged_at))[0];
+    const text = done ? formatTarget(done.type, performed(done.target, week!.logs[done.id].actual)) : '';
+    return text === formatTarget(r.type, r.current) ? '' : text;
+  }
 </script>
 
 <button class="link" onclick={() => (location.hash = '/')}>‹ Back to the week</button>
@@ -101,18 +110,9 @@
     <div class="card">
       <div class="row" style="flex-wrap:nowrap;gap:12px">
         <ExerciseIcon of={{ ...row, ...exerciseOf(row.exercise_id), ...exerciseOf(row.exercise_id)?.library }} />
-        <div style="min-width:0"><strong>{row.name}</strong><div class="muted">this week: {formatTarget(row.type, row.current)}</div></div>
+        <div style="min-width:0"><strong>{row.name}</strong><div class="muted">this week: {formatTarget(row.type, row.current)}</div>{#if did(row)}<div class="muted">you did: {did(row)}</div>{/if}</div>
       </div>
-        <div class="row">
-          {#each fieldsFor(row.type, row.target) as f}
-            <span>
-              <label for={`${row.exercise_id}-${f}`}>{LABEL[f]}</label>
-              <input id={`${row.exercise_id}-${f}`} type="number" inputmode="decimal" min="0"
-                step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1}
-                value={row.target[f] ?? ''} oninput={(e) => edit(row, f, (e.currentTarget as HTMLInputElement).value)} />
-            </span>
-          {/each}
-        </div>
+      <SetFields id={row.exercise_id} bind:value={row.target} tracks={ticks(row)} own={!isRecommended(exerciseOf(row.exercise_id)!)} onedit={() => edit(row)} />
       <div class="muted">{row.reason}</div>
       {#if changed(row)}<div class="muted">rules: {formatTarget(row.type, row.baseline.target)} ({row.baseline.reason})</div>{/if}
     </div>

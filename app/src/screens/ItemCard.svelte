@@ -1,12 +1,14 @@
 <script lang="ts">
-  import type { Values } from 'coach-core';
-  import { saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
+  import { isClimbing, rpeText, tidy, type Values } from 'coach-core';
+  import { saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
-  import { effort, fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import { effort, formatShort, performed, restText } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
+  import LastTime from './LastTime.svelte';
+  import SetFields from './SetFields.svelte';
   import Comments from './Comments.svelte';
   import Icon from './Icon.svelte';
   import type { Comment } from '../lib/social.ts';
@@ -28,9 +30,11 @@
 
   function expand() {
     open = !open;
-    details = false;
+    // A max set has no number yet: the boxes to fill in are there at once.
+    details = !!item.target.max;
     if (open) {
-      actual = { ...item.target, ...(log?.actual ?? {}) };
+      actual = structuredClone($state.snapshot(log?.done ? performed(item.target, log.actual) : item.target)) as Values;
+      if (actual.max && !actual.by_set) actual.by_set = Array.from({ length: actual.sets ?? 1 }, () => ({ added_kg: actual.added_kg ?? null, edge_mm: actual.edge_mm ?? null }));
       rpe = log?.rpe ?? null;
       note = log?.note ?? '';
       flexibility = log?.flexibility ?? null;
@@ -38,19 +42,27 @@
     }
   }
 
-  // Without details, one tap on the RPE logs the target as done.
+  // Without details, one tap on the RPE logs the target as done. The card stays open, to read what the number means.
   function tap(r: number) {
     rpe = r;
-    if (!details) save();
+    if (!details) store();
   }
   // The RPE feeds next week's suggestion. Without one (Suggest off), it's optional: a tap on the circle logs the target as done.
   const rpeOptional = $derived(!exercise.coach_enabled);
   function quickDone() {
-    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: { ...item.target }, note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
+    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(item.target), note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
+  }
+  /** Only what is logged: rest is part of the plan. */
+  function logged(v: Values): Values {
+    const { rest_s: _, ...rest } = $state.snapshot(v) as Values;
+    return tidy(rest, tracks, true);
+  }
+  function store() {
+    if (rpe == null && !rpeOptional) return;
+    void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: logged(actual), note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
   }
   function save() {
-    if (rpe == null && !rpeOptional) return;
-    void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
+    store();
     open = false;
   }
   function skip() {
@@ -62,11 +74,12 @@
     open = false;
   }
 
-  // The item's own type: a log made before the type was corrected keeps its numbers.
-  const isSession = $derived(item.type === 'SESSION');
-  const fields = $derived(fieldsFor(item.type, item.target));
+  const isSession = $derived(isClimbing(exercise));
+  const tracks = $derived(tracksOfItem(exercise, item.target));
+  const last = $derived(lastTime(week, item));
+  const rest = $derived(isRecommended(exercise) ? '' : restText(item.target)); // theirs is in the description
   const sub = $derived([
-    formatTarget(item.type, log?.done ? { ...item.target, ...log.actual } : item.target),
+    formatShort(item.type, log?.done ? performed(item.target, log.actual) : item.target),
     exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items)}/${exercise.sessions_per_week}` : '',
   ].filter(Boolean).join(' · '));
 </script>
@@ -91,8 +104,10 @@
   {#if open}
     <div class="edit">
       {#if exercise.coach_enabled && item.reason}<p class="muted">{item.reason}</p>{/if}
-      {#if lastNote}<p class="muted">Last week: {lastNote}</p>{/if}
+      {#if lastNote}<p class="muted">Skipped last week: {lastNote}</p>{/if}
       <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
+
+      {#if rest}<p class="muted">Rest {rest}</p>{/if}
 
       <div class="spread"><span class="muted">How hard was it?{rpeOptional ? ' (optional)' : ''}</span><span class="muted">RPE</span></div>
       <div class="chips" role="group" aria-label="RPE">
@@ -100,18 +115,12 @@
           <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
         {/each}
       </div>
+      {#if rpe != null}<p class="means" aria-live="polite"><strong>{rpe}</strong> {rpeText(rpe, tracks, isSession)}</p>{/if}
+      {#if last}<LastTime past={last} />{/if}
 
       {#if details}
-        <div class="row">
-          {#each fields as f}
-            <span>
-              <label for={`${item.id}-${f}`}>{LABEL[f]}</label>
-              <input id={`${item.id}-${f}`} type="number" inputmode="decimal" step={f === 'added_kg' || f === 'edge_mm' ? 0.5 : 1} min="0"
-                value={actual[f] ?? ''} oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value; actual[f] = v === '' ? null : Number(v); }} />
-            </span>
-          {/each}
-        </div>
-        {#if item.type === 'TIMED' && item.target.seconds == null}
+        <SetFields id={item.id} bind:value={actual} {tracks} log />
+        {#if item.type === 'TIMED' && !isSession && tracks.every((t) => t === 'time') && item.target.seconds == null}
           <label for={`${item.id}-flex`}>Flexibility (1 stiff, 5 loose)</label>
           <div class="chips five" id={`${item.id}-flex`}>
             {#each [1, 2, 3, 4, 5] as f}
@@ -128,7 +137,7 @@
         <p class="muted">“{log.note}”</p>
       {/if}
       <div class="row actions">
-        {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add note' : 'Numbers & note'}</button>{/if}
+        {#if !details}<button class="link" onclick={() => (details = true)}>{tracks.length && !(isSession && !item.target.sets) ? 'Numbers & note' : 'Add note'}</button>{/if}
         {#if log && !log.done}<button onclick={clear}>Undo skip</button>
         {:else}
           <button class="link" onclick={skip}>Skip</button>
@@ -162,6 +171,7 @@
   .chips.five { grid-template-columns: repeat(5, 1fr); }
   .chip { padding: 0; min-height: 44px; border-radius: 10px; font-size: 15px; }
   .chip.on { background: var(--text); color: #fff; }
+  .means { font-size: 14px; margin: 8px 0; }
   .skipped { opacity: 0.6; }
   .edit { margin-top: 12px; }
   .actions { margin-top: 12px; gap: 16px; }

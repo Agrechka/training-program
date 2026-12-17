@@ -17,7 +17,7 @@ test('the logbook shows what I logged, by day and by training program', async ({
   // Pull-ups today, with other numbers than planned; a run logged for last month.
   await card('Weighted pull-ups').locator('button.body').click();
   await card('Weighted pull-ups').getByRole('button', { name: 'Numbers & note' }).click();
-  await card('Weighted pull-ups').getByLabel('kg').fill('21');
+  await card('Weighted pull-ups').getByLabel('kg', { exact: true }).fill('21');
   await card('Weighted pull-ups').getByLabel('Note').fill('Last rep was slow');
   await card('Weighted pull-ups').getByRole('button', { name: 'RPE 9', exact: true }).click();
   await card('Weighted pull-ups').getByRole('button', { name: 'Save' }).click();

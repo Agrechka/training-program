@@ -3,7 +3,7 @@
 // post-edge-change rules baseline). Pure function.
 
 import { LIMITS } from './limits.ts';
-import type { ExType, Suggestion, Theme, Values } from './types.ts';
+import type { ExType, NumberField, Suggestion, Theme, Values } from './types.ts';
 
 export type ValidationStatus = 'ai' | 'capped' | 'rules';
 
@@ -14,7 +14,7 @@ export interface Validated extends Suggestion {
 export const OUT_OF_BOUNDS = 'rules (AI suggestion out of bounds)';
 export const CAPPED = 'capped for safety';
 
-const ALLOWED: Record<'REPS' | 'HANG', (keyof Values)[]> = {
+const ALLOWED: Record<'REPS' | 'HANG', NumberField[]> = {
   REPS: ['sets', 'reps', 'added_kg', 'edge_mm'],
   HANG: ['sets', 'seconds', 'added_kg', 'edge_mm', 'on_s', 'off_s', 'reps_per_set'],
 };
@@ -36,12 +36,14 @@ export function validate(
   if (!ctx.coachEnabled || ctx.type === 'TIMED' || ctx.type === 'SESSION') {
     return { ...baseline, target: { ...baseline.target }, status: 'rules' };
   }
+  // Max sets and sets that differ: the plan stays.
+  if (baseline.target.max || baseline.target.by_set?.length) return { ...baseline, target: { ...baseline.target }, status: 'rules' };
   if (!ai || typeof ai.target !== 'object' || ai.target === null) return rules();
 
   const raw = ai.target as Record<string, unknown>;
   const allowed = ALLOWED[ctx.type];
   for (const [k, v] of Object.entries(raw)) {
-    if (!allowed.includes(k as keyof Values)) return rules();
+    if (!allowed.includes(k as NumberField)) return rules();
     if (v !== null && !isNum(v)) return rules();
   }
 
@@ -60,7 +62,7 @@ export function validate(
   if ((t.edge_mm ?? null) !== (baseline.target.edge_mm ?? null)) return rules();
 
   // Floors and integer counts.
-  if (t.added_kg != null && t.added_kg < LIMITS.minAddedKg) return rules();
+  if (t.added_kg != null && t.added_kg < LIMITS.minAddedKg && !((baseline.target.added_kg ?? 0) < 0)) return rules();
   if (t.sets != null && (t.sets < LIMITS.minSets || !Number.isInteger(t.sets))) return rules();
   if (t.reps != null && (t.reps < 1 || !Number.isInteger(t.reps))) return rules();
   if (ctx.theme === 'strength' && ctx.type === 'REPS' && t.reps != null && t.reps > LIMITS.strengthMaxReps) {

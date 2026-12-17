@@ -2,13 +2,15 @@
 // server as an upsert on week_item_id when there is a connection. Resending
 // is safe because logs.week_item_id is unique.
 
+import type { Columns } from './values.ts';
+
 export interface PendingLog {
   week_item_id: string;
   done: boolean;
   rpe: number | null;
   note: string | null;
   flexibility: number | null;
-  actual: Record<string, number | null>; // actual_* columns
+  actual: Columns; // actual_*
   /** true = delete the log ("clear") instead of upserting. */
   clear?: boolean;
   /** When it was done. Missing in logs queued by an older version: then it's queued_at. */

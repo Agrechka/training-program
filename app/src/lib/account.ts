@@ -8,7 +8,7 @@ import { saveFile } from './file.ts';
 import { BUCKET } from './library.ts';
 import { SHOTS } from './reports.ts';
 import { PHOTOS } from './pictures.svelte.ts';
-import { formatTarget, readValues } from './values.ts';
+import { formatTarget, performed, readValues } from './values.ts';
 
 /** All my photos in one place, also any whose exercise is gone. */
 async function photos(bucket = BUCKET): Promise<string[]> {
@@ -43,7 +43,7 @@ function logSheets(d: Record<string, Row[]>): Sheet<Blob>[] {
         const type = w.type as ExType, target = readValues(w, 'target_');
         return [dayOf(l.logged_at as string), programs.get(b.cycle_id as string)!.name as string, THEME_LABEL[b.theme as Theme], w.week_no as number,
           exercises.get(w.exercise_id as string)!.name as string, formatTarget(type, target), l.done ? 'Yes' : 'Skipped',
-          l.done ? formatTarget(type, { ...target, ...readValues(l, 'actual_') }) : '', l.rpe as number | null, l.flexibility as number | null, l.note as string | null];
+          l.done ? formatTarget(type, performed(target, readValues(l, 'actual_'))) : '', l.rpe as number | null, l.flexibility as number | null, l.note as string | null];
       })),
     table('Achievements', [12, 34, 10, 12, 12, 50], ['Date', 'Name', 'Grade', 'Style', 'Kind', 'Note'],
       d.achievements.map((a) => [a.date, a.name, a.grade, a.style, a.discipline, a.note] as string[])),

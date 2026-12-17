@@ -90,8 +90,8 @@ The app keeps on the phone: the waiting logs (IndexedDB), the last copy of the w
 5. **Updates keep working with the old app** for the few minutes between the database push and the new app going live, when possible.
 6. **No secret in the repository or the app.** Server-only keys live in Supabase secrets, entered by the owner.
 7. **Every block ends with the same deload week**; `programs.weeks` counts training weeks only.
-8. **Blocks can repeat a phase or go forward, never back.** The same exercise = same `movement_key` + `type` + `grip`. Correcting the type of one I made goes through `change_exercise_type()`, which never rewrites a log: `week_items.type` is what a session was logged with, `exercises.type` what comes next (`decisions/2026-12-17-exercise-type-chosen-and-correctable.md`).
-9. **No hang with negative weight**: if it's too hard, the hold gets bigger.
+8. **Blocks can repeat a phase or go forward, never back.** The same exercise = same `movement_key` + `type` + `grip`. The type is a hidden label, set once (`typeFor`). What an exercise tracks is `exercise_library.tracks` (null: worked out by `tracksOf`), read through `tracksFor` in `coach-core/src/tracks.ts`. Changing it never rewrites a log. Sets that differ are a list on the same row, checked by `valid_sets()` (`decisions/2026-12-17-track-numbers-instead-of-type.md`).
+9. **Negative weight is never suggested**, unless the person's own weight is already below 0: if a hang is too hard, the hold gets bigger. People can enter it themselves (a pulley).
 10. **Logs can be sent twice safely** (`logs.week_item_id` is unique).
 
 ## 6. Exercises

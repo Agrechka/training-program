@@ -1,80 +1,96 @@
-import type { ExType, Values } from 'coach-core';
+import { fit, tracksFor, type ExType, type NumberField, type SetField, type SetValues, type Sortable, type Track, type Values } from 'coach-core';
 
 export const FIELDS = [
-  'sets', 'reps', 'seconds', 'added_kg', 'edge_mm', 'minutes', 'on_s', 'off_s', 'reps_per_set',
-] as const satisfies readonly (keyof Values)[];
-export type Field = (typeof FIELDS)[number];
+  'sets', 'reps', 'seconds', 'added_kg', 'edge_mm', 'minutes', 'on_s', 'off_s', 'reps_per_set', 'distance_m', 'rest_s',
+] as const satisfies readonly NumberField[];
+type Prefix = 'target_' | 'actual_' | 'base_';
 
 /** Reads prefixed typed columns (target_*, actual_*, base_*) into a Values object. */
-export function readValues(row: Record<string, unknown>, prefix: 'target_' | 'actual_' | 'base_'): Values {
+export function readValues(row: Record<string, unknown>, prefix: Prefix): Values {
   const v: Values = {};
   for (const f of FIELDS) {
     const x = row[prefix + f];
     if (x !== null && x !== undefined) v[f] = Number(x);
   }
+  if (row[`${prefix}max`]) v.max = true;
+  if (row[`${prefix}by_set`]) v.by_set = row[`${prefix}by_set`] as SetValues[];
   return v;
 }
 
-export function writeValues(v: Values, prefix: 'target_' | 'actual_' | 'base_'): Record<string, number | null> {
-  const out: Record<string, number | null> = {};
-  for (const f of FIELDS) out[prefix + f] = v[f] ?? null;
+export type Columns = Record<string, number | boolean | SetValues[] | null>;
+export function writeValues(v: Values, prefix: Prefix): Columns {
+  const out: Columns = {};
+  // Rest and "max" are only planned: logs have no column for them.
+  for (const f of FIELDS) if (f !== 'rest_s' || prefix !== 'actual_') out[prefix + f] = v[f] ?? null;
+  if (prefix !== 'actual_') out[`${prefix}max`] = !!v.max;
+  out[`${prefix}by_set`] = v.by_set?.length ? v.by_set : null;
   return out;
 }
 
-/** Fields the athlete sees and edits per type. */
-export function fieldsFor(type: ExType, v?: Values): Field[] {
-  switch (type) {
-    case 'REPS':
-      return ['sets', 'reps', 'added_kg'];
-    case 'HANG':
-      return v && v.on_s != null
-        ? ['sets', 'on_s', 'off_s', 'reps_per_set', 'added_kg', 'edge_mm']
-        : ['sets', 'seconds', 'added_kg', 'edge_mm'];
-    case 'TIMED':
-      return v && v.seconds != null ? ['sets', 'seconds'] : ['minutes'];
-    case 'SESSION':
-      return ['minutes'];
-  }
-}
-
-/** Where an exercise someone made starts, until they type their own numbers. */
-export function startTarget(type: ExType): Values {
-  switch (type) {
-    case 'REPS':
-      return { sets: 3, reps: 5, added_kg: 0 };
-    case 'HANG':
-      return { sets: 5, seconds: 10, added_kg: 0, edge_mm: 20 };
-    case 'TIMED':
-      return { minutes: 20 };
-    case 'SESSION':
-      return {};
-  }
-}
-
-export const LABEL: Record<Field, string> = {
-  sets: 'sets', reps: 'reps', seconds: 'sec', added_kg: 'kg', edge_mm: 'mm',
-  minutes: 'min', on_s: 'on s', off_s: 'off s', reps_per_set: 'hangs/set',
+export const LABEL: Record<SetField, string> = {
+  reps: 'reps', reps_per_set: 'reps', seconds: 'sec', on_s: 'sec each', minutes: 'min', distance_m: 'm', added_kg: 'kg', edge_mm: 'mm',
 };
 
-/** "5×10s +12kg @20mm", "3×3 +18kg", "7/3s ×6 ×3 +5kg @20mm", "20 min". */
-export function formatTarget(type: ExType, v: Values): string {
-  const kg = v.added_kg ? ` +${v.added_kg}kg` : '';
-  switch (type) {
-    case 'REPS':
-      return `${v.sets ?? '?'}×${v.reps ?? '?'}${kg}`;
-    case 'HANG': {
-      const edge = v.edge_mm ? ` @${v.edge_mm}mm` : '';
-      // Long rests: separate hangs, not repeaters.
-      if (v.on_s != null && (v.off_s ?? 0) >= 20) return `${v.sets}×${v.reps_per_set}×${v.on_s}s${kg}${edge}`;
-      if (v.on_s != null) return `${v.on_s}/${v.off_s}s ×${v.reps_per_set} ×${v.sets}${kg}${edge}`;
-      return `${v.sets ?? '?'}×${v.seconds ?? '?'}s${kg}${edge}`;
-    }
-    case 'TIMED':
-      return v.minutes ? `${v.minutes} min` : v.seconds ? `${v.sets ? `${v.sets}×` : ''}${v.seconds}s` : '';
-    case 'SESSION':
-      return v.minutes ? `${v.minutes} min` : 'session';
-  }
+/** What was done: the log's numbers, and the target's for what it leaves out (old one-tap logs are empty). */
+export function performed(target: Values, actual: Values | null | undefined): Values {
+  if (!actual || !Object.keys(actual).length) return target;
+  const counted = actual.reps ?? actual.reps_per_set ?? actual.seconds ?? actual.minutes;
+  return { ...target, ...actual, by_set: actual.by_set ?? null, max: target.max && counted == null };
 }
+
+/** An exercise's numbers as it tracks them now: its ticks may have changed since they were planned. */
+export const asTracked = (e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Values =>
+  (e.tracks ? fit(v, tracksFor(e, v)) : v);
+
+const signed = (kg: number) => `${kg < 0 ? '−' : '+'}${Math.abs(kg)}`;
+const metres = (m: number) => (m >= 1000 ? `${Math.round(m / 10) / 100} km` : `${m} m`);
+
+/** One set, or every set when they're equal: "5 +10kg", "10s +5kg @20mm", "5 km in 30 min". */
+function one(v: Values, prefix = '', word = ''): string {
+  const reps = v.reps ?? v.reps_per_set;
+  const time = v.minutes ? `${v.minutes} min` : v.seconds != null ? `${v.seconds}s` : '';
+  const far = v.distance_m ? metres(v.distance_m) : '';
+  const count = v.on_s != null ? `${reps ? `${reps}×` : ''}${v.on_s}s` : v.max ? 'max' : reps != null ? `${reps}${far ? '' : word}` : time;
+  const main = !far ? count : !count ? far : count === time ? `${far} in ${time}` : `${count}×${far}`;
+  return `${main ? prefix + main : ''}${v.added_kg ? ` ${signed(v.added_kg)}kg` : ''}${v.edge_mm ? ` @${v.edge_mm}mm` : ''}`.trim();
+}
+
+const UNIT: Partial<Record<SetField, string>> = { reps: ' reps', reps_per_set: ' reps', seconds: 's', minutes: ' min' };
+const COUNTED = ['reps', 'reps_per_set', 'seconds', 'minutes'] as const;
+/** When only one number differs: "12, 10, 9 reps +5kg". Otherwise every set. */
+function each(v: Values): string {
+  const rows = v.by_set!, fields = [...new Set(rows.flatMap((r) => Object.keys(r) as SetField[]))];
+  const differ = fields.filter((f) => rows.some((r) => (r[f] ?? null) !== (rows[0][f] ?? null)));
+  const f = COUNTED.find((x) => x === differ[0]);
+  if (differ.length === 1 && f && rows[0].on_s == null && !rows[0].distance_m) return `${rows.map((r) => r[f] ?? '–').join(', ')}${UNIT[f]} ${one({ added_kg: rows[0].added_kg, edge_mm: rows[0].edge_mm })}`.trim();
+  return rows.map((r) => one({ ...r, max: v.max }, '', ' reps')).join(' · ');
+}
+
+/** "5×10s +12kg @20mm", "3×3 −10kg", "7/3s ×6 ×3 +5kg @20mm", "20 min", "12, 10, 9 reps". */
+export function formatTarget(type: ExType, v: Values): string {
+  if (v.by_set?.length) return each(v);
+  // Repeaters: short rests between reps.
+  if (v.on_s != null && v.off_s != null && v.off_s < 20) return `${v.on_s}/${v.off_s}s ×${v.reps_per_set}${v.sets ? ` ×${v.sets}` : ''} ${one({ added_kg: v.added_kg, edge_mm: v.edge_mm })}`.trim();
+  const unnamed = v.sets && !one({ ...v, added_kg: null, edge_mm: null });
+  if (unnamed) return `${type === 'REPS' || type === 'HANG' ? `${v.sets}×?` : `${v.sets} set${v.sets === 1 ? '' : 's'}`} ${one(v)}`.trim();
+  return one(v, v.sets ? `${v.sets}×` : '', v.sets ? '' : ' reps') || (type === 'SESSION' ? 'session' : '');
+}
+
+/** For a closed card: "5 sets · 5–10s" instead of every set. */
+export function formatShort(type: ExType, v: Values): string {
+  const full = formatTarget(type, v);
+  if (!v.by_set?.length || !full.includes(' · ')) return full;
+  const f = COUNTED.find((x) => v.by_set!.some((r) => r[x] != null));
+  const all = f ? v.by_set.map((r) => r[f]).filter((x) => x != null) : [];
+  const [lo, hi] = [Math.min(...all), Math.max(...all)];
+  return `${v.by_set.length} sets${f ? ` · ${lo === hi ? lo : `${lo}–${hi}`}${UNIT[f]}` : ''}`;
+}
+
+const span = (s: number) => (s < 60 || s % 30 ? `${s} s` : `${s / 60} min`);
+/** "3 min between sets, 3 s between reps". Empty when the plan says nothing. */
+export const restText = (v: Values) => [
+  v.sets && v.rest_s ? `${span(v.rest_s)} between sets` : '', v.on_s != null && v.off_s ? `${span(v.off_s)} between reps` : '',
+].filter(Boolean).join(', ');
 
 /** The label of a done log: "RPE 7", or "Done" when it was logged without one (allowed when the app doesn't suggest a target). */
 export function effort(rpe: number | null | undefined): string {

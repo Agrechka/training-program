@@ -3,7 +3,7 @@
   import { me } from '../lib/data.svelte.ts';
   import { when } from '../lib/dates.ts';
   import { commentsFor, feed, type Comment, type FeedItem } from '../lib/social.ts';
-  import { formatTarget } from '../lib/values.ts';
+  import { formatTarget, performed } from '../lib/values.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import FriendList from './FriendList.svelte';
   import { requests } from '../lib/friends.svelte.ts';
@@ -86,7 +86,7 @@
         </button>
         {#if open === it.kind + it.id}
           <div class="detail">
-            <span>{it.kind === 'achievement' ? `${it.grade} · ${it.style}` : it.type ? formatTarget(it.type, { ...it.target, ...it.actual }) : ''}{#if it.rpe}<span class="muted"> · RPE {it.rpe}</span>{/if}</span>
+            <span>{it.kind === 'achievement' ? `${it.grade} · ${it.style}` : it.type ? formatTarget(it.type, performed(it.target, it.actual)) : ''}{#if it.rpe}<span class="muted"> · RPE {it.rpe}</span>{/if}</span>
             {#if it.note}<div class="muted">“{it.note}”</div>{/if}
             <Comments target={it.week_item_id ? { week_item_id: it.week_item_id } : { achievement_id: it.id }} ownerId={it.user_id} {myId}
               bind:comments={comments[idOf(it)]} />

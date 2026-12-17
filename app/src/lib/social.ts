@@ -1,5 +1,5 @@
 import { howTo } from './library.ts';
-import { inOrder, type ExType, type Focus, type Theme, type Values } from 'coach-core';
+import { inOrder, type ExType, type Focus, type Theme, type Track, type Values } from 'coach-core';
 import { me, supabase } from './data.svelte.ts';
 import { readValues } from './values.ts';
 
@@ -103,7 +103,7 @@ export interface FriendWeek {
   program: { id: string; theme: Theme; weeks: number; cycle: { name: string; goal: string } } | null;
   weekNo: number;
   items: { id: string; name: string; movement_key: string; discipline: string | null; grip: string | null; type: ExType; session_no: number; target: Values;
-           library: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null } | null;
+           library: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null; tracks?: Track[] | null } | null;
            log: { id: string; done: boolean; rpe: number | null; note: string | null; actual: Values } | null }[];
 }
 
@@ -111,7 +111,7 @@ export async function friendWeek(userId: string): Promise<FriendWeek> {
   const { data: program } = await supabase.from('programs').select('id, theme, weeks, cycle:cycles(name, goal)')
     .eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (!program) return { program: null, weekNo: 0, items: [] };
-  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, focus))').eq('program_id', program.id);
+  const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, focus, tracks))').eq('program_id', program.id);
   const weekNo = Math.max(0, ...(items ?? []).map((i) => i.week_no as number));
   const cur = (items ?? []).filter((i) => i.week_no === weekNo);
   const { data: logs } = await supabase.from('logs').select('*').in('week_item_id', cur.map((i) => i.id));

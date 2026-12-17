@@ -5,8 +5,24 @@ import type { ExType, Values } from './types.ts';
 
 /** Minutes on the wall for one go: the owner's estimates. */
 export const CLIMB_MINUTES = { rope: 8, bouldering: 1.5 } as const;
-/** An exercise someone made, until something estimates it better. */
+/** An exercise someone made that tracks nothing we can count. */
 export const UNKNOWN_MINUTES = 1;
+/** For an exercise someone made: seconds a rep takes, seconds a max set takes, and the rest between sets when they chose none. */
+const REP_S = 4, MAX_SET_S = 30, REST_S = 120;
+
+/** Minutes for an exercise someone made, from its sets, reps, times and rest. Null when there's nothing to count. */
+function fromNumbers(v: Values): number | null {
+  const sets = v.by_set?.length ? v.by_set : Array.from({ length: v.sets ?? 1 }, () => v);
+  let seconds = 0;
+  for (const s of sets) {
+    const reps = s.reps_per_set ?? s.reps;
+    const work = s.on_s != null && reps ? reps * s.on_s + (reps - 1) * (v.off_s ?? 0)
+      : s.minutes ? s.minutes * 60 : s.seconds ?? (reps ? reps * REP_S : v.max ? MAX_SET_S : null);
+    if (work == null) return null;
+    seconds += work + (v.sets ? v.rest_s ?? (sets.length > 1 ? REST_S : 0) : 0);
+  }
+  return seconds / 60;
+}
 
 /** Rests in minutes, `rep` in seconds. Rest counts after every set: the last one is for changing exercise. */
 type Timing =
@@ -56,9 +72,12 @@ interface Timed { movement_key: string; type: ExType; grip?: string | null }
 
 /** Minutes for one session. `known` is false for an exercise we can't estimate. */
 export function estimateMinutes(e: Timed, target: Values): { minutes: number; known: boolean } {
-  if (target.minutes) return { minutes: target.minutes, known: true };
   const c = CATALOG.find((x) => x.movement_key === e.movement_key && x.type === e.type && x.grip === (e.grip ?? null));
-  if (!c) return { minutes: UNKNOWN_MINUTES, known: false };
+  if (!c) {
+    const minutes = fromNumbers(target);
+    return { minutes: minutes ?? UNKNOWN_MINUTES, known: minutes != null };
+  }
+  if (target.minutes) return { minutes: target.minutes, known: true };
   const t = TIMING[c.id];
   const v: Values = { ...c.target, ...Object.fromEntries(Object.entries(target).filter(([, x]) => x != null)) };
   // One hang per set instead of several: the recommended ones don't apply.

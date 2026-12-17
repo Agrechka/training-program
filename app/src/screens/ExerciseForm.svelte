@@ -1,18 +1,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { BODY_TAGS, CATALOG, FOCUS_LABEL, GROUP_LABEL, groupOf, recommendedSwaps, type ExType, type Focus } from 'coach-core';
+  import { BODY_TAGS, CATALOG, FOCUS_LABEL, GROUP_LABEL, groupOf, recommendedSwaps, TRACK_LABEL, TRACKS, tracksFor, typeFor, type Focus, type Track } from 'coach-core';
   import { EXERCISE_ICONS } from '../lib/icons.ts';
   import { colorOf, lookOf } from '../lib/look.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { deleteExercise, GRIP_LABEL, imageUrl, myExercise, saveExercise, shrink, TYPE_LABEL, type Draft, type LibraryExercise } from '../lib/library.ts';
-  import { formatTarget, startTarget } from '../lib/values.ts';
+  import { deleteExercise, GRIP_LABEL, imageUrl, myExercise, saveExercise, shrink, tracksNow, type Draft, type LibraryExercise } from '../lib/library.ts';
 
-  const TYPES: { type: ExType; example: string }[] = [
-    { type: 'REPS', example: '3 × 5, +10 kg' },
-    { type: 'TIMED', example: '20 min' },
-    { type: 'HANG', example: '5 × 10 s, +5 kg, 20 mm' },
-    { type: 'SESSION', example: 'How hard, and a note' },
-  ];
+  /** Two rows of three: what most exercises need comes first. */
+  const TICKS: Track[] = ['sets', 'reps', 'edge', 'time', 'weight', 'distance'];
 
   // Inside a block (onsaved and oncancel given) it opens in place instead of as a page.
   let { id, name = '', onsaved, oncancel }: {
@@ -22,18 +17,18 @@
   const from = $derived(id.startsWith('new/') ? CATALOG.find((c) => c.id === id.slice(4)) : undefined);
   const close = () => (oncancel ? oncancel() : history.back());
   let old = $state<LibraryExercise | null>(null);
-  let d = $state<Draft>({ name: '', type: 'REPS', discipline: null, grip: null, description: '', icon: null, focus: [] });
-  /** A new exercise starts without a type: one chosen for you is easy to miss. */
-  let chosen = $state(false);
-  let missing = $state(false);
-  let typeTop = $state<HTMLElement>();
-  const start = $derived(formatTarget(d.type, startTarget(d.type)).replace('session', ''));
+  let d = $state<Draft>({ name: '', tracks: [], discipline: null, grip: null, description: '', icon: null, focus: [] });
+  /** Its ticks when it was opened. */
+  let before = $state<Track[]>([]);
+  const retracked = $derived(before.join() !== d.tracks.join());
+  /** What decides its group, colour and swaps. */
+  const shown = $derived({ ...d, type: old?.type ?? typeFor(d.tracks, d.discipline), movement_key: old?.movement_key });
   let picking = $state(false);
-  const swaps = $derived(recommendedSwaps(d).map((e) => e.name));
+  const swaps = $derived(recommendedSwaps(shown).map((e) => e.name));
   const swapText = $derived(swaps.length
     ? `Can be swapped with ${swaps.slice(0, 3).join(', ')}${swaps.length > 3 ? ` and ${swaps.length - 3} more` : ''}.`
     : '');
-  const look = $derived(lookOf({ ...d, movement_key: old?.movement_key }));
+  const look = $derived(lookOf(shown));
   // undefined: keep the current photo; null: remove it
   let image = $state.raw<Blob | null | undefined>(undefined);
   let preview = $state<string | null>(null);
@@ -45,14 +40,15 @@
   onMount(async () => {
     try {
       if (id === 'new') d.name = name;
-      else if (from) d = { name: `My ${from.name.charAt(0).toLowerCase()}${from.name.slice(1)}`, type: from.type, discipline: from.discipline, grip: from.grip, description: from.description, icon: from.icon, focus: [...from.focus] };
+      else if (from) d = { name: `My ${from.name.charAt(0).toLowerCase()}${from.name.slice(1)}`, tracks: tracksFor(from, from.target), discipline: from.discipline, grip: from.grip, description: from.description, icon: from.icon, focus: [...from.focus] };
       else {
         old = await myExercise(id);
         if (!old) throw new Error('This exercise isn’t in your list any more.');
-        d = { name: old.name, type: old.type, discipline: old.discipline, grip: old.grip, description: old.description ?? '', icon: old.icon, focus: [...old.focus] };
+        const now = await tracksNow(old);
+        d = { name: old.name, tracks: TRACKS.filter((t) => now.includes(t)), discipline: old.discipline, grip: old.grip, description: old.description ?? '', icon: old.icon, focus: [...old.focus] };
         if (old.image_path) void imageUrl(old.image_path).then((u) => { if (image === undefined) preview = u; });
       }
-      chosen = id !== 'new';
+      before = [...d.tracks];
       loaded = true;
     } catch (e) {
       error = (e as Error).message;
@@ -65,17 +61,19 @@
   }
   onDestroy(() => show(null));
 
-  function setType(t: ExType) {
-    if (chosen && d.type === t) return;
-    chosen = true;
-    missing = false;
-    if (old?.type === t) return void Object.assign(d, { type: t, discipline: old.discipline, grip: old.grip }); // back to how it was
-    d.type = t;
-    d.discipline = t === 'SESSION' ? 'bouldering' : null;
-    d.grip = t === 'HANG' ? 'half_crimp' : null;
+  function toggle(t: Track) {
+    d.tracks = TRACKS.filter((x) => (x === t ? !d.tracks.includes(x) : d.tracks.includes(x)));
+    if (t === 'edge') d.grip = d.tracks.includes('edge') ? old?.grip ?? 'half_crimp' : null;
   }
+  /** How the ticks work together, in a line. */
+  const ticked = $derived.by(() => {
+    const has = (t: Track) => d.tracks.includes(t), rest = d.tracks.filter((t) => t !== 'sets' && !(t === 'time' && has('reps')));
+    if (!d.tracks.length) return 'Nothing to count: you log how hard it was, and a note.';
+    const names = rest.map((t, i) => (i ? TRACK_LABEL[t].toLowerCase() : TRACK_LABEL[t])).join(', ');
+    return [has('sets') && rest.length ? `${names}: for each set.` : '', has('time') && has('reps') ? 'Time: for each rep.' : '', has('sets') ? '' : 'Done in one go, without sets.'].filter(Boolean).join(' ');
+  });
 
-  const group = $derived(groupOf({ ...d, movement_key: old?.movement_key }));
+  const group = $derived(groupOf(shown));
   function toggleFocus(f: Focus) {
     d.focus = d.focus.includes(f) ? d.focus.filter((x) => x !== f) : [...d.focus, f];
   }
@@ -109,12 +107,6 @@
   }
   function save() {
     if (!d.name.trim()) return void (error = 'Give the exercise a name.');
-    if (!chosen) {
-      error = '';
-      missing = true;
-      typeTop?.scrollIntoView({ block: 'center' });
-      return;
-    }
     if (!onsaved) return void run(() => saveExercise(old, $state.snapshot(d), image));
     busy = true;
     error = '';
@@ -127,7 +119,7 @@
 {#if loaded}
   <div class="head">
     <button class="tile" aria-label="Choose icon" aria-expanded={picking} onclick={() => (picking = !picking)}>
-      <ExerciseIcon of={{ ...d, movement_key: old?.movement_key }} size={64} /><span>Icon</span>
+      <ExerciseIcon of={shown} size={64} /><span>Icon</span>
     </button>
     <div style="flex:1"><label for="ex-name">Name</label><input id="ex-name" bind:value={d.name} maxlength="200" /></div>
   </div>
@@ -136,47 +128,42 @@
       <div class="icons" role="group" aria-label="Icons">
         {#each Object.entries(EXERCISE_ICONS) as [key, { label }]}
           <button class:on={look.icon === key} aria-label={label} title={label} aria-pressed={look.icon === key} onclick={() => (d.icon = key)}>
-            <ExerciseIcon of={{ ...d, movement_key: old?.movement_key, icon: key }} size={44} />
+            <ExerciseIcon of={{ ...shown, icon: key }} size={44} />
           </button>
         {/each}
       </div>
     </div>
   {/if}
 
-  <p class="label" id="type-label" bind:this={typeTop}>What do you log?</p>
-  <div class="types" role="group" aria-labelledby="type-label">
-    {#each TYPES as { type, example }}
-      <button class:on={chosen && d.type === type} aria-pressed={chosen && d.type === type} onclick={() => setType(type)}>
-        <strong>{TYPE_LABEL[type]}</strong><span class="muted">{example}</span></button>
-    {/each}
+  <p class="label" id="track-label">What do you track?</p>
+  <div class="ticks" role="group" aria-labelledby="track-label">
+    {#each TICKS as t}<button class="pill" class:on={d.tracks.includes(t)} aria-pressed={d.tracks.includes(t)} onclick={() => toggle(t)}>{TRACK_LABEL[t]}</button>{/each}
   </div>
-  {#if chosen && d.type === 'SESSION'}
-    <label for="ex-kind">Discipline</label>
-    <select id="ex-kind" bind:value={d.discipline}>
-      <option value="bouldering">Bouldering</option>
-      <option value="rope">Rope</option>
-    </select>
-  {:else if chosen && d.type === 'HANG'}
+  <p class="muted hint" aria-live="polite" data-testid="ticked">{ticked}</p>
+  {#if d.tracks.includes('edge')}
     <label for="ex-kind">Grip</label>
     <select id="ex-kind" bind:value={d.grip}>
       {#each Object.entries(GRIP_LABEL) as [v, label]}<option value={v}>{label}</option>{/each}
     </select>
   {/if}
-  {#if old && d.type !== old.type}
-    <p class="muted hint" role="status">Past logs stay the same. {start ? `Your next sessions default to ${start}. Change that in Edit week.` : 'Your next sessions become climbing sessions.'}</p>
-  {/if}
+  {#if old && retracked}<p class="muted hint" role="status">Past logs stay the same. Your next sessions ask for these numbers: set them in Edit week.</p>{/if}
 
-  {#if missing}<p class="error" role="alert">Choose what you log.</p>{/if}
-  {#if d.type !== 'SESSION'}
-    <p class="label" id="body-label">Body part</p>
-    <div class="row" role="group" aria-labelledby="body-label" style="gap:6px">
-      {#each BODY_TAGS as f}<button class="pill" class:on={d.focus.includes(f)} aria-pressed={d.focus.includes(f)} onclick={() => toggleFocus(f)}><span class="dot" style={`background:var(--${colorOf(groupOf({ type: 'REPS', focus: [f] }))})`}></span>{FOCUS_LABEL[f]}</button>{/each}
-    </div>
-    <p class="muted hint" aria-live="polite" data-testid="group">{group
-      ? `Shown with ${GROUP_LABEL[group].toLowerCase()}.${d.focus.filter((f) => (BODY_TAGS as readonly Focus[]).includes(f)).length > 1 ? ' With several, the first one here decides.' : ''}`
-      : 'Gives the exercise its colour and its place in your block.'}</p>
-    {#if swapText}<p class="muted hint" aria-live="polite">{swapText}</p>{/if}
+  <p class="label" id="body-label">What does it train?</p>
+  <div class="row" role="group" aria-labelledby="body-label" style="gap:6px">
+    <button class="pill" class:on={d.discipline} aria-pressed={!!d.discipline} onclick={() => (d.discipline = d.discipline ? null : old?.discipline ?? 'bouldering')}><span class="dot" style="background:var(--red)"></span>Climbing</button>
+    {#each BODY_TAGS as f}<button class="pill" class:on={d.focus.includes(f)} aria-pressed={d.focus.includes(f)} onclick={() => toggleFocus(f)}><span class="dot" style={`background:var(--${colorOf(groupOf({ type: 'REPS', focus: [f] }))})`}></span>{FOCUS_LABEL[f]}</button>{/each}
+  </div>
+  {#if d.discipline}
+    <label for="ex-climb">Kind of climbing</label>
+    <select id="ex-climb" bind:value={d.discipline}>
+      <option value="bouldering">Bouldering</option>
+      <option value="rope">Rope</option>
+    </select>
   {/if}
+  <p class="muted hint" aria-live="polite" data-testid="group">{group
+    ? `Shown with ${GROUP_LABEL[group].toLowerCase()}.${d.focus.filter((f) => (BODY_TAGS as readonly Focus[]).includes(f)).length + (d.discipline ? 1 : 0) > 1 ? ' With several, the first one here decides.' : ''}`
+    : 'Gives the exercise its colour and its place in your block.'}</p>
+  {#if swapText}<p class="muted hint" aria-live="polite">{swapText}</p>{/if}
 
   <label for="ex-desc">Description</label>
   <textarea id="ex-desc" rows="5" maxlength="2000" bind:value={d.description}
@@ -218,9 +205,8 @@
   .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; }
   .icons button { background: none; padding: 3px; border-radius: 16px; display: grid; place-items: center; }
   .icons button.on { box-shadow: 0 0 0 2px var(--text); }
-  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .types button { display: grid; gap: 2px; align-content: start; padding: 12px 14px; text-align: left; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; }
-  .types button.on { box-shadow: 0 0 0 2px var(--text); }
+  .ticks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ticks .pill { min-height: 44px; padding: 6px 4px; border-radius: 22px; font-size: 14px; }
   .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
   .hint { margin: 6px 0; font-size: 13px; }
   .pill { padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 400; border-radius: 18px; }

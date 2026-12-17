@@ -7,6 +7,7 @@ import { DAYS, outbox } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
 import { saveFile } from './file.ts';
 import { howTo, kindOf } from './library.ts';
+import { formatTarget } from './values.ts';
 import { sessionPlace } from './order.ts';
 import { block, type Entry, type PastBlock, type PastProgram } from './logbook.ts';
 
@@ -19,19 +20,22 @@ const COLUMNS: { title: string; width: number; always?: boolean; of: (e: Entry, 
   { title: 'Day', width: 12, always: true, of: (e) => (e.day ? DAYS[e.day - 1] : '') },
   { title: 'Exercise', width: 32, always: true, of: (e) => e.exercise.name },
   { title: 'Session', width: 9, of: (e, week) => { const n = week.filter((x) => x.exercise_id === e.exercise_id).length; return n > 1 ? `${sessionPlace(e, week)} of ${n}` : ''; } },
-  { title: 'Type', width: 22, always: true, of: (e) => kind(e) },
+  { title: 'Sets, if different', width: 30, of: (e) => (e.target.by_set?.length ? formatTarget(e.type, e.target) : '') },
+  { title: 'Tracks', width: 26, always: true, of: (e) => kind(e) },
   { title: 'Sets', width: 7, of: (e) => e.target.sets },
-  { title: 'Reps', width: 7, of: (e) => e.target.reps },
+  { title: 'Reps', width: 7, of: (e) => (e.target.max ? 'Max' : e.target.reps) },
   { title: 'Hangs per set', width: 10, of: (e) => e.target.reps_per_set },
   { title: 'Time per rep (s)', width: 11, of: (e) => e.target.seconds ?? e.target.on_s },
+  { title: 'Distance (m)', width: 10, of: (e) => e.target.distance_m },
+  { title: 'Rest between sets (s)', width: 12, of: (e) => e.target.rest_s },
   { title: 'Rest between hangs (s)', width: 14, of: (e) => e.target.off_s },
-  { title: 'Added weight (kg)', width: 13, of: (e) => e.target.added_kg },
+  { title: 'Weight (kg)', width: 13, of: (e) => e.target.added_kg },
   { title: 'Edge (mm)', width: 9, of: (e) => e.target.edge_mm },
   { title: 'Duration (min)', width: 11, of: (e) => e.target.minutes },
   { title: 'Done', width: 10, always: true, of: (e) => (e.upcoming ? '' : e.log ? (e.log.done ? 'Yes' : 'Skipped') : 'No') },
 ];
 const identity = (e: Entry) => ({ movement_key: e.exercise.movement_key, type: e.type, grip: e.exercise.grip });
-const kind = (e: Entry) => kindOf({ ...identity(e), discipline: e.exercise.discipline });
+const kind = (e: Entry) => kindOf({ ...identity(e), discipline: e.exercise.discipline, tracks: e.exercise.library?.tracks }, e.target);
 const longDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const shortDate = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -87,7 +91,7 @@ export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[
   sheets.push({
     sheet: 'Exercises', columns: [{ width: 32 }, { width: 24 }, { width: 90 }], stickyRowsCount: 1, orientation: 'landscape',
     data: [
-      ['Exercise', 'Type', 'How to do it'].map(head),
+      ['Exercise', 'Tracks', 'How to do it'].map(head),
       ...[...seen.values()].sort((a, b) => a.exercise.name.localeCompare(b.exercise.name)).map((e) => [cell(e.exercise.name), cell(kind(e)), cell(about(e))]),
     ],
   });

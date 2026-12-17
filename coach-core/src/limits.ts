@@ -55,6 +55,7 @@ export const TABLE: Record<Theme, { REPS: Row; HANG: Row }> = {
 export const LIMITS = {
   /** Strength blocks: REPS targets are capped at this many reps. */
   strengthMaxReps: 5,
+  /** Suggestions never take weight off, unless the athlete already does (an added weight below 0). */
   minAddedKg: 0,
   minSets: 1,
   /** Re-entry after a pause (rule 1b). */
@@ -71,7 +72,7 @@ export function limitsBlock(): string {
     s.kind === 'hold' ? 'hold' : `${s.delta > 0 ? '+' : ''}${s.delta} ${s.kind}`;
   const lines: string[] = [
     'LIMITS AND RULES BASELINE (these numbers override any number in the coaching principles):',
-    `- Added weight never below ${LIMITS.minAddedKg} kg; sets never below ${LIMITS.minSets}.`,
+    `- Added weight never below ${LIMITS.minAddedKg} kg, unless the athlete's own is already below 0; sets never below ${LIMITS.minSets}.`,
     `- Strength blocks: REPS targets at most ${LIMITS.strengthMaxReps} reps.`,
     '- HANG: only the added weight may change; sets, seconds, repeaters and edge are the athlete\'s.',
     `- Your target may be at most +${LIMITS.aiCeiling.kg} kg, +${LIMITS.aiCeiling.sets} set, +${LIMITS.aiCeiling.reps} rep above the rules baseline. Lower is always allowed.`,

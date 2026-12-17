@@ -4,12 +4,13 @@
 // limits from limits.ts (D4).
 
 import { LIMITS, TABLE, type Step } from './limits.ts';
-import type { HistoryLog, SuggestInput, Suggestion, Values } from './types.ts';
+import type { Track } from './tracks.ts';
+import type { HistoryLog, SuggestInput, Suggestion, NumberField, Values } from './types.ts';
 
 const n = (v: number | null | undefined, fallback = 0) => (v == null ? fallback : v);
 
 /** Actual value for a field, falling back to the target (one-tap logs). */
-function actualOf(log: HistoryLog, key: keyof Values): number | null {
+function actualOf(log: HistoryLog, key: NumberField): number | null {
   const a = log.actual[key];
   if (a != null) return a;
   const t = log.target[key];
@@ -22,7 +23,7 @@ function edgeOf(log: HistoryLog): number | null {
 
 /** Rule 4: did the athlete fall short of the target's volume? Extra load or volume is not a miss. */
 export function missedTarget(type: 'REPS' | 'HANG', log: HistoryLog): boolean {
-  const keys: (keyof Values)[] =
+  const keys: (NumberField)[] =
     type === 'REPS' ? ['sets', 'reps'] : ['sets', 'seconds', 'reps_per_set'];
   return keys.some((k) => {
     const target = log.target[k];
@@ -33,13 +34,22 @@ export function missedTarget(type: 'REPS' | 'HANG', log: HistoryLog): boolean {
 
 function clampTarget(t: Values, input: SuggestInput): Values {
   const out = { ...t };
-  if (out.added_kg != null) out.added_kg = Math.max(LIMITS.minAddedKg, round1(out.added_kg));
+  if (out.added_kg != null) out.added_kg = floorKg(out.added_kg, input.lastTarget.added_kg);
   if (out.sets != null) out.sets = Math.max(LIMITS.minSets, out.sets);
   if (input.theme === 'strength' && input.type === 'REPS' && out.reps != null) {
     out.reps = Math.min(LIMITS.strengthMaxReps, out.reps);
   }
   return out;
 }
+
+/** The weight in `own` is the athlete's: below 0, they already take weight off, so suggestions may too. */
+const floorKg = (kg: number, own: number | null | undefined) => (n(own) < 0 ? round1(kg) : Math.max(LIMITS.minAddedKg, round1(kg)));
+
+/** A step on a number that isn't tracked would change something nobody sees. */
+const TRACKED = { kg: 'weight', sets: 'sets', reps: 'reps', hold: null } as const;
+
+/** Sets done with different weights or edges: there's no single number to go on from. */
+const mixed = (log: HistoryLog) => !!log.actual.by_set?.some((s, _, [first]) => (s.added_kg ?? null) !== (first.added_kg ?? null) || (s.edge_mm ?? null) !== (first.edge_mm ?? null));
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
@@ -69,14 +79,18 @@ function describe(step: Step): string {
 
 export function suggest(input: SuggestInput): Suggestion {
   const { type, lastTarget, history, weeksOff } = input;
+  const tracks = (t: Track) => !input.tracks || input.tracks.includes(t);
 
   // 1. Coach off → copy.
   if (!input.coachEnabled) return { target: { ...lastTarget }, reason: 'coach off' };
 
   // 1b. Re-entry after a pause (REPS/HANG).
   if ((type === 'REPS' || type === 'HANG') && weeksOff >= LIMITS.reentry.weeksForKgDrop) {
-    const t: Values = { ...lastTarget, added_kg: n(lastTarget.added_kg) - LIMITS.reentry.kgDrop };
-    if (weeksOff >= LIMITS.reentry.weeksForSetDrop && lastTarget.sets != null) {
+    const less = (kg: number | null | undefined) => floorKg(n(kg) - LIMITS.reentry.kgDrop, kg);
+    const t: Values = { ...lastTarget };
+    if (tracks('weight')) t.added_kg = less(lastTarget.added_kg);
+    if (lastTarget.by_set && tracks('weight')) t.by_set = lastTarget.by_set.map((s) => ({ ...s, added_kg: less(s.added_kg) }));
+    if (weeksOff >= LIMITS.reentry.weeksForSetDrop && lastTarget.sets != null && !lastTarget.by_set) {
       t.sets = lastTarget.sets - LIMITS.reentry.setDrop;
     }
     return { target: clampTarget(t, input), reason: `re-entry after ${weeksOff} weeks off` };
@@ -84,6 +98,9 @@ export function suggest(input: SuggestInput): Suggestion {
 
   // 2. Time and climbing sessions are never changed by the rules.
   if (type === 'TIMED' || type === 'SESSION') return { target: { ...lastTarget }, reason: 'hold' };
+
+  // 2b. Max sets and sets that differ: the plan stays, the card shows last time.
+  if (lastTarget.max || lastTarget.by_set?.length) return { target: { ...lastTarget }, reason: lastTarget.max ? 'max sets: same plan' : 'different sets: same plan' };
 
   // Which edge are we on? The latest completed session this week decides; else the target.
   const doneThisWeek = history.filter((h) => h.thisWeek && h.done);
@@ -101,10 +118,12 @@ export function suggest(input: SuggestInput): Suggestion {
     };
   }
 
+  if (mixed(lastLog)) return { target: { ...lastTarget }, reason: 'your sets differed: hold' };
+
   // Base for progression: the athlete's targets, but what they actually lifted,
   // on the edge they actually used.
   const base: Values = { ...lastTarget };
-  base.added_kg = actualOf(lastLog, 'added_kg') ?? lastTarget.added_kg ?? 0;
+  if (tracks('weight')) base.added_kg = actualOf(lastLog, 'added_kg') ?? lastTarget.added_kg ?? 0;
   if (type === 'HANG' && edge != null) base.edge_mm = edge;
 
   const doneAtEdge = history.filter((h) => h.done && atEdge(h));
@@ -144,7 +163,10 @@ export function suggest(input: SuggestInput): Suggestion {
     why = `RPE ${rpe}`;
   }
 
-  const target = clampTarget(applyStep(base, step), input);
+  const field = TRACKED[step.kind];
+  if (field && !tracks(field)) step = { kind: 'hold' };
+  // Their own weight is what they used: below 0 also counts when the target wasn't.
+  const target = clampTarget(applyStep(base, step), { ...input, lastTarget: base });
   let reason = `${why}: ${describe(step)}`;
   if (input.theme === 'power' && step === row.easy && step.kind === 'kg') {
     reason += ' (or try a harder variant)';

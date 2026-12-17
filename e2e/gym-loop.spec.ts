@@ -56,10 +56,11 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
 
   // A session comment on bouldering.
-  await page.locator('.card', { hasText: 'Bouldering' }).first().locator('button.body').click();
-  await page.getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Session note').fill('Projected the 7C, fell at the last move twice');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  // The card stayed open after the RPE.
+  const boulder = page.locator('.card', { hasText: 'Bouldering' }).first();
+  await boulder.getByRole('button', { name: 'Numbers & note' }).or(boulder.getByRole('button', { name: 'Add note' })).click();
+  await boulder.getByLabel('Session note').fill('Projected the 7C, fell at the last move twice');
+  await boulder.getByRole('button', { name: 'Save', exact: true }).click();
 
   // Finish week → review with rules prefill.
   await page.getByRole('button', { name: 'Finish week' }).click();
@@ -72,7 +73,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await expect(pull.getByText('RPE 6: +2 kg')).toBeVisible();
 
   // Override pull-ups by hand, then start week 2.
-  await pull.getByLabel('kg').fill('19');
+  await pull.getByLabel('kg', { exact: true }).fill('19');
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of 5')).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Max hangs' }).first().getByText('5×10s +11kg @20mm')).toBeVisible();

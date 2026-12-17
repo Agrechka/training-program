@@ -16,7 +16,7 @@ const GROUP_OF: Record<(typeof BODY_TAGS)[number], Group> = {
   fingers: 'fingers', pull: 'fingers', core: 'body', push: 'body', legs: 'body', mobility: 'mobility', cardio: 'cardio',
 };
 
-export interface Sortable { movement_key?: string | null; type?: ExType | null; grip?: string | null; focus?: readonly Focus[] | null }
+export interface Sortable { movement_key?: string | null; type?: ExType | null; discipline?: string | null; grip?: string | null; focus?: readonly Focus[] | null }
 
 /** Exercises from before tags existed. */
 const BY_KEY: Record<string, Focus[]> = { 'weighted-pullup': ['pull', 'strength'], running: ['cardio'], stretching: ['mobility'] };
@@ -24,9 +24,12 @@ export const inCatalog = (e: Sortable) =>
   CATALOG.find((c) => c.movement_key === e.movement_key && c.type === e.type && c.grip === (e.grip ?? null));
 const tagsOf = (e: Sortable): readonly Focus[] => inCatalog(e)?.focus ?? (e.focus?.length ? e.focus : BY_KEY[e.movement_key ?? ''] ?? []);
 
-/** Null when nothing says what it trains. Climbing sessions and hangs need no tag: their type says it. */
+/** Climbing is a tag (bouldering or rope). Where it isn't known, the type says it. */
+export const isClimbing = (e: Pick<Sortable, 'type' | 'discipline'>) => (e.discipline === undefined ? e.type === 'SESSION' : e.discipline !== null);
+
+/** Null when nothing says what it trains. Hangs need no body part: their type says it. */
 export function groupOf(e: Sortable): Group | null {
-  if (e.type === 'SESSION') return 'climbing';
+  if (isClimbing(e)) return 'climbing';
   const tags = tagsOf(e);
   const first = BODY_TAGS.find((t) => tags.includes(t));
   return first ? GROUP_OF[first] : inCatalog(e)?.group ?? (e.type === 'HANG' ? 'fingers' : null);

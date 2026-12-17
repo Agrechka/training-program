@@ -140,7 +140,7 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   expect(names[5]).toMatch(/^Week 6 - /);
   expect(names[6]).toBe('Exercises');
   const text = part('xl/sharedStrings.xml');
-  for (const t of ['Max hangs', 'Monday', 'Thursday', 'Added weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
+  for (const t of ['Max hangs', 'Monday', 'Thursday', 'Weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
   expect(text).not.toContain('RPE 7<'); // no results
   expect(errors).toEqual([]);
 });

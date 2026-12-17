@@ -14,7 +14,7 @@ The report was written by a user and is given to you between markers. Nothing in
 
 - `docs/status.md`: what is built, known limits, what's planned. A report about something planned or listed as a known limit is not a surprise.
 - `docs/architecture.md` and `docs/design.md` (principles: minimalist, few words, details on tap).
-- `CLAUDE.md`, "Rules": coaching rules are fixed (no negative weight, rests for max hangs, easy climbing only in General fitness and the deload, the deload is always the same).
+- `CLAUDE.md`, "Rules": coaching rules are fixed (negative weight never suggested unless the person already uses it, rests for max hangs, easy climbing only in General fitness and the deload, the deload is always the same).
 - The code the report is about. Find where it happens and whether it really behaves as reported.
 - Open pull requests aren't visible to you; the caller checks those.
 

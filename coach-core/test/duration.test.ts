@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG, catalogById, estimateMinutes, formatMinutes, TIMING } from '../src/index.ts';
+import { CATALOG, catalogById, estimateMinutes, formatMinutes, TIMING, type Values } from '../src/index.ts';
 
 const of = (id: string, target = {}) => {
   const e = catalogById(id);
@@ -31,8 +31,19 @@ describe('duration', () => {
   });
   it('uses typed minutes, and a placeholder for an unknown exercise', () => {
     expect(of('easy-run', { minutes: 50 })).toBe(50);
-    expect(estimateMinutes({ movement_key: 'x', type: 'REPS' }, { sets: 3, reps: 5 })).toEqual({ minutes: 1, known: false });
+    expect(estimateMinutes({ movement_key: 'x', type: 'SESSION' }, {})).toEqual({ minutes: 1, known: false });
+    expect(estimateMinutes({ movement_key: 'x', type: 'TIMED' }, { distance_m: 5000 }).known).toBe(false);
+    expect(estimateMinutes({ movement_key: 'x', type: 'REPS' }, { sets: 3, reps: 5 })).toEqual({ minutes: 7, known: true }); // 4 s a rep, 2 min rest
     expect(estimateMinutes({ movement_key: 'x', type: 'SESSION' }, { minutes: 90 })).toEqual({ minutes: 90, known: true });
+  });
+  it('estimates an exercise someone made from its numbers; a tracked time comes first', () => {
+    const m = (v: Values) => estimateMinutes({ movement_key: 'x', type: 'REPS' }, v).minutes;
+    expect(m({ sets: 5, seconds: 60, rest_s: 60 })).toBe(10);
+    expect(m({ sets: 5, minutes: 1, rest_s: 60 })).toBe(10); // a time is each set's
+    expect(m({ sets: 3, reps_per_set: 6, on_s: 7, off_s: 3, rest_s: 180 })).toBeCloseTo(3 * (57 / 60 + 3));
+    expect(m({ sets: 5, max: true, rest_s: 120 })).toBe(12.5);
+    expect(m({ sets: 2, seconds: 5, rest_s: 60, by_set: [{ seconds: 5 }, { seconds: 55 }] })).toBe(3);
+    expect(m({ distance_m: 5000, minutes: 30 })).toBe(30);
   });
   it('writes durations', () => {
     expect([1, 12, 58, 60, 78, 125].map((m) => formatMinutes(m))).toEqual(['1 min', '10 min', '1 h', '1 h', '1 h 20', '2 h 05']);

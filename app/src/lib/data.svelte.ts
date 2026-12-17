@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
-import { inOrder, PHASE_ORDER, suggest, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Values } from 'coach-core';
+import { inOrder, isClimbing, PHASE_ORDER, rulesFor, suggest, tracksFor, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Track, type Values } from 'coach-core';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
-import { readValues, writeValues } from './values.ts';
+import { asTracked, performed, readValues, writeValues } from './values.ts';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -22,7 +22,7 @@ export interface Program {
 export interface Exercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
   grip: string | null; coach_enabled: boolean; sessions_per_week: number; sort_order: number;
-  library_id?: string | null; library?: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null } | null;
+  library_id?: string | null; library?: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null; tracks?: Track[] | null } | null;
 }
 export interface Item {
   id: string; exercise_id: string; week_no: number; session_no: number; type: ExType;
@@ -35,13 +35,17 @@ export interface Log {
   week_item_id: string; done: boolean; rpe: number | null; actual: Values;
   note: string | null; flexibility: number | null; logged_at: string; pending?: boolean;
 }
+/** One time I did an exercise, in any block. */
+export interface Past { logged_at: string; rpe: number | null; type: ExType; values: Values; note: string | null }
 export interface Week {
   program: Program;
   exercises: Exercise[];
   weekNo: number;
   items: Item[];
   logs: Record<string, Log>;
-  /** Notes from last week's logs, by exercise (shown on the card). */
+  /** The last time I did each exercise before this week, by exercise. Missing in an older offline copy. */
+  last?: Record<string, Past>;
+  /** Why I skipped it last week, by exercise. */
   lastNotes: Record<string, string>;
   fromCache?: boolean;
 }
@@ -118,7 +122,7 @@ export async function loadWeek(): Promise<Week | null> {
       return null;
     }
     const [{ data: exercises, error: e1 }, { data: allItems, error: e2 }] = await Promise.all([
-      supabase.from('exercises').select('*, library:exercise_library(description, image_path, icon, focus)').eq('program_id', program.id).order('sort_order'),
+      supabase.from('exercises').select('*, library:exercise_library(description, image_path, icon, focus, tracks)').eq('program_id', program.id).order('sort_order'),
       supabase.from('week_items').select('*').eq('program_id', program.id),
     ]);
     if (e1 || e2) throw e1 ?? e2;
@@ -132,12 +136,14 @@ export async function loadWeek(): Promise<Week | null> {
     const lastNotes: Record<string, string> = {};
     for (const l of logs ?? []) {
       if (lastIds.includes(l.week_item_id)) {
-        if (l.note) lastNotes[l.exercise_id] = l.note;
+        if (l.note && !l.done) lastNotes[l.exercise_id] = l.note;
       } else logMap[l.week_item_id] = toLog(l);
     }
     // An exercise removed from this week keeps its past weeks, but is no longer part of the block.
     const current = inOrder(((exercises ?? []) as Exercise[]).filter((e) => items.some((i) => i.exercise_id === e.id)), program.theme as Theme, (e) => ({ ...e, focus: e.library?.focus }));
-    const week: Week = { program, exercises: current, weekNo, items, logs: logMap, lastNotes };
+    // Extra: the week works without it.
+    const last = await lastTimes(current, items.map((i) => i.id)).catch(() => ({}));
+    const week: Week = { program, exercises: current, weekNo, items, logs: logMap, last, lastNotes };
     localStorage.setItem(CACHE_KEY, JSON.stringify(week));
     syncState.offline = false;
     return await overlayPending(week);
@@ -147,6 +153,38 @@ export async function loadWeek(): Promise<Week | null> {
     syncState.offline = true;
     return overlayPending({ ...(JSON.parse(cached) as Week), fromCache: true });
   }
+}
+
+type Identity = { movement_key: string; type: ExType; grip?: string | null };
+/** The last time I did each of these, in any block, by id. Leaves out the given sessions. */
+export async function lastTimes(list: (Identity & { id: string })[], except: string[] = []): Promise<Record<string, Past>> {
+  if (!list.length) return {};
+  let q = supabase.from('exercises').select('movement_key, type, grip, programs!inner(user_id), logs!inner(*, week_items(*))')
+    .eq('programs.user_id', await me()).in('movement_key', [...new Set(list.map((e) => e.movement_key))]).eq('logs.done', true);
+  if (except.length) q = q.not('logs.week_item_id', 'in', `(${except.join(',')})`);
+  const { data, error } = await q.order('logged_at', { referencedTable: 'logs', ascending: false }).limit(1, { referencedTable: 'logs' });
+  if (error) throw error;
+  const rows = (data ?? []) as unknown as (Identity & { logs: Record<string, unknown>[] })[];
+  return Object.fromEntries(list.flatMap((e) => {
+    const l = rows.filter((r) => r.movement_key === e.movement_key && r.type === e.type && r.grip === (e.grip ?? null))
+      .flatMap((r) => r.logs).sort((a, b) => Date.parse(b.logged_at as string) - Date.parse(a.logged_at as string))[0];
+    return l ? [[e.id, {
+      logged_at: l.logged_at as string, rpe: l.rpe as number | null, type: e.type, note: l.note as string | null,
+      values: performed(readValues(l.week_items as Record<string, unknown>, 'target_'), readValues(l, 'actual_')),
+    }]] : [];
+  }));
+}
+
+/** The last time I did this session's exercise before it: earlier this week, or before. */
+export function lastTime(week: Week, item: Item): Past | null {
+  const own = week.logs[item.id];
+  const before = own?.done ? Date.parse(own.logged_at) : Infinity;
+  const thisWeek = week.items.flatMap((i): Past[] => {
+    const l = week.logs[i.id];
+    return i.exercise_id === item.exercise_id && i.id !== item.id && l?.done && Date.parse(l.logged_at) < before
+      ? [{ logged_at: l.logged_at, rpe: l.rpe, type: i.type, values: performed(i.target, l.actual), note: l.note }] : [];
+  });
+  return [...thisWeek, ...[week.last?.[item.exercise_id] ?? []].flat()].sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at))[0] ?? null;
 }
 
 /** Shows queued (unsynced) logs on top of server data. */
@@ -178,14 +216,6 @@ export async function clearLog(week: Week, weekItemId: string) {
   delete week.logs[weekItemId];
   localStorage.setItem(CACHE_KEY, JSON.stringify(week));
   await outbox.enqueue({ week_item_id: weekItemId, done: false, rpe: null, note: null, flexibility: null, actual: {}, clear: true });
-  // Logged before its type was corrected: once cleared, the session takes the new type (trigger logs_cleared).
-  const item = week.items.find((i) => i.id === weekItemId);
-  if (!item || item.type === week.exercises.find((e) => e.id === item.exercise_id)?.type) return;
-  if (await outbox.flush()) return;
-  const { data } = await supabase.from('week_items').select('*').eq('id', weekItemId).maybeSingle();
-  if (!data) return;
-  Object.assign(item, toItem(data));
-  localStorage.setItem(CACHE_KEY, JSON.stringify(week));
 }
 
 let planning: Promise<unknown> = Promise.resolve();
@@ -201,14 +231,12 @@ export function planDay(week: Week, itemId: string, day: number | null): Promise
 }
 
 
-/**
- * This week's target of an exercise. Sessions logged before its type was corrected keep the old
- * type's numbers: they don't count, and when nothing else is left it's the starting target.
- */
-export function targetOf(week: Week, ex: Exercise): Values {
-  const items = week.items.filter((i) => i.exercise_id === ex.id && i.type === ex.type);
-  return (items.find((i) => i.session_no === 1) ?? items[0])?.target ?? readValues({ ...ex }, 'base_');
-}
+/** An exercise of the week with what it tracks. */
+const tracked = (ex: Exercise) => ({ ...ex, tracks: ex.library?.tracks });
+/** This week's target of an exercise, with the numbers it tracks now. */
+export const targetOf = (week: Week, ex: Exercise): Values =>
+  asTracked(tracked(ex), (week.items.find((i) => i.exercise_id === ex.id && i.session_no === 1) ?? week.items.find((i) => i.exercise_id === ex.id))?.target ?? {});
+export const tracksOfItem = (ex: Exercise, v: Values): Track[] => tracksFor(tracked(ex), v);
 
 export async function updateTarget(itemIds: string[], target: Values) {
   const { error } = await supabase.from('week_items').update(writeValues(target, 'target_')).in('id', itemIds);
@@ -230,10 +258,10 @@ export interface ProposalRow {
 async function history(week: Week, ex: Exercise): Promise<HistoryLog[]> {
   let q = supabase
     .from('logs')
-    .select('*, week_items!inner(program_id, week_no, type, target_sets, target_reps, target_seconds, target_added_kg, target_edge_mm, target_minutes, target_on_s, target_off_s, target_reps_per_set), exercises!inner(movement_key, grip)')
+    .select('*, week_items!inner(program_id, week_no, target_sets, target_reps, target_seconds, target_added_kg, target_edge_mm, target_minutes, target_on_s, target_off_s, target_reps_per_set, target_by_set), exercises!inner(movement_key, type, grip)')
     .eq('user_id', await me())
     .eq('exercises.movement_key', ex.movement_key)
-    .eq('week_items.type', ex.type)
+    .eq('exercises.type', ex.type)
     .order('logged_at', { ascending: false })
     .limit(30);
   q = ex.grip ? q.eq('exercises.grip', ex.grip) : q.is('exercises.grip', null);
@@ -266,9 +294,9 @@ export async function openReview(week: Week) {
   const weeksOff = await weeksOffJustEnded();
   const rows: ProposalRow[] = [];
   for (const ex of week.exercises) {
-    const current = targetOf(week, ex);
+    const current = targetOf(week, ex), tracks = tracksOfItem(ex, current);
     const baseline = suggest({
-      theme: week.program.theme, type: ex.type, coachEnabled: ex.coach_enabled, lastTarget: current,
+      theme: week.program.theme, type: rulesFor(tracks, isClimbing(ex)), tracks, coachEnabled: ex.coach_enabled, lastTarget: current,
       history: await history(week, ex), weeksOff,
     });
     rows.push({ exercise_id: ex.id, name: ex.name, type: ex.type, current, target: baseline.target, reason: baseline.reason, baseline });
@@ -293,8 +321,12 @@ export async function openReview(week: Week) {
     await supabase.from('week_reviews').update({ stats, proposal: rows }).eq('id', review.id);
   }
   const edited = (review.edited ?? null) as ProposalRow[] | null;
-  // Exercises may have been added, removed or given another type since the draft was edited.
-  return { review, stats, rows: rows.map((r) => edited?.find((e) => e.exercise_id === r.exercise_id && e.type === r.type) ?? r), isLast: week.weekNo >= week.program.weeks };
+  // Exercises may have been added or removed, or track other numbers, since the draft was edited.
+  const draft = (r: ProposalRow) => {
+    const e = edited?.find((x) => x.exercise_id === r.exercise_id), ex = week.exercises.find((x) => x.id === r.exercise_id)!;
+    return e ? { ...e, target: asTracked(tracked(ex), e.target) } : r;
+  };
+  return { review, stats, rows: rows.map(draft), isLast: week.weekNo >= week.program.weeks };
 }
 
 export async function saveDraftEdits(reviewId: string, rows: ProposalRow[]) {
@@ -400,11 +432,8 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
       check(await supabase.from('week_items').upsert(items(e, 1, e.sessions_per_week), { onConflict: 'exercise_id,week_no,session_no' }));
       continue;
     }
-    if (JSON.stringify(targetOf(week, old)) !== JSON.stringify(e.target)) {
-      const mine = week.items.filter((i) => i.exercise_id === e.id && i.type === e.type);
-      if (mine.length) await updateTarget(mine.map((i) => i.id), e.target);
-      else check(await supabase.from('exercises').update(writeValues(e.target, 'base_')).eq('id', e.id!)); // next week starts from it
-    }
+    const mine = week.items.filter((i) => i.exercise_id === e.id);
+    if (JSON.stringify(targetOf(week, old)) !== JSON.stringify(e.target)) await updateTarget(mine.map((i) => i.id), e.target);
     const n = e.sessions_per_week;
     if (n > old.sessions_per_week)
       check(await supabase.from('week_items').upsert(items(e, old.sessions_per_week + 1, n), { onConflict: 'exercise_id,week_no,session_no' }));
@@ -427,12 +456,9 @@ export async function previousExercises(): Promise<NewExercise[]> {
     .order('week_no', { ascending: false });
   // Only what was still in the block at the end, without the deload week.
   const last = items?.[0]?.week_no;
-  return (ex ?? []).filter((e) => (items ?? []).some((i) => i.exercise_id === e.id && i.week_no === last)).map((e) => {
-    const item = items?.find((i) => i.exercise_id === e.id && i.type === e.type); // none if its type was corrected since
-    return {
-      name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
-      coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
-      target: item ? readValues(item, 'target_') : readValues(e, 'base_'),
-    };
-  });
+  return (ex ?? []).filter((e) => (items ?? []).some((i) => i.exercise_id === e.id && i.week_no === last)).map((e) => ({
+    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+    coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
+    target: readValues((items ?? []).find((i) => i.exercise_id === e.id) ?? e, items?.length ? 'target_' : 'base_'),
+  }));
 }

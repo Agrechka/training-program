@@ -26,9 +26,10 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: /^Remove Open-hand/ }).click(); // logged: asks first
   await card('Open-hand').getByRole('button', { name: 'Keep' }).click();
   await card('Mobility').locator('button.body').click();
-  await card('Mobility').getByLabel('per week').fill('3');
+  await card('Mobility').getByRole('button', { name: '2× a week', exact: true }).click();
+  await card('Mobility').getByLabel('Times a week').fill('3');
   await card('Weighted pull-ups').locator('button.body').click();
-  await card('Weighted pull-ups').getByLabel('kg').fill('22');
+  await card('Weighted pull-ups').getByLabel('kg', { exact: true }).fill('22');
   await page.getByRole('button', { name: '+ Add exercise' }).click();
   await page.getByLabel('Search exercises').fill('campus ladd');
   await expect(page.getByRole('button', { name: /^Campus ladders/ })).toBeInViewport({ ratio: 1 });
@@ -42,7 +43,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: '+ New exercise' }).click();
   const tile = page.getByRole('button', { name: 'Choose icon' }).locator('span').first();
   await expect(tile).toHaveAttribute('style', /--gray/); // until a body part is chosen
-  await page.getByRole('button', { name: /^Sets and reps/ }).click();
+  for (const name of ['Sets', 'Reps', 'Weight']) await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: 'Cardio', exact: true }).click();
   await expect(tile).toHaveAttribute('style', /--purple/);
   await page.getByRole('button', { name: 'Legs', exact: true }).click(); // the first group counts

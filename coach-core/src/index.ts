@@ -11,3 +11,5 @@ export * from './duration.ts';
 export * from './deload.ts';
 export * from './swap.ts';
 export * from './order.ts';
+export * from './tracks.ts';
+export * from './rpe.ts';

@@ -65,6 +65,8 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 
 **Pictures.** People have a round picture: a drawn character (`avatar-art.ts`, our own drawings) or their photo. A tap on a big picture shows it full screen with the mantra.
 
+**Numbers of an exercise.** Always `SetFields.svelte`. The usual case first (one line for every set); rest, "Different for each set" and "1× a week" are small links that open on a tap. A dotted underline under a unit means a tap changes it.
+
 **Words.** Sentence case, no full stop on buttons, the climber's words (send, project, RPE, deload). Name things the same everywhere (`reference/words.md`). No exclamation marks in the interface.
 
 ## 5. Don't
