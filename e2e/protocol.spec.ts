@@ -68,6 +68,7 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await page.getByLabel('Search exercises').fill('Finger rolls');
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await expect(page.getByLabel('Name')).toHaveValue('Finger rolls');
+  await page.getByRole('button', { name: /^Sets and reps/ }).click();
   // What it trains decides the swaps; the form says which.
   await expect(page.getByRole('button', { name: 'Strength', exact: true })).toHaveCount(0); // no phase to fill in
   await page.getByRole('group', { name: 'Body part' }).getByRole('button', { name: 'Legs' }).click();
@@ -195,6 +196,7 @@ test('an exercise I made can be swapped in and out of a block', async ({ page })
   await page.getByRole('button', { name: 'Exercises' }).click();
   await page.getByRole('button', { name: '+ New exercise' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Shrimp squats');
+  await page.getByRole('button', { name: /^Sets and reps/ }).click();
   await page.getByRole('button', { name: 'Legs', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.card', { hasText: 'Shrimp squats' })).toBeVisible();

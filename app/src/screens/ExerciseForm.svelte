@@ -4,7 +4,15 @@
   import { EXERCISE_ICONS } from '../lib/icons.ts';
   import { colorOf, lookOf } from '../lib/look.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { deleteExercise, GRIP_LABEL, imageUrl, kindOf, myExercise, saveExercise, shrink, TYPE_LABEL, type Draft, type LibraryExercise } from '../lib/library.ts';
+  import { deleteExercise, GRIP_LABEL, imageUrl, myExercise, saveExercise, shrink, TYPE_LABEL, type Draft, type LibraryExercise } from '../lib/library.ts';
+  import { formatTarget, startTarget } from '../lib/values.ts';
+
+  const TYPES: { type: ExType; example: string }[] = [
+    { type: 'REPS', example: '3 × 5, +10 kg' },
+    { type: 'TIMED', example: '20 min' },
+    { type: 'HANG', example: '5 × 10 s, 20 mm edge' },
+    { type: 'SESSION', example: 'How hard, and a note' },
+  ];
 
   // Inside a block (onsaved and oncancel given) it opens in place instead of as a page.
   let { id, name = '', onsaved, oncancel }: {
@@ -15,6 +23,11 @@
   const close = () => (oncancel ? oncancel() : history.back());
   let old = $state<LibraryExercise | null>(null);
   let d = $state<Draft>({ name: '', type: 'REPS', discipline: null, grip: null, description: '', icon: null, focus: [] });
+  /** A new exercise starts without a type: one chosen for you is easy to miss. */
+  let chosen = $state(false);
+  let missing = $state(false);
+  let typeTop = $state<HTMLElement>();
+  const start = $derived(formatTarget(d.type, startTarget(d.type)).replace('session', ''));
   let picking = $state(false);
   const swaps = $derived(recommendedSwaps(d).map((e) => e.name));
   const swapText = $derived(swaps.length
@@ -39,6 +52,7 @@
         d = { name: old.name, type: old.type, discipline: old.discipline, grip: old.grip, description: old.description ?? '', icon: old.icon, focus: [...old.focus] };
         if (old.image_path) void imageUrl(old.image_path).then((u) => { if (image === undefined) preview = u; });
       }
+      chosen = id !== 'new';
       loaded = true;
     } catch (e) {
       error = (e as Error).message;
@@ -52,6 +66,10 @@
   onDestroy(() => show(null));
 
   function setType(t: ExType) {
+    if (chosen && d.type === t) return;
+    chosen = true;
+    missing = false;
+    if (old?.type === t) return void Object.assign(d, { type: t, discipline: old.discipline, grip: old.grip }); // back to how it was
     d.type = t;
     d.discipline = t === 'SESSION' ? 'bouldering' : null;
     d.grip = t === 'HANG' ? 'half_crimp' : null;
@@ -91,6 +109,12 @@
   }
   function save() {
     if (!d.name.trim()) return void (error = 'Give the exercise a name.');
+    if (!chosen) {
+      error = '';
+      missing = true;
+      typeTop?.scrollIntoView({ block: 'center' });
+      return;
+    }
     if (!onsaved) return void run(() => saveExercise(old, $state.snapshot(d), image));
     busy = true;
     error = '';
@@ -119,27 +143,30 @@
     </div>
   {/if}
 
-  {#if old}
-    <p class="muted">{kindOf(old)}</p>
-  {:else}
-    <label for="ex-type">Type</label>
-    <div class="row">
-      <select id="ex-type" value={d.type} onchange={(e) => setType((e.currentTarget as HTMLSelectElement).value as ExType)}>
-        {#each Object.entries(TYPE_LABEL) as [v, label]}<option value={v}>{label}</option>{/each}
-      </select>
-      {#if d.type === 'SESSION'}
-        <select bind:value={d.discipline} aria-label="Discipline">
-          <option value="bouldering">Bouldering</option>
-          <option value="rope">Rope</option>
-        </select>
-      {:else if d.type === 'HANG'}
-        <select bind:value={d.grip} aria-label="Grip">
-          {#each Object.entries(GRIP_LABEL) as [v, label]}<option value={v}>{label}</option>{/each}
-        </select>
-      {/if}
-    </div>
+  <p class="label" id="type-label" bind:this={typeTop}>What do you log?</p>
+  <div class="types" role="group" aria-labelledby="type-label">
+    {#each TYPES as { type, example }}
+      <button class:on={chosen && d.type === type} aria-pressed={chosen && d.type === type} onclick={() => setType(type)}>
+        <strong>{TYPE_LABEL[type]}</strong><span class="muted">{example}</span></button>
+    {/each}
+  </div>
+  {#if chosen && d.type === 'SESSION'}
+    <label for="ex-kind">Discipline</label>
+    <select id="ex-kind" bind:value={d.discipline}>
+      <option value="bouldering">Bouldering</option>
+      <option value="rope">Rope</option>
+    </select>
+  {:else if chosen && d.type === 'HANG'}
+    <label for="ex-kind">Grip</label>
+    <select id="ex-kind" bind:value={d.grip}>
+      {#each Object.entries(GRIP_LABEL) as [v, label]}<option value={v}>{label}</option>{/each}
+    </select>
+  {/if}
+  {#if old && d.type !== old.type}
+    <p class="muted hint" role="status">What you already logged keeps its numbers. {start ? `Sessions still to do start at ${start}: change it in Edit week.` : 'Sessions still to do become climbing sessions.'}</p>
   {/if}
 
+  {#if missing}<p class="error" role="alert">Choose what you log.</p>{/if}
   {#if d.type !== 'SESSION'}
     <p class="label" id="body-label">Body part</p>
     <div class="row" role="group" aria-labelledby="body-label" style="gap:6px">
@@ -181,7 +208,7 @@
 {:else if !error}
   <p class="muted">Loading…</p>
 {/if}
-{#if error}<p class="error">{error}</p>{/if}
+{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <style>
   .head { display: flex; gap: 14px; align-items: flex-end; }
@@ -191,6 +218,9 @@
   .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 8px; }
   .icons button { background: none; padding: 3px; border-radius: 16px; display: grid; place-items: center; }
   .icons button.on { box-shadow: 0 0 0 2px var(--text); }
+  .types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .types button { display: grid; gap: 2px; align-content: start; padding: 12px 14px; text-align: left; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; }
+  .types button.on { box-shadow: 0 0 0 2px var(--text); }
   .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
   .hint { margin: 6px 0; font-size: 13px; }
   .pill { padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 400; border-radius: 18px; }

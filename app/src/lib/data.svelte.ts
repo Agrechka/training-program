@@ -178,6 +178,14 @@ export async function clearLog(week: Week, weekItemId: string) {
   delete week.logs[weekItemId];
   localStorage.setItem(CACHE_KEY, JSON.stringify(week));
   await outbox.enqueue({ week_item_id: weekItemId, done: false, rpe: null, note: null, flexibility: null, actual: {}, clear: true });
+  // Logged before its type was corrected: once cleared, the session takes the new type (trigger logs_cleared).
+  const item = week.items.find((i) => i.id === weekItemId);
+  if (!item || item.type === week.exercises.find((e) => e.id === item.exercise_id)?.type) return;
+  if (await outbox.flush()) return;
+  const { data } = await supabase.from('week_items').select('*').eq('id', weekItemId).maybeSingle();
+  if (!data) return;
+  Object.assign(item, toItem(data));
+  localStorage.setItem(CACHE_KEY, JSON.stringify(week));
 }
 
 let planning: Promise<unknown> = Promise.resolve();
@@ -192,6 +200,15 @@ export function planDay(week: Week, itemId: string, day: number | null): Promise
   return save;
 }
 
+
+/**
+ * This week's target of an exercise. Sessions logged before its type was corrected keep the old
+ * type's numbers: they don't count, and when nothing else is left it's the starting target.
+ */
+export function targetOf(week: Week, ex: Exercise): Values {
+  const items = week.items.filter((i) => i.exercise_id === ex.id && i.type === ex.type);
+  return (items.find((i) => i.session_no === 1) ?? items[0])?.target ?? readValues({ ...ex }, 'base_');
+}
 
 export async function updateTarget(itemIds: string[], target: Values) {
   const { error } = await supabase.from('week_items').update(writeValues(target, 'target_')).in('id', itemIds);
@@ -209,13 +226,14 @@ export interface ProposalRow {
   baseline: Suggestion;
 }
 
-/** History of a movement (same grip) across blocks, newest first, for suggest(). */
+/** History of a movement (same type and grip) across blocks, newest first, for suggest(). */
 async function history(week: Week, ex: Exercise): Promise<HistoryLog[]> {
   let q = supabase
     .from('logs')
-    .select('*, week_items!inner(program_id, week_no, target_sets, target_reps, target_seconds, target_added_kg, target_edge_mm, target_minutes, target_on_s, target_off_s, target_reps_per_set), exercises!inner(movement_key, grip)')
+    .select('*, week_items!inner(program_id, week_no, type, target_sets, target_reps, target_seconds, target_added_kg, target_edge_mm, target_minutes, target_on_s, target_off_s, target_reps_per_set), exercises!inner(movement_key, grip)')
     .eq('user_id', await me())
     .eq('exercises.movement_key', ex.movement_key)
+    .eq('week_items.type', ex.type)
     .order('logged_at', { ascending: false })
     .limit(30);
   q = ex.grip ? q.eq('exercises.grip', ex.grip) : q.is('exercises.grip', null);
@@ -248,7 +266,7 @@ export async function openReview(week: Week) {
   const weeksOff = await weeksOffJustEnded();
   const rows: ProposalRow[] = [];
   for (const ex of week.exercises) {
-    const current = week.items.find((i) => i.exercise_id === ex.id && i.session_no === 1)?.target ?? {};
+    const current = targetOf(week, ex);
     const baseline = suggest({
       theme: week.program.theme, type: ex.type, coachEnabled: ex.coach_enabled, lastTarget: current,
       history: await history(week, ex), weeksOff,
@@ -275,8 +293,8 @@ export async function openReview(week: Week) {
     await supabase.from('week_reviews').update({ stats, proposal: rows }).eq('id', review.id);
   }
   const edited = (review.edited ?? null) as ProposalRow[] | null;
-  // Exercises may have been added or removed since the draft was edited.
-  return { review, stats, rows: rows.map((r) => edited?.find((e) => e.exercise_id === r.exercise_id) ?? r), isLast: week.weekNo >= week.program.weeks };
+  // Exercises may have been added, removed or given another type since the draft was edited.
+  return { review, stats, rows: rows.map((r) => edited?.find((e) => e.exercise_id === r.exercise_id && e.type === r.type) ?? r), isLast: week.weekNo >= week.program.weeks };
 }
 
 export async function saveDraftEdits(reviewId: string, rows: ProposalRow[]) {
@@ -382,8 +400,11 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
       check(await supabase.from('week_items').upsert(items(e, 1, e.sessions_per_week), { onConflict: 'exercise_id,week_no,session_no' }));
       continue;
     }
-    const mine = week.items.filter((i) => i.exercise_id === e.id);
-    if (JSON.stringify(mine[0].target) !== JSON.stringify(e.target)) await updateTarget(mine.map((i) => i.id), e.target);
+    if (JSON.stringify(targetOf(week, old)) !== JSON.stringify(e.target)) {
+      const mine = week.items.filter((i) => i.exercise_id === e.id && i.type === e.type);
+      if (mine.length) await updateTarget(mine.map((i) => i.id), e.target);
+      else check(await supabase.from('exercises').update(writeValues(e.target, 'base_')).eq('id', e.id!)); // next week starts from it
+    }
     const n = e.sessions_per_week;
     if (n > old.sessions_per_week)
       check(await supabase.from('week_items').upsert(items(e, old.sessions_per_week + 1, n), { onConflict: 'exercise_id,week_no,session_no' }));
@@ -406,9 +427,12 @@ export async function previousExercises(): Promise<NewExercise[]> {
     .order('week_no', { ascending: false });
   // Only what was still in the block at the end, without the deload week.
   const last = items?.[0]?.week_no;
-  return (ex ?? []).filter((e) => (items ?? []).some((i) => i.exercise_id === e.id && i.week_no === last)).map((e) => ({
-    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
-    coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
-    target: readValues((items ?? []).find((i) => i.exercise_id === e.id) ?? e, items?.length ? 'target_' : 'base_'),
-  }));
+  return (ex ?? []).filter((e) => (items ?? []).some((i) => i.exercise_id === e.id && i.week_no === last)).map((e) => {
+    const item = items?.find((i) => i.exercise_id === e.id && i.type === e.type); // none if its type was corrected since
+    return {
+      name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+      coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
+      target: item ? readValues(item, 'target_') : readValues(e, 'base_'),
+    };
+  });
 }

@@ -61,6 +61,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ `/invitefriend` emails the invitation itself (2026-12-15, server function `send-invite`): from the `MESSAGE_FROM` address through Brevo, signed with the founder's name, replies back to that address. Only the project's server key can call it, which the command fetches on the owner's Mac, and only to an address on the list. If it fails, the command opens a draft as before.
 - ✅ Find a friend by name, or by their whole email address (2026-12-15, `search_people`): only an exact address finds someone, any case, and the address is never shown. Someone without a name yet shows as "A climber without a name yet".
 - ✅ Feed: one card per person per day, picture and name first, exercises as small rows. A tap on a row shows the result, note, fist bump and comments.
+- ✅ The type of an exercise someone makes (2026-12-17): the form asks "What do you log?" with four cards (sets and reps, time, hang, climbing session), none chosen in advance, and it can be corrected later. What was logged keeps its numbers; this week's other sessions switch (`decisions/2026-12-17-exercise-type-chosen-and-correctable.md`). Needs the migration `20261217110000`.
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 
 ## Next features
@@ -82,6 +83,8 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ Docs reorganised (2026-12-17): `CLAUDE.md` stays short and points to `docs/` (this file, `architecture.md`, `app-map.md`, `design.md`, `reference/words.md`, `decisions/`, `findings/`, `handoffs/`) and to `experiments/`. Three role agents, `designer`, `coach` and `architect`, can run as parallel sessions in their own worktrees (`decisions/2026-12-17-docs-agents-and-parallel-sessions.md`).
 
 ## Known limits
+- An exercise someone makes with "Time" is logged in minutes: holds like 3 × 45 s can't be set, only the recommended ones have them.
+- After an exercise's type is corrected, the weeks before it don't count for next week's suggestion.
 - "1/2" counts by day (`app/src/lib/order.ts`), but lowering the sessions per week in Edit week still removes the ones made last. If one of those is logged, it refuses, even when an earlier one isn't.
 - Not tried on a real iPhone: the Excel and data downloads, and writing a comment with the keyboard open (the field closes on a tap elsewhere, not on scrolling). Not tried for real: the email draft of `/invitefriend`.
 - Searching other climbers' exercises takes about 1.6 s with 500 people (local test, 2026-12-13). The count of climbers per exercise is the slow part. Many people at the same moment wasn't tested.

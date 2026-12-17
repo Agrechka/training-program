@@ -37,6 +37,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await alice.getByRole('button', { name: 'Exercises' }).click();
   await alice.getByRole('button', { name: '+ New exercise' }).click();
   await alice.getByLabel('Name', { exact: true }).fill(`Dragon flag ${t}`);
+  await alice.getByRole('button', { name: /^Sets and reps/ }).click();
   await alice.getByLabel('Description').fill('Slow on the way down');
   await alice.getByLabel('Image').setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: await alice.screenshot() });
   await alice.getByRole('button', { name: 'Save', exact: true }).click();

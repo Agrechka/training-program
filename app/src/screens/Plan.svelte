@@ -93,7 +93,7 @@
         aria-label={`${ex.name}${ex.sessions_per_week > 1 ? ` ${sessionPlace(i, week.items)}/${ex.sessions_per_week}` : ''}`}>
         <span class="grab"><ExerciseIcon of={{ ...ex, ...ex.library }} size={40} /></span>
         <span class="text"><span>{ex.name}</span>
-          <span class="muted">{[formatTarget(ex.type, i.target), ex.sessions_per_week > 1 ? `${sessionPlace(i, week.items)}/${ex.sessions_per_week}` : '', week.logs[i.id]?.done ? 'done' : ''].filter(Boolean).join(' · ')}</span></span>
+          <span class="muted">{[formatTarget(i.type, i.target), ex.sessions_per_week > 1 ? `${sessionPlace(i, week.items)}/${ex.sessions_per_week}` : '', week.logs[i.id]?.done ? 'done' : ''].filter(Boolean).join(' · ')}</span></span>
         <span class="grab grip"><Icon name="grip-vertical" size={20} /></span>
       </button>
     {/each}

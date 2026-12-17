@@ -1,7 +1,7 @@
 import { CATALOG, FOCUS_LABEL, isDeload, type CatalogExercise, type ExType, type Focus, type ProtocolExercise, type Values } from 'coach-core';
-import { me, supabase, type NewExercise } from './data.svelte.ts';
+import { me, outbox, supabase, syncState, type NewExercise } from './data.svelte.ts';
 import { slug } from './slug.ts';
-import { readValues } from './values.ts';
+import { readValues, startTarget } from './values.ts';
 
 export const BUCKET = 'exercise-images';
 
@@ -15,7 +15,7 @@ export interface FoundExercise extends Omit<LibraryExercise, 'saved'> {
   user_id: string; owner_name: string; climbers: number; mine: boolean;
 }
 
-export const TYPE_LABEL: Record<ExType, string> = { HANG: 'Hang', REPS: 'Reps', TIMED: 'Time', SESSION: 'Climbing session' };
+export const TYPE_LABEL: Record<ExType, string> = { REPS: 'Sets and reps', TIMED: 'Time', HANG: 'Hang', SESSION: 'Climbing session' };
 export const GRIP_LABEL: Record<string, string> = {
   half_crimp: 'Half crimp', open_hand: 'Open hand', full_crimp: 'Full crimp', pinch: 'Pinch', other: 'Other',
 };
@@ -82,13 +82,27 @@ export async function searchExercises(q: string): Promise<FoundExercise[]> {
 
 export type Draft = Pick<LibraryExercise, 'name' | 'type' | 'discipline' | 'grip' | 'description' | 'icon' | 'focus'>;
 
+type Kind = Pick<LibraryExercise, 'type' | 'discipline' | 'grip'>;
+export const sameKind = (a: Kind, b: Kind) => a.type === b.type && a.discipline === b.discipline && a.grip === b.grip;
+
 /** Creates (id null) or updates an entry. image: a new photo, null to remove it, undefined to keep it. */
 export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null): Promise<LibraryExercise> {
   // Recommended exercises stay as they are: mine needs its own name.
   if (CATALOG.some((c) => slug(c.name) === slug(d.name))) throw new Error(`“${d.name.trim()}” is already a GetStrong exercise. Give yours another name.`);
+  const changed = !!old && !sameKind(old, d);
+  if (changed) {
+    if (isRecommended({ ...d, movement_key: old.movement_key })) throw new Error('That is already a GetStrong exercise: use that one instead.');
+    // A log still on the phone has the old type's numbers: it must arrive before its session changes.
+    await outbox.flush();
+    if (syncState.pending > 0) throw new Error('Some logs haven’t synced yet. Try again when you’re online.');
+  }
   const image_path = image ? await upload(image) : image;
   const fields = { name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, focus: d.focus, ...(image_path !== undefined && { image_path }) };
-  const { data, error } = old
+  // Also in my blocks; what I logged stays as it was. Safe to send again if the next step fails.
+  const kind = changed
+    ? await supabase.rpc('change_exercise_type', { entry: old.id, new_type: d.type, new_discipline: d.discipline, new_grip: d.grip, start: startTarget(d.type) })
+    : null;
+  const { data, error } = kind?.error ? kind : old
     ? await supabase.from('exercise_library').update(fields).eq('id', old.id).select(COLS).single()
     : await supabase.from('exercise_library').insert({
         ...fields, type: d.type, discipline: d.discipline, grip: d.grip, movement_key: slug(d.name),
@@ -167,27 +181,28 @@ export async function lastSettings(ids: string[]): Promise<Map<string, { coach_e
   const out = new Map<string, { coach_enabled: boolean; sessions_per_week: number; target: Values }>();
   if (!ids.length) return out;
   const { data, error } = await supabase.from('exercises')
-    .select('library_id, coach_enabled, sessions_per_week, programs!inner(created_at, weeks), week_items(*)').in('library_id', ids);
+    .select('library_id, type, coach_enabled, sessions_per_week, programs!inner(created_at, weeks), week_items(*)').in('library_id', ids);
   if (error) throw error;
   const rows = (data ?? []) as unknown as {
-    library_id: string; coach_enabled: boolean; sessions_per_week: number;
+    library_id: string; type: ExType; coach_enabled: boolean; sessions_per_week: number;
     programs: { created_at: string; weeks: number }; week_items: Record<string, unknown>[];
   }[];
   for (const r of rows.sort((a, b) => b.programs.created_at.localeCompare(a.programs.created_at))) {
-    const item = r.week_items.filter((i) => !isDeload(i.week_no as number, r.programs.weeks)).sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
+    // Weeks logged before its type was corrected have other numbers.
+    const item = r.week_items.filter((i) => i.type === r.type && !isDeload(i.week_no as number, r.programs.weeks)).sort((a, b) => (b.week_no as number) - (a.week_no as number))[0];
     if (item && !out.has(r.library_id)) out.set(r.library_id, { ...r, target: readValues(item, 'target_') });
   }
   return out;
 }
 
 /** My library entry as a block exercise, starting from the last target I had for it. */
-export async function asBlockExercise(e: LibraryExercise, fallback: Values): Promise<NewExercise> {
+export async function asBlockExercise(e: LibraryExercise): Promise<NewExercise> {
   const preset = CATALOG.find((c) => isSame(c, e));
   const last = (await lastSettings([e.id])).get(e.id);
   return {
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
     coach_enabled: last?.coach_enabled ?? preset?.coach ?? true, sessions_per_week: last?.sessions_per_week ?? 1,
-    target: last?.target ?? { ...(preset?.target ?? fallback) },
+    target: last?.target ?? { ...(preset?.target ?? startTarget(e.type)) },
   };
 }
 

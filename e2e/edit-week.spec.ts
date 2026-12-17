@@ -42,6 +42,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.getByRole('button', { name: '+ New exercise' }).click();
   const tile = page.getByRole('button', { name: 'Choose icon' }).locator('span').first();
   await expect(tile).toHaveAttribute('style', /--gray/); // until a body part is chosen
+  await page.getByRole('button', { name: /^Sets and reps/ }).click();
   await page.getByRole('button', { name: 'Cardio', exact: true }).click();
   await expect(tile).toHaveAttribute('style', /--purple/);
   await page.getByRole('button', { name: 'Legs', exact: true }).click(); // the first group counts

@@ -57,10 +57,11 @@
     open = false;
   }
 
-  const isSession = $derived(exercise.type === 'SESSION');
-  const fields = $derived(fieldsFor(exercise.type, item.target));
+  // The item's own type: a log made before the type was corrected keeps its numbers.
+  const isSession = $derived(item.type === 'SESSION');
+  const fields = $derived(fieldsFor(item.type, item.target));
   const sub = $derived([
-    formatTarget(exercise.type, log?.done ? { ...item.target, ...log.actual } : item.target),
+    formatTarget(item.type, log?.done ? { ...item.target, ...log.actual } : item.target),
     exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items)}/${exercise.sessions_per_week}` : '',
   ].filter(Boolean).join(' · '));
 </script>
@@ -102,7 +103,7 @@
             </span>
           {/each}
         </div>
-        {#if exercise.type === 'TIMED' && item.target.seconds == null}
+        {#if item.type === 'TIMED' && item.target.seconds == null}
           <label for={`${item.id}-flex`}>Flexibility (1 stiff, 5 loose)</label>
           <div class="chips five" id={`${item.id}-flex`}>
             {#each [1, 2, 3, 4, 5] as f}

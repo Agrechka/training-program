@@ -2,21 +2,21 @@
   import { onMount, tick } from 'svelte';
   import {
     buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL,
-    type ExType, type Theme, type Values,
+    type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
   import { startDeload } from '../lib/deload.ts';
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, currentCycle, deleteBlock, loadWeek, previousExercises, saveWeekExercises, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, currentCycle, deleteBlock, loadWeek, previousExercises, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
   import { blockWeekTotal, sessionTime } from '../lib/time.ts';
   import Icon from './Icon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
-  import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import { fieldsFor, formatTarget, LABEL, startTarget } from '../lib/values.ts';
 
   let { phase: wanted }: { phase?: string } = $props(); // chosen on the training program
   let week = $state<Week | null>(null);
@@ -56,7 +56,7 @@
         exercises = week.exercises.map((e) => ({
           id: e.id, name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
           coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week,
-          target: { ...week!.items.find((i) => i.exercise_id === e.id)!.target },
+          target: { ...targetOf(week!, e) },
         }));
       } else {
         const [prev, lib, c] = await Promise.all([previousExercises(), myExercises(), currentCycle()]);
@@ -170,7 +170,7 @@
     typed.set(idOf(ex), $state.snapshot(ex.target) as Values);
     const times = { sessions_per_week: ex.sessions_per_week };
     const next = 'own' in to
-      ? { ...await asBlockExercise($state.snapshot(to.own) as LibraryExercise, defaultTarget(to.own.type)), ...times }
+      ? { ...await asBlockExercise($state.snapshot(to.own) as LibraryExercise), ...times }
       : (await protocolExercises([{ ...to, ...times }], $state.snapshot(library) as LibraryExercise[]))[0];
     const place = catalogOf(ex)?.id ?? standIn.get(idOf(ex));
     standIn.delete(idOf(ex));
@@ -211,7 +211,7 @@
     if (p.from === 'catalog') return add((await protocolExercises([{ exercise: p.e, sessions_per_week: 1, target: p.e.target }], $state.snapshot(library) as LibraryExercise[]))[0]);
     const mine = p.from === 'climber' ? await copyExercise($state.snapshot(p.e) as typeof p.e) : p.e;
     if (p.from === 'climber') library.push(mine);
-    add(await asBlockExercise($state.snapshot(mine) as LibraryExercise, defaultTarget(mine.type)));
+    add(await asBlockExercise($state.snapshot(mine) as LibraryExercise));
   });
 
   const edit = (ex: NewExercise) => attempt(async () => {
@@ -227,8 +227,18 @@
   const saved = (e: LibraryExercise) => attempt(async () => {
     const ex = form!.ex;
     library = [...library.filter((l) => l.id !== e.id), e];
-    if (ex) ex.name = e.name;
-    const added = ex ? null : await asBlockExercise(e, defaultTarget(e.type));
+    if (ex) {
+      const before = idOf(ex), retyped = ex.type !== e.type;
+      Object.assign(ex, { name: e.name, type: e.type, discipline: e.discipline, grip: e.grip });
+      if (retyped) ex.target = startTarget(e.type);
+      if (idOf(ex) !== before) {
+        drawn = drawn.map((id) => (id === before ? idOf(ex) : id));
+        const place = standIn.get(before);
+        if (place && standIn.delete(before)) standIn.set(idOf(ex), place);
+        if (week) week = await loadWeek(); // its sessions changed too
+      }
+    }
+    const added = ex ? null : await asBlockExercise(e);
     form = null;
     if (added) add(added);
     else void show(ex);
@@ -239,9 +249,6 @@
     void show(ex);
   }
 
-  function defaultTarget(t: ExType): Values {
-    return t === 'HANG' ? { sets: 5, seconds: 10, added_kg: 0, edge_mm: 20 } : t === 'REPS' ? { sets: 3, reps: 5, added_kg: 0 } : t === 'TIMED' ? { minutes: 20 } : {};
-  }
 
   function toggleRepeaters(ex: NewExercise) {
     const t = ex.target;
@@ -352,7 +359,7 @@
       </div>
       <label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>
       <div class="row">
-        {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Name, icon, description</span></button>{/if}
+        {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Name, type, description</span></button>{/if}
         {#if !ex.id && ex.type === 'HANG'}<button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>{/if}
       </div>
       {/if}

@@ -46,7 +46,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 | Icon buttons | 44 px, no background (`button.icon`) | pencil, trophy |
 | Card | white, radius 16, soft shadow, 12 px padding (`.card`) | exercises, achievements, Feed |
 | Home card | dark (`--text`) with white text, a yellow progress bar | the current week |
-| Choice | two or three big buttons side by side, the chosen one outlined | Private / Public, bouldering / sport / Mix |
+| Choice | two to four big buttons, two or three to a row, the chosen one outlined; when a wrong choice matters, none is chosen in advance | Private / Public, bouldering / sport / Mix, "What do you log?" |
 | Tabs inside a screen | a gray row (a segmented control), the current tab a white raised pill | LogBook, Exercises, Friends |
 | Tag | small gray pill (`.tag`) | "Today" |
 | Bottom bar | five line icons, no labels, current one on a gray square, a red dot for news | `Nav.svelte` |

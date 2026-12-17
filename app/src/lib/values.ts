@@ -37,6 +37,20 @@ export function fieldsFor(type: ExType, v?: Values): Field[] {
   }
 }
 
+/** Where an exercise someone made starts, until they type their own numbers. */
+export function startTarget(type: ExType): Values {
+  switch (type) {
+    case 'REPS':
+      return { sets: 3, reps: 5, added_kg: 0 };
+    case 'HANG':
+      return { sets: 5, seconds: 10, added_kg: 0, edge_mm: 20 };
+    case 'TIMED':
+      return { minutes: 20 };
+    case 'SESSION':
+      return {};
+  }
+}
+
 export const LABEL: Record<Field, string> = {
   sets: 'sets', reps: 'reps', seconds: 'sec', added_kg: 'kg', edge_mm: 'mm',
   minutes: 'min', on_s: 'on s', off_s: 'off s', reps_per_set: 'hangs/set',
