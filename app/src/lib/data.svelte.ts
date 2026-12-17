@@ -245,7 +245,8 @@ export const targetOf = (week: Week, ex: Exercise): Values =>
 export const tracksOfItem = (ex: Exercise, v: Values): Track[] => tracksFor(tracked(ex), v);
 
 export async function updateTarget(itemIds: string[], target: Values) {
-  const { error } = await supabase.from('week_items').update(writeValues(target, 'target_')).in('id', itemIds);
+  // Changed by hand: the reason for the old target no longer holds.
+  const { error } = await supabase.from('week_items').update({ ...writeValues(target, 'target_'), reason: null }).in('id', itemIds);
   if (error) throw error;
 }
 
