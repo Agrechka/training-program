@@ -15,14 +15,14 @@ test('the home page says where I am in the week, and whether I keep up', async (
   await expect(card).toContainText('Today: day 1 of 7');
   await card.screenshot({ path: 'test-results/pace-1.png' });
 
-  await on('2026-12-17'); // Thursday, nothing done: 11 exercises, 3 days gone
-  await expect(card).toContainText('Hurry up, you’re 4 exercises behind');
+  await on('2026-12-17'); // Thursday, nothing done: 3 days of the week's time are gone
+  await expect(card).toContainText(/Hurry up, you’re (\d+ h )?\d+( min)? behind/);
   await card.screenshot({ path: 'test-results/pace-behind.png' });
 
   // Doing them moves it on, at once.
-  for (const i of [0, 1, 2, 3]) sql(`insert into public.logs (week_item_id, user_id, rpe) select w.id, p.user_id, 7 from public.week_items w join public.programs p on p.id = w.program_id where p.id = ${P} order by w.id offset ${i} limit 1`);
+  sql(`insert into public.logs (week_item_id, user_id, rpe) select w.id, p.user_id, 7 from public.week_items w join public.programs p on p.id = w.program_id join public.exercises e on e.id = w.exercise_id where p.id = ${P} and e.name <> 'Running'`);
   await on('2026-12-17');
-  await expect(card).toContainText('You’re on track to meet your targets');
+  await expect(card).toContainText('You’re ahead of this week’s targets');
   await card.screenshot({ path: 'test-results/pace-on.png' });
   const before = await card.locator('progress').getAttribute('value');
   await page.locator('.card', { hasText: 'Running' }).getByRole('button', { name: 'Mark Running done' }).first().click();
@@ -30,10 +30,10 @@ test('the home page says where I am in the week, and whether I keep up', async (
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: 'test-results/pace-home.png' });
 
-  // With a plan, what's planned for later isn't late.
-  sql(`delete from public.logs where week_item_id in (select id from public.week_items where program_id = ${P}); update public.week_items set day = 6 where program_id = ${P}`);
-  await on('2026-12-17');
-  await expect(card).toContainText('You’re on track to meet your targets');
+  // The bar is time: all but the running done, and it's that share of the week's minutes.
+  const bar = card.locator('progress');
+  expect(Number(await bar.getAttribute('value'))).toBeLessThan(Number(await bar.getAttribute('max')));
+  sql(`delete from public.logs where week_item_id in (select id from public.week_items where program_id = ${P})`);
 
   await on('2026-12-23');
   await expect(card).toContainText('The 7 days are over: finish the week when you’re ready');

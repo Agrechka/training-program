@@ -2,6 +2,8 @@ import { estimateMinutes, formatMinutes } from 'coach-core';
 import type { Item, NewExercise, Week } from './data.svelte.ts';
 
 const timeOf = (week: Week, i: Item) => estimateMinutes(week.exercises.find((e) => e.id === i.exercise_id)!, i.target);
+/** One exercise of the week, in minutes. */
+export const itemMinutes = (week: Week, i: Item) => timeOf(week, i).minutes;
 export const minutesOf = (week: Week, items: Item[]) => items.reduce((sum, i) => sum + timeOf(week, i).minutes, 0);
 /** How many different exercises have no known time, and count as the placeholder. */
 export const unknownTimes = (week: Week) => new Set(week.items.filter((i) => !timeOf(week, i).known).map((i) => i.exercise_id)).size;
