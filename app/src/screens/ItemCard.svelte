@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { canAdapt, isClimbing, rpeParts, tidy, type Values } from 'coach-core';
+  import { canAdapt, isClimbing, rpeText, tidy, type Values } from 'coach-core';
   import { saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
@@ -128,7 +128,10 @@
           <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
         {/each}
       </div>
-      {#if rpe != null}{@const means = rpeParts(rpe, tracks, isSession, actual)}<p class="means" aria-live="polite" use:fitLine={means} in:fade={{ duration: 150 }}><strong>{means.feel}</strong>{#if means.detail}<span>{` · ${means.detail}`}</span>{/if}</p>{/if}
+      {#if rpe != null}{@const means = rpeText(rpe, tracks, isSession, actual)}
+        <div class="scale" aria-hidden="true"><span class="mark" style:--r={rpe - 1}></span></div>
+        <p class="means" aria-live="polite" use:fitLine={means} in:fade={{ duration: 150 }}>{means}</p>
+      {/if}
       {#if last}<LastTime past={last} />{/if}
 
       {#if details}
@@ -185,9 +188,12 @@
   .chips.five { grid-template-columns: repeat(5, 1fr); }
   .chip { padding: 0; min-height: 44px; border-radius: 10px; font-size: 15px; }
   .chip.on { background: var(--text); color: #fff; }
-  /* What the tapped RPE means: the feeling in black, the detail in grey, on one line (fit-line.ts). */
-  .means { margin: 8px 2px 0; color: rgb(23 24 28 / 0.55); line-height: 1.35; overflow: hidden; }
-  .means strong { color: var(--text); font-weight: 500; }
+  /* What the tapped RPE means: under a thin line, a short black mark under the number tapped; the words below, on one line (fit-line.ts). */
+  .scale { position: relative; margin-top: 8px; border-top: 1px solid var(--line); }
+  .mark { position: absolute; top: -1.5px; height: 2px; border-radius: 1px; background: var(--text);
+    /* Under chip r: the 10 chips share the width less the 9 gaps of 4px. */
+    width: calc((100% - 36px) / 10 - 12px); left: calc(((100% - 36px) / 10 + 4px) * var(--r) + 6px); transition: left 0.2s ease; }
+  .means { margin: 7px 0 0; color: rgb(23 24 28 / 0.7); line-height: 1.35; overflow: hidden; }
   .skipped { opacity: 0.6; }
   .edit { margin-top: 12px; }
   .actions { margin-top: 12px; gap: 16px; }

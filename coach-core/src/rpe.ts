@@ -31,9 +31,3 @@ export function rpeText(rpe: number, tracks: readonly Track[], climbing = false,
   return HARD[!climbing && tracks.includes('reps') && !tracks.includes('time') ? 'reps' : 'other'][rpe - 6];
 }
 
-/** The same, in two parts: the feeling ("Hard") and the detail ("a little left at the end"), without the full stop. */
-export function rpeParts(rpe: number, tracks: readonly Track[], climbing = false, v: Values = {}): { feel: string; detail: string } {
-  const text = rpeText(rpe, tracks, climbing, v).replace(/\.$/, '');
-  const cut = text.search(/[:,]/);
-  return cut < 0 ? { feel: text, detail: '' } : { feel: text.slice(0, cut), detail: text.slice(cut + 1).trim() };
-}

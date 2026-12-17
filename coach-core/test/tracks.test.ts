@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAdapt, canSwap, CATALOG, fit, groupOf, maxOf, rpeParts, rpeText, rulesFor, setFields, startTarget, suggest, tidy, TRACKS, tracksFor, tracksOf, typeFor, validate, type HistoryLog, type SuggestInput, type Track, type Values } from '../src/index.ts';
+import { canAdapt, canSwap, CATALOG, fit, groupOf, maxOf, rpeText, rulesFor, setFields, startTarget, suggest, tidy, TRACKS, tracksFor, tracksOf, typeFor, validate, type HistoryLog, type SuggestInput, type Track, type Values } from '../src/index.ts';
 
 /** All 64 combinations of ticks. */
 const ALL = Array.from({ length: 64 }, (_, i) => TRACKS.filter((_, b) => i & (1 << b)));
@@ -128,11 +128,3 @@ it('every RPE has a meaning that fits the exercise', () => {
   expect(rpeText(8, ['reps'], true)).toBe('Hard: a little left at the end.');
 });
 
-describe('the RPE in two parts', () => {
-  it('the feeling, then the detail, without the full stop', () => {
-    expect(rpeParts(8, ['reps'])).toEqual({ feel: 'Hard', detail: 'about 2 reps left' });
-    expect(rpeParts(6, ['time'])).toEqual({ feel: 'Clearly working', detail: 'but you could go on for long' });
-    expect(rpeParts(2, ['reps'])).toEqual({ feel: 'Very easy', detail: '' });
-    expect(rpeParts(8, ['edge', 'time'], false, { seconds: 5 })).toEqual({ feel: 'Hard', detail: 'you could have held about 1 s more' });
-  });
-});
