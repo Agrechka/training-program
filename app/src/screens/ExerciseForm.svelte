@@ -10,7 +10,7 @@
   const TYPES: { type: ExType; example: string }[] = [
     { type: 'REPS', example: '3 × 5, +10 kg' },
     { type: 'TIMED', example: '20 min' },
-    { type: 'HANG', example: '5 × 10 s, 20 mm edge' },
+    { type: 'HANG', example: '5 × 10 s, +5 kg, 20 mm' },
     { type: 'SESSION', example: 'How hard, and a note' },
   ];
 

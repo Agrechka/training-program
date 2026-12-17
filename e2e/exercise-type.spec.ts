@@ -55,13 +55,20 @@ test('the type is chosen, not assumed, and can be corrected after logging', asyn
   const row = page.locator('[data-ex]', { hasText: 'Towel hang' });
   await row.locator('button.body').click();
   await row.getByLabel('mm').fill('15');
+  await row.getByLabel('kg').fill('5'); // hangs take added weight
   // Corrected again from inside the block: only the grip, so the numbers stay.
   await page.getByRole('button', { name: 'Edit Towel hang' }).click();
   await page.getByLabel('Grip').selectOption('half_crimp');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(row).toContainText('5×10s @15mm');
+  await expect(row).toContainText('5×10s +5kg @15mm');
   await page.getByRole('button', { name: 'Save this week' }).click();
-  await expect(card.last()).toContainText('5×10s @15mm');
+  await expect(card.last()).toContainText('5×10s +5kg @15mm');
+  await card.last().locator('button.body').click();
+  await card.last().getByRole('button', { name: 'Numbers & note' }).click();
+  await expect(card.last().getByLabel('kg')).toHaveValue('5');
+  await card.last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/t-hang-log.png' });
+  await card.last().locator('button.body').click();
   await expect(card.first()).toContainText('3×6');
 
   // Clearing the wrong log lets it be logged as a hang.
