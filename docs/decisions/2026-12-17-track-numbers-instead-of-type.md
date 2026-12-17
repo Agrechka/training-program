@@ -12,7 +12,7 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 
 ## Decision
 
-- **What to track:** any of Sets, Reps, Time, Distance (km or m), Added weight, Edge (with the grip). "Added weight", not "Weight", which reads like body weight (the owner, 2026-12-17); below 0 it's weight taken off. With Sets ticked, the others describe one set. Ticking none is fine: only how hard it was, and a note.
+- **What to track:** any of Sets, Reps, Time, Distance (km or m), Weight, Edge (with the grip). "Weight" is the weight used, not body weight; the owner tried "Added weight" and went back (2026-12-17): a dumbbell isn't added to anything, and +10kg or −5kg makes it clear. With Sets ticked, the others describe one set. Ticking none is fine: only how hard it was, and a note.
 - **Sets** is a tick like the others (the owner looked for it and didn't find it in the first prototype). How many is chosen when planning, starting at 3. Without it, the exercise is done in one go, like a run.
 - **Time** is the time of a set, or of each rep when reps are tracked too (3 × 3 × 7 s). In seconds or minutes.
 - **Same or different** isn't a property of the exercise. A plan and a log each start with one line for all sets; "Different for each set" opens one line per set. Equal sets are shown short (5×8), others in full (12, 10, 9, 8, 7 reps). With one number per set the lines become small boxes side by side.
