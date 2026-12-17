@@ -15,7 +15,7 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 - **What to track:** any of Sets, Reps, Time, Weight, Edge (with the grip). With Sets ticked, the others describe one set. Ticking none is fine: only how hard it was, and a note.
 - **Sets** is a tick like the others (the owner looked for it and didn't find it in the first prototype). How many is chosen when planning, starting at 3. Without it, the exercise is done in one go, like a run.
 - **Time** is the time of a set, or of each rep when reps are tracked too (3 × 3 × 7 s). In seconds or minutes.
-- **Same or different** isn't a property of the exercise. A plan and a log each start with one line for all sets; "Different for each set" opens one line per set. Equal sets are shown short (5×8), others in full (12, 10, 9, 8, 7 reps).
+- **Same or different** isn't a property of the exercise. A plan and a log each start with one line for all sets; "Different for each set" opens one line per set. Equal sets are shown short (5×8), others in full (12, 10, 9, 8, 7 reps). With one number per set the lines become small boxes side by side, and "And back down" adds the same sets in reverse: 1 2 3 4 5 becomes the pyramid 1 2 3 4 5 4 3 2 1, also with weight or edges.
 - **As many as I can** replaces the number of reps, or the time when there are no reps. Logging then opens set by set, empty.
 - **One tap** on how hard it was still logs everything as planned.
 - **How long it takes** is separate from what is tracked: the app estimates it, and "Takes about 12 min" can be typed over in the block. What is typed comes first.
@@ -31,6 +31,7 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 - **Cards that can be ticked together:** "Hang" and "Sets and reps" both contain sets and weight, so the overlap confuses.
 - **Hold and Total time as two boxes** (this proposal's first version): not needed: without sets, the time is the whole exercise's.
 - **Choosing "fixed" or "dynamic" when making the exercise:** one more thing to understand, and the same exercise can be either from week to week.
+- **A "Pyramid" setting (from, to, step):** another thing to learn, for one pattern only. Boxes and "And back down" also cover ladders and sets that go down.
 - **A table with one row per set:** more usual, but a log would be several rows, and offline logs rely on one row that can be sent twice safely.
 - **No climbing tag:** climbing sessions people make lose swaps, colour and place.
 
