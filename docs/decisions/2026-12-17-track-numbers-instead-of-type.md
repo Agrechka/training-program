@@ -12,12 +12,13 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 
 ## Decision
 
-- **What to track:** any of Sets, Reps, Time, Weight, Edge (with the grip). With Sets ticked, the others describe one set. Ticking none is fine: only how hard it was, and a note.
+- **What to track:** any of Sets, Reps, Time, Distance (km or m), Weight, Edge (with the grip). With Sets ticked, the others describe one set. Ticking none is fine: only how hard it was, and a note.
 - **Sets** is a tick like the others (the owner looked for it and didn't find it in the first prototype). How many is chosen when planning, starting at 3. Without it, the exercise is done in one go, like a run.
 - **Time** is the time of a set, or of each rep when reps are tracked too (3 × 3 × 7 s). In seconds or minutes.
 - **Same or different** isn't a property of the exercise. A plan and a log each start with one line for all sets; "Different for each set" opens one line per set. Equal sets are shown short (5×8), others in full (12, 10, 9, 8, 7 reps). With one number per set the lines become small boxes side by side.
 - **A pyramid is one thing, not nine sets** (the owner, 2026-12-17). The reps can be a number, as many as I can, or a pyramid with its top: "pyramid to 5" is 1-2-3-4-5-4-3-2-1, 25 reps. Sets count whole pyramids: 3×pyramid to 5. The log says how high it went.
 - **As many as I can** replaces the number of reps, or the time when there are no reps. Logging then opens set by set, empty.
+- **Rest** is part of the plan and never logged: between sets in minutes, and between reps in seconds when each rep has a time. The app uses it to estimate how long the exercise takes.
 - **One tap** on how hard it was still logs everything as planned.
 - **How long it takes** is separate from what is tracked: the app estimates it, and "Takes about 12 min" can be typed over in the block. What is typed comes first.
 - **Climbing** becomes something an exercise trains, next to the body parts, with bouldering or rope. It keeps swaps, colour, order and the number of climbing days.
@@ -28,12 +29,13 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 
 ## Gaps found (against the 59 recommended exercises, and by thinking of others)
 
-Proposed to add, waiting for the owner:
-- **Each side:** 19 of the 59 are done per arm, leg, side or hand. A switch on the exercise; it counts twice in the time.
-- **Rest:** part of the plan, not logged. Without it, repeaters (3 s between hangs) and max hangs (3 min) look the same. It also lets the app estimate the time of an exercise someone made.
-- **More or fewer sets while logging:** for "until I fail", and for extra sets.
+Added (the owner, 2026-12-17): **Rest**, because without it repeaters (3 s between hangs) and max hangs (3 min) look the same; **Distance**.
 
-Left to the description and the note: distance, problems, tries and grades, circuits of several exercises, as many reps as possible in a fixed time, ranges (8–10), band or rung, left and right with different results, pyramids that don't go 1, 2, 3.
+Left out by the owner: an **Each side** switch. 19 of the 59 are done per arm, leg, side or hand, but one side rests while the other works, so it would mislead about rest. It stays in the description.
+
+Waiting for the owner: **more or fewer sets while logging**, when the day goes differently from the plan (5 planned, 4 or 6 done).
+
+Left to the description and the note: problems, tries and grades, circuits of several exercises, as many reps as possible in a fixed time, ranges (8–10), band or rung, left and right with different results, pyramids that don't go 1, 2, 3.
 
 Rule for a new tick: people want to compare that number over time, and it doesn't fit an existing one.
 
