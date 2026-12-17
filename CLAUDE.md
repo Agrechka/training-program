@@ -6,7 +6,7 @@ A climbing training tracker for phone and computer, built by and for a professio
 - **What's done, what's missing, what's next:** `TODOS.md`. Read it first and keep it up to date.
 - **Private notes** (design documents, backups, account details): `CLAUDE.local.md`, on the owner's Mac only.
 
-The owner is not a programmer. Explain in plain words, say what was and wasn't tested, and show screenshots of changes.
+Explain in plain words, say what was and wasn't tested, and show screenshots of changes.
 
 ## Rules
 
