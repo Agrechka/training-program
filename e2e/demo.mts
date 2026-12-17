@@ -56,6 +56,12 @@ sql(`update public.cycles set status = 'completed' where user_id = '${uid}'`);
 cycle('Winter 2027', 'Send my 8A project', 'both', at('2026-10-12'));
 const g = block('general', at('2026-10-12'), 4, 4, 'both', true);
 const st = block('strength', at('2026-11-16'), 5, 4, 'both', false, 6);
+// Made by the climber: max sets, done last week.
+sql(`${as} insert into public.exercise_library (name, movement_key, type, focus, tracks) values ('Max pull-ups', 'max-pull-ups', 'REPS', '{pull}', '{sets,reps,weight}');
+  insert into public.exercises (program_id, name, movement_key, type, sort_order, base_sets, base_max, base_rest_s) values ('${st}', 'Max pull-ups', 'max-pull-ups', 'REPS', 99, 5, true, 120);
+  insert into public.week_items (program_id, exercise_id, week_no, session_no, type, target_sets, target_max, target_rest_s) select program_id, id, w, 1, 'REPS', 5, true, 120 from public.exercises, (values (3), (4)) v(w) where program_id = '${st}' and movement_key = 'max-pull-ups';
+  insert into public.logs (week_item_id, rpe, note, logged_at, actual_sets, actual_reps, actual_by_set) select w.id, 9, 'Last set was a fight', '${at('2026-12-04')} 18:30', 5, 7, '[{"reps":12},{"reps":10},{"reps":9},{"reps":8},{"reps":7}]'
+    from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = '${st}' and w.week_no = 3 and e.movement_key = 'max-pull-ups'`);
 send(g, at('2026-11-01'), 'boulder', 'Demo Traverse', '7B+', 'flash', 'Easier than it looks');
 send(st, at('2026-12-12'), 'boulder', 'Demo Boulder', '7C+', 'redpoint', 'Third session, finally stuck the crux');
 named(mineId, 'Demo climber');
