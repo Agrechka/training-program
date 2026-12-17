@@ -17,7 +17,7 @@ const named = (uid: string, name: string) => {
 };
 const q = (s: string) => s.replaceAll("'", "''");
 const b = await chromium.launch({ headless: false, args: ['--window-size=430,900'] });
-const ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 760 }, baseURL: 'http://127.0.0.1:5173' } as object);
+const ctx = await b.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 760 }, baseURL: `http://127.0.0.1:${process.env.APP_PORT ?? 5173}` } as object);
 const page = await ctx.newPage();
 await signUp(page, email);
 let uid = sql(`select id from auth.users where email = '${email}'`);

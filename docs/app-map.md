@@ -1,0 +1,117 @@
+# GetStrong: map of the app
+
+Every screen, how to get there, what's on it and which file draws it. Read it before any change to the interface, and update it in the same commit when a screen, route, button that leads somewhere, or shared part changes. The look (colours, type, spacing, patterns) is in `design.md`.
+
+Routes are hash routes (`https://getstrong.now/#/friends`), chosen in `app/src/App.svelte`. Every screen file is in `app/src/screens/`.
+
+## 1. The map
+
+```mermaid
+flowchart TD
+  login[Login<br/>email + 6-digit code] --> name{Has a name?}
+  name -- no, once --> namefirst[NameFirst<br/>What should friends call you?]
+  name -- yes --> home
+  namefirst --> home
+
+  subgraph tabs [Bottom bar: Nav.svelte]
+    home["My week  #/"]
+    logbook["LogBook  #/logbook"]
+    exercises["Exercises  #/exercises"]
+    friends["Friends  #/friends"]
+    profile["Profile  #/profile"]
+  end
+
+  home -- no program --> program["Training program  #/program"]
+  home -- program card: choose a phase --> editor["Block editor  #/editor/‹phase›"]
+  home -- pencil: Edit week --> editweek["Edit week  #/editor"]
+  home -- goal --> program
+  home -- trophy --> achievement["New achievement  #/achievement"]
+  home -- Finish week --> review["Weekly review  #/review"]
+  home -- exercise details --> exform["Exercise  #/exercise/‹id›"]
+  review --> home
+  editor --> home
+  program --> home
+
+  logbook --> logprog["Training programs  #/logbook/programs"]
+  logbook --> pastblock["Past block  #/logbook/block/‹id›/‹week›"]
+  logprog --> pastblock
+
+  exercises --> exapp["GetStrong  #/exercises/app"]
+  exercises --> excom["Community  #/exercises/community"]
+  exercises --> exform
+  exercises -- + New exercise --> exnew["#/exercise/new"]
+  exapp -- make my version --> excopy["#/exercise/new/‹recommended id›"]
+  excom --> person
+
+  friends --> flist["Friends + find  #/friends/list"]
+  friends --> stokes["Stokes  #/friends/stokes"]
+  friends --> person["A person  #/person/‹id›"]
+  flist --> person
+  stokes --> pastblock
+
+  profile --> picture["My picture  #/picture"]
+  profile --> achievement
+  profile --> report["Report a problem  #/report"]
+  profile --> message["Share your thoughts  #/message"]
+  profile -- founder only --> reports["Reported problems  #/reports"]
+  message --> report
+  reports --> person
+```
+
+## 2. Screens
+
+The **bottom bar** (`Nav.svelte`) shows on the five tab screens, with the current tab highlighted. Every other screen has "‹ Back" at the top instead. The Friends icon gets a red dot for friend requests and new stokes (`news.svelte.ts`).
+
+| Route | File | Tab | What's on it | Comes from |
+|---|---|---|---|---|
+| *(not logged in)* | `Login.svelte` | — | GetStrong, email, "Send code", 6-digit code, "Log in", "Trouble logging in?" (an email draft) | opening the app |
+| *(no name yet)* | `NameFirst.svelte` | — | "What should friends call you?", pre-filled with the start of the email; "Continue" or "Later" (not asked again on that phone) | right after the first login |
+| `#/` | `Week.svelte` | My week | **Top** (`Me.svelte`): "Welcome back, name", my picture small on the right (tap: full screen with the mantra), the line of the day (centered, gold quotation mark). **First time:** `Welcome.svelte` card. **Without a block:** the program card (`CycleCard.svelte`): name, goal, pencil → `#/program`, the phases to choose from → `#/editor/<phase>`, "End training program". **Without a program:** "No training program yet" → `#/program`. **During a block:** dark card: "Week n of m" (or "End of your … block"), pencil "Edit week" → `#/editor`, the phase name with "i" (`BlockGuide.svelte`), the program name and goal → `#/program`, a progress bar, "Week total: 2:30 (20 min a day)" and "n/m done". Then "Plan your week" (opens `Plan.svelte` in the page: drag each exercise to a day, in the list or onto the day bar at the bottom) and a trophy → `#/achievement`. Then the exercises, grouped by day when planned ("Today" tag, minutes per day), each an `ItemCard.svelte`. At the bottom "Finish week" → `#/review` (in the deload week: "Finish deload week", confirmed in the page) | the tab |
+| `#/review` | `Review.svelte` | — | The week's stats, "Notes and session comments", next week's target for each exercise (adjustable), "Start week n" / "Next: your deload week" / "Start deload week" | "Finish week" |
+| `#/editor/<phase>` | `Editor.svelte` | — | **New block:** the phase (only open ones: repeat or go forward, never back), "Use the protocol" / "Copy my last block" / "Start from an empty block", weeks, start date, climbing sessions per week, the exercises (swap, add from a list with `ExercisePicker.svelte`, remove with an in-page "Keep", edit numbers, repeaters), "Start block" | the program card |
+| `#/editor` | `Editor.svelte` | — | **Edit week:** the same list for the current week, "Save this week"; at the bottom the delete actions (`Danger.svelte`) | pencil on the home card |
+| `#/program` | `Program.svelte` | — | "Training program" or "New training program": name, final goal, "What are you training for?" (bouldering / sport / Mix), the blocks so far, Excel export, "End training program", "Delete training program" | home card, goal |
+| `#/logbook` | `Logbook.svelte` | LogBook | Tabs "Calendar" and "Training programs"; a month calendar of logged sessions (`LogEntry.svelte`) and achievements (`Achieved.svelte`) | the tab |
+| `#/logbook/programs` | `Logbook.svelte` | LogBook | Every training program and its blocks → a past block; Excel export (`ExportButton.svelte`) | LogBook tab |
+| `#/logbook/block/<id>[/<week>]` | `PastBlock.svelte` | — | One block week by week: what was planned and logged, comments, "Achievements in this block" | LogBook, Stokes |
+| `#/exercises` | `Exercises.svelte` | Exercises | Tabs "My exercises" / "GetStrong" / "Community"; search; colour legend (`Legend.svelte`); "Made by me", "Saved from GetStrong"; "+ New exercise"; a tap opens details (`ExerciseInfo.svelte`) | the tab |
+| `#/exercises/app` | `Exercises.svelte` | Exercises | The recommended exercises; keep one in my exercises, or make my own version → `#/exercise/new/<id>` | "Find exercises to add" |
+| `#/exercises/community` | `Exercises.svelte` | Exercises | Exercises made by friends and public climbers, with who made them (→ their page) and "n climbers do this" | tab |
+| `#/exercise/<id>`, `#/exercise/new`, `#/exercise/new/<recommended id>` | `ExerciseForm.svelte` | — | Name, type, discipline, grip, body parts, icon (its colour follows the body part), description, image; "Save"; "Delete exercise" asks first in the page | Exercises, an exercise card |
+| `#/friends` | `Friends.svelte` | Friends | Tabs "Feed" / "Friends" / "Stokes". **Feed:** one card per person per day, picture and name first, exercises as small rows; a tap shows the result, note, fist bumps and comments (`Comments.svelte`, `FistBump.svelte`) | the tab |
+| `#/friends/list` | `Friends.svelte` → `FriendList.svelte` | Friends | Find a friend by name or whole email address; friend requests (accept / decline, `FriendButtons.svelte`); my friends | tab, "Find friends" |
+| `#/friends/stokes` | `Friends.svelte` → `StokeList.svelte` | Friends | Fist bumps and comments I got; new ones on a pale yellow card; "Show older" | tab, red dot |
+| `#/person/<id>` | `Person.svelte` | — | Their picture (tap: full screen with the mantra), name, mantra, friend buttons, their current week and "How to" of each exercise, "Achievements", and under "More": "Remove friend" and "Block", each asking first in the page | Feed, Friends, Community, comments, reports |
+| `#/profile` | `Profile.svelte` | Profile | My picture with a pencil → `#/picture`, my mantra (tap to write), "My name", "Who can see my training?" Private / Public (asks first), "My achievements" "+ Add" → `#/achievement`, then **Help and contact** (`Contact.svelte`): Report a problem, Share your thoughts, Reported problems (founder only, with a count), Support GetStrong; then **Account** (`Account.svelte`): download my data, log out, delete my account (type DELETE) | the tab |
+| `#/picture` | `Picture.svelte` | — | "My picture": use my own photo, Woman / Man, 15 drawn characters, hair colours, skin, hairstyles or beards, the mantra; "Save" | Profile picture, home picture |
+| `#/achievement` | `AchievementForm.svelte` | — | "New achievement": name, grade, style, type, date, note; "Save" | home trophy, Profile "+ Add" |
+| `#/report` | `Report.svelte` | — | "Report a problem": what went wrong, where, what you expected, how often, up to 3 screenshots, what the app adds; "Your reports" with status and answers | Profile, Share your thoughts |
+| `#/reports` | `Reports.svelte` | — | Founder only: everyone's reports, phone and app details, status, answer, "Show older" | Profile (founder) |
+| `#/message` | `Message.svelte` | — | "Share your thoughts": a topic and a message, emailed to the owner | Profile |
+| any other | `Week.svelte` | My week | Unknown routes show the home page | — |
+
+**Over every screen:** `Update.svelte` shows "Update" when a newer version is live.
+
+## 3. Shared parts: change one, these screens change
+
+| Part | What it is | Used in |
+|---|---|---|
+| `Nav.svelte` | The bottom bar with the red dot | Week, Logbook, Exercises, Friends, Profile |
+| `Avatar.svelte` | A picture: drawn character or photo | Me, Friends (Feed, list), FriendList, Person, Profile, Picture, Comments |
+| `Mantra.svelte` | The line under a picture, editable on my own | Person, Profile |
+| `ExerciseIcon.svelte` | The round coloured exercise icon (colour from `look.ts`) | Week cards, Editor, ExerciseForm, ExercisePicker, Exercises, Friends, LogEntry, StokeList, Person, Profile, Program, Review, Achieved |
+| `ExerciseInfo.svelte` | An exercise's details on tap | ItemCard, Editor, Exercises, Person |
+| `ItemCard.svelte` | One exercise of my week: log values, RPE, flexibility, skip, comments | Week |
+| `Comments.svelte` + `FistBump.svelte` | Comments and fist bumps on a log or achievement | ItemCard, Friends, Person, Profile, LogEntry, Achieved, StokeList |
+| `Danger.svelte` | Red actions that can't be undone, each asking "Yes, …" in the page | CycleCard, Editor, Program, Person |
+| `BlockGuide.svelte` | The "i" next to a phase: what the block is for, how it should feel, how to plan the week | Week, Editor |
+| `Icon.svelte` | A line icon from `icons.ts` | most screens |
+| `DeleteAchievement.svelte` | A bin icon on an achievement: "Delete" or "Keep", in the page | Profile, Achieved |
+| `ExercisePicker.svelte` | The list to add an exercise to a block | Editor |
+| `ExportButton.svelte` | Excel export of a training program | Logbook, Program |
+
+## 4. Seeing a screen
+
+- **Demo with made-up people:** `npm run demo` (needs the local database and the dev server: `CLAUDE.md` Commands).
+- **A screenshot on a phone size:** a throwaway script in `e2e/` (delete it after), using the iPhone 13 device of Playwright, `signUpWithBlock()` from `e2e/helpers.ts`, then `page.goto('/#/…')` and `page.screenshot()`. Run it with `node --experimental-strip-types`.
+- **Comparing designs:** inject a few CSS variants with `page.addStyleTag()` and show them side by side before changing the code (`design.md` §6).

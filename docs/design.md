@@ -1,0 +1,86 @@
+# GetStrong: design
+
+How GetStrong looks and feels, so every new screen fits the ones that exist. Where things are is in `app-map.md`. Global styles are in `app/src/app.css`; each screen's own styles are at the bottom of its `.svelte` file.
+
+## 1. Principles
+
+1. **Minimalist and light.** White page, one dark card on the home page, soft gray fields. Nothing decorative that doesn't help someone train.
+2. **Few words.** A label or one short sentence. Explanations sit behind a tap ("i", a card that opens, a "How to"), never in the way.
+3. **Details on tap.** A list shows the name and one line; tapping shows the rest in place.
+4. **Made for a phone in a gym.** One hand, chalky fingers, a quick glance between sets: big touch targets, the main action at the bottom, results readable at arm's length.
+5. **Intuitive without a tutorial.** Familiar patterns (tabs, a bottom bar, cards), the climber's own words (`reference/words.md`), and the same pattern for the same job everywhere.
+6. **Calm.** No pop-ups or dialogs from the browser: questions are asked in the page. No badges or labels shouting "new": a pale yellow card or a small red dot is enough.
+
+## 2. Tokens (`app/src/app.css`)
+
+| Token | Value | Used for |
+|---|---|---|
+| `--bg`, `--card` | `#ffffff` | page and cards |
+| `--field` | `#f4f4f6` | buttons, inputs, tags, the current tab |
+| `--line` | `#ebebef` | thin lines (the bottom bar's top border) |
+| `--text` | `#17181c` | text, primary buttons, the home card |
+| `--muted` | `#6c707b` | secondary text (13 px) |
+| `--red` `--blue` `--yellow` `--green` `--purple` `--gray` | `#f7c8c8` `#bccdf2` `#f6cf78` `#bde0be` `#d9cbf3` `#e3e4e9` | exercise groups (§4) |
+| `--gold` | `#f6cf78` | given fist bumps, the quotation mark of the line of the day, the progress bar |
+| `--warn` | `#b93a24` | errors and actions that can't be undone |
+| `--radius` | `16px` | cards; buttons and inputs use 12 px, tags 8 px |
+| `--shadow` | two soft layers | cards |
+
+Use the tokens: don't add a new colour without a reason the owner agrees to.
+
+## 3. Type and layout
+
+- **Font:** Poppins (from `@fontsource/poppins`), the system font as fallback.
+- **Sizes:** body 15 px, line height 1.45; `h1` 22 px semibold; `h2` 16 px semibold; muted text 13 px; tags 12 px. Weights 400, 500 (buttons), 600 (titles, `strong`).
+- **Page:** at most 560 px wide, centered, 16 px at the sides, 120 px at the bottom so nothing hides under the bottom bar.
+- **Touch targets:** at least 44 × 44 px; wide buttons 52 px high.
+- **Safe areas:** the page and the bottom bar respect the iPhone's notch and home bar (`env(safe-area-inset-*)`).
+
+## 4. Components and patterns
+
+| Pattern | How it looks | Where |
+|---|---|---|
+| Primary action | black button, white text, full width (`button.primary.wide`), one per screen | "Finish week", "Start block", "Save" |
+| Other buttons | gray (`--field`), rounded 12 px | "Plan your week", choices |
+| Link buttons | no background, muted 14 px (`button.link`) | "‹ Back", "+ Add", "Later", "Keep" |
+| Icon buttons | 44 px, no background (`button.icon`) | pencil, trophy |
+| Card | white, radius 16, soft shadow, 12 px padding (`.card`) | exercises, achievements, Feed |
+| Home card | dark (`--text`) with white text, a yellow progress bar | the current week |
+| Choice | two or three big buttons side by side, the chosen one outlined | Private / Public, bouldering / sport / Mix |
+| Tabs inside a screen | a gray row (a segmented control), the current tab a white raised pill | LogBook, Exercises, Friends |
+| Tag | small gray pill (`.tag`) | "Today" |
+| Bottom bar | five line icons, no labels, current one on a gray square, a red dot for news | `Nav.svelte` |
+| Sticky action at the bottom | `.bottom`, fading into the page | planning the week |
+| Info | an "i" that opens a small sheet with ✕ | `BlockGuide.svelte` |
+| Asking first | the question appears in the page, with "Yes, …" and "Keep" or "Cancel"; red for what can't be undone (`Danger.svelte`) | deleting, ending, blocking, going public |
+| New things | a pale yellow card, not a label | Stokes |
+| Empty state | one muted sentence saying what will appear | "No sends logged yet." |
+| Saved | a muted "Saved" under the field | Profile |
+| Error | `--warn` text with `role="alert"`, and a way to try again | everywhere |
+| Loading | a muted "Loading…" | everywhere |
+
+**Exercise colours** follow the exercise's group (`groupOf` in `coach-core/src/order.ts`, colours in `app/src/lib/look.ts`): climbing red, fingers and pull blue, core, push and legs yellow, mobility green, cardio purple. Nobody picks a colour. With body parts from several groups, the first in that order counts. Without a body part, an exercise someone made is gray, except climbing sessions and hangs: their type says it. The `color` column in `exercise_library` is no longer used.
+
+**Icons.** Interface icons are lines on a 24 × 24 grid, stroke 2, from Tabler, in `app/src/lib/icons.ts`; the climbing figures are our own. The fist bump and comment icons are our own solid drawings, made for small sizes: gray, and gold once given. Don't add an icon whose licence asks for a visible credit.
+
+**Pictures.** People have a round picture: a drawn character (`avatar-art.ts`, our own drawings) or their photo. A tap on a big picture shows it full screen with the mantra.
+
+**Words.** Sentence case, no full stop on buttons, the climber's words (send, project, RPE, deload). Name things the same everywhere (`reference/words.md`). No exclamation marks in the interface.
+
+## 5. Don't
+
+- Browser dialogs (`alert`, `confirm`, `prompt`).
+- A second primary button on the same screen.
+- Text explaining something a tap could show.
+- New colours, fonts, shadows or radii outside the tokens.
+- Italic body text (hard to read on a phone).
+- Mentioning an outside coach or coaching brand, anywhere.
+
+## 6. How design changes are made
+
+1. Read `app-map.md` to find the screen, its file, and the shared parts it uses (a change to a shared part changes every screen in its row).
+2. Take a phone-sized screenshot of the screen as it is (`app-map.md` §4).
+3. For anything visible, show the owner **2 or 3 options side by side** as screenshots, made by injecting CSS on the running app, before changing the code. Say which you recommend and why.
+4. Change the code with the tokens and patterns above; keep the words few.
+5. Check it: the type check, the click-through tests (`npx playwright test`), and a screenshot of the result for the owner.
+6. Update `app-map.md` if a route, a screen or a shared part changed, and this file if a pattern changed.

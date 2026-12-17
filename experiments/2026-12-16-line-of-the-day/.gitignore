@@ -1,0 +1,9 @@
+# Working files of a run: the writers' lists, judge batches and answers, intermediate results.
+write/
+judge/
+clarity/
+kept.json
+kept.txt
+seen.json
+clear-*.json
+unclear-*.json

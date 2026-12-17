@@ -1,6 +1,8 @@
 # GetStrong: status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-17
+
+The only file that says what is built, what isn't, and what's next. The code is the truth: check an entry against it before telling the owner. ✅ marks what is built; anything without it is not. Keep entries short and dated; the reasons go in `decisions/`, measurements in `findings/`, and how things fit together in `architecture.md` and `app-map.md`. Update it in the same commit as the work.
 
 ## Where it stands
 
@@ -43,7 +45,9 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - Keep it a gift: nothing in the app is unlocked by it, otherwise it becomes a sale with other rules.
 - **Owner:** check what donors see about you on Ko-fi, and how donations are taxed.
 
-## Profile pictures (2026-12-15)
+## Built recently
+
+Profile pictures, the home page top, the line of the day, names, invitations, search and the Feed (2026-12-15 to 2026-12-16).
 - ✅ Profile → tap the picture → `#/picture`: "Use my own photo", Woman/Man, 15 drawn characters (5 rows of 3), then two rows of 7 equal circles: 7 hair colours for everyone (a man who taps his colour again goes bald, with a hint; his beard keeps the colour), then skin and small previews of each hairstyle or beard. The big picture opens full screen there too. Hats, glasses and clothes come with the character. Drawings are our own, in `app/src/lib/avatar-art.ts`; the sketch page they came from was a scratch file.
 - ✅ A mantra (`profiles.mantra`, 100 characters at most), written by tapping the line under the picture on the same screen: shown under the picture and full screen, in place of the character's line. Seen, like the photo, only by whoever can see the profile.
 - ✅ Before choosing, everyone gets a character picked from their account id: always the same, chosen at random.
@@ -52,7 +56,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 - ✅ Shown in the Feed, friend requests, friends, search, and at the top of a friend's page, where a tap shows it full screen with the character's line.
 - ✅ Home page: the week's total time with the daily average, "Week total: 2:30 (20 min a day)", under the progress bar on the left, with what's done on the right (2026-12-15, `weekTime` in `app/src/lib/time.ts`).
 - ✅ Top of the home page (2026-12-16, `Me.svelte`): "Welcome back, name", and my picture small on the right; a tap shows it full screen with the mantra. Changes are made in Profile. Without a name: "Welcome back" and "Add your name in Profile". The mantra is also shown and editable on Profile (`Mantra.svelte`, a pencil on the picture opens the picture screen), and shown under a friend's name on their page. Choosing another character brings its own line back. Each comment has its writer's picture beside it, and mine is beside the comment box.
-- ✅ Line of the day (2026-12-16): under "Welcome back", centered with a gold quotation mark, one motivational line a day, the same for everyone, changing at local midnight; all 373 are shown once before any comes back (`quote.ts`, `quotes.json`). Written by the `motivational-writer` agent (Haiku); kept only when two `motivational-judge` agents (committed climber) both said yes (514 of 2,069; one about climbing on torn skin taken out, the 13 longest dropped, leaving 500), then when the `motivational-clarity-judge` said yes in two runs of its stricter versions (373 of 500). To add more later: the same agents, given `quotes.json` so they don't repeat it.
+- ✅ Line of the day (2026-12-16): under "Welcome back", centered with a gold quotation mark, one motivational line a day, the same for everyone, changing at local midnight; all 373 are shown once before any comes back (`quote.ts`, `quotes.json`). Written by the `motivational-writer` agent (Haiku); kept only when two `motivational-judge` agents (committed climber) both said yes (514 of 2,069; one about climbing on torn skin taken out, the 13 longest dropped, leaving 500), then when the `motivational-clarity-judge` said yes in two runs of its stricter versions (373 of 500). How it was made and how to add more: `experiments/2026-12-16-line-of-the-day/`.
 - ✅ Right after the first login, someone without a name is asked "What should friends call you?", pre-filled with the start of their email (2026-12-15, `NameFirst.svelte`). "Later" isn't asked again on that phone. Nothing is set without them confirming, so the email start is never shown on its own.
 - ✅ `/invitefriend` emails the invitation itself (2026-12-15, server function `send-invite`): from the `MESSAGE_FROM` address through Brevo, signed with the founder's name, replies back to that address. Only the project's server key can call it, which the command fetches on the owner's Mac, and only to an address on the list. If it fails, the command opens a draft as before.
 - ✅ Find a friend by name, or by their whole email address (2026-12-15, `search_people`): only an exact address finds someone, any case, and the address is never shown. Someone without a name yet shows as "A climber without a name yet".
@@ -73,6 +77,9 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 ## Open questions for the owner
 - Hangs in Strength blocks: add 1 kg after RPE 7–8 (today), or only up to RPE 7 and hold at 8?
 - The "i" texts about each block were written from general coaching knowledge. Do they match how you train?
+
+## Docs and agents
+- ✅ Docs reorganised (2026-12-17): `CLAUDE.md` stays short and points to `docs/` (this file, `architecture.md`, `app-map.md`, `design.md`, `reference/words.md`, `decisions/`, `findings/`, `handoffs/`) and to `experiments/`. Three role agents, `designer`, `coach` and `architect`, can run as parallel sessions in their own worktrees (`decisions/2026-12-17-docs-agents-and-parallel-sessions.md`).
 
 ## Known limits
 - "1/2" counts by day (`app/src/lib/order.ts`), but lowering the sessions per week in Edit week still removes the ones made last. If one of those is logged, it refuses, even when an earlier one isn't.
