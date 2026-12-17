@@ -11,3 +11,4 @@ Measurements, trials and one-off pipelines: anything run to find something out, 
 | Folder | Question | Outcome |
 |---|---|---|
 | `2026-12-16-line-of-the-day/` | Can agents write and judge a year of motivational lines? | 373 lines in `app/src/lib/quotes.json`; `docs/findings/2026-12-16-line-of-the-day-judging.md` |
+| `2026-12-17-tracked-numbers-instead-of-type/` | Can people tick the numbers to track, instead of choosing a type? | Yes, if climbing becomes a tag; `docs/findings/2026-12-17-exercise-type-is-redundant.md` |

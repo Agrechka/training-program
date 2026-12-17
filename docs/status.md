@@ -77,6 +77,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - Notifications on the phone itself, when the app is closed. Inside the app, a red dot on Friends shows friend requests and new stokes: fist bumps and comments on your training (`news.svelte.ts`). Answers to a comment you wrote on someone else's training don't count yet.
 
 ## Open questions for the owner
+- Tick the numbers to track instead of choosing a type, and allow negative weight: agree with `decisions/2026-12-17-track-numbers-instead-of-type.md`?
 - Hangs in Strength blocks: add 1 kg after RPE 7–8 (today), or only up to RPE 7 and hold at 8?
 - The "i" texts about each block were written from general coaching knowledge. Do they match how you train?
 
