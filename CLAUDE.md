@@ -35,7 +35,8 @@ Start sessions from this folder (`~/misc/training-program`), so the agents and s
 | `supabase/tests/` | Database tests, mostly who can see what |
 | `e2e/` | Tests that click through the app; `demo.mts` opens a demo |
 | `.claude/agents/` | `designer`, `coach`, `architect`; the line-of-the-day writer and judges |
-| `.claude/skills/` | `/invitefriend <email>`, `/handoff` |
+| `.claude/skills/` | `/invitefriend <email>`, `/fixreports`, `/handoff` |
+| `scripts/risk.mjs` | Whether a fix may merge without the owner (`green`) or not |
 
 ## Commands
 
