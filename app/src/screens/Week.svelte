@@ -160,7 +160,7 @@
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
-  .small { margin: 8px 0 0; font-size: 14px; color: #c9cbd3; }
+  .small { margin: 8px 0 0; font-size: 13px; color: #c9cbd3; }
   .pace { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
   .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
   .dot.late { background: #ff9a9a; }
@@ -171,5 +171,5 @@
   /* Today: the bar should reach this line by tonight. The dark edge cuts it out of the bar. */
   .now { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--text); }
   .day { position: relative; width: 112px; text-align: center; white-space: nowrap; margin: 8px 0 12px; font-size: 12.5px; line-height: 1.2; color: #c9cbd3; }
-  @media (max-width: 380px) { .small { font-size: 12.5px; } }
+  @media (max-width: 380px) { .small { font-size: 12px; } }
 </style>
