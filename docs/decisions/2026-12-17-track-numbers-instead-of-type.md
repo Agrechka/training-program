@@ -26,6 +26,17 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 - **Negative weight** can be entered for any exercise. Suggestions never go below 0, unless the person's own weight was already below 0; then they move in the usual steps both ways. This replaces "No hangs with negative weight" in `CLAUDE.md`, `architecture.md` §5 and the agents' rules.
 - **Identity** of an exercise: movement and grip, without the type.
 
+## Gaps found (against the 59 recommended exercises, and by thinking of others)
+
+Proposed to add, waiting for the owner:
+- **Each side:** 19 of the 59 are done per arm, leg, side or hand. A switch on the exercise; it counts twice in the time.
+- **Rest:** part of the plan, not logged. Without it, repeaters (3 s between hangs) and max hangs (3 min) look the same. It also lets the app estimate the time of an exercise someone made.
+- **More or fewer sets while logging:** for "until I fail", and for extra sets.
+
+Left to the description and the note: distance, problems, tries and grades, circuits of several exercises, as many reps as possible in a fixed time, ranges (8–10), band or rung, left and right with different results, pyramids that don't go 1, 2, 3.
+
+Rule for a new tick: people want to compare that number over time, and it doesn't fit an existing one.
+
 ## Alternatives
 
 - **The type cards as they are:** built, but can't combine, and a wrong choice needs converting.
