@@ -21,7 +21,17 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit week' }).click();
 
-  await page.getByRole('button', { name: 'Remove Limit bouldering' }).click();
+  // The cross asks first; "Keep", or the cross again, changes nothing.
+  const cross = page.getByRole('button', { name: 'Remove Limit bouldering' });
+  await cross.click();
+  await expect(card('Limit bouldering').getByText('Remove this exercise?')).toBeVisible();
+  await card('Limit bouldering').screenshot({ path: 'test-results/remove-asks.png' });
+  await card('Limit bouldering').getByRole('button', { name: 'Keep' }).click();
+  await cross.click();
+  await cross.click();
+  await expect(card('Limit bouldering').getByText('Remove this exercise?')).toHaveCount(0);
+  await cross.click();
+  await card('Limit bouldering').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: /^Remove Open-hand/ }).click(); // logged: asks first
   await card('Open-hand').getByRole('button', { name: 'Keep' }).click();
@@ -89,6 +99,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   // Removing in week 2 keeps week 1 and its log.
   await page.getByRole('button', { name: 'Edit week' }).click();
   await page.getByRole('button', { name: /^Remove Open-hand/ }).click();
+  await card('Open-hand').getByRole('button', { name: 'Remove', exact: true }).click();
   await page.getByRole('button', { name: 'Save this week' }).click();
   await expect(page.getByText('0/11 done')).toBeVisible();
   expect(mine(`select count(*) from public.logs where user_id = $ME`)).toBe('1');

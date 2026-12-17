@@ -292,7 +292,6 @@
   const minSessions = (ex: NewExercise) => Math.max(1, ...logged(ex.id).map((i) => i.session_no));
   let removing = $state<NewExercise | null>(null);
   function remove(ex: NewExercise) {
-    if (logged(ex.id).length && removing !== ex) return void (removing = ex);
     exercises.splice(exercises.indexOf(ex), 1);
     if (drawn.includes(idOf(ex))) removed.add(idOf(ex));
     const place = CATALOG.find((c) => c.id === standIn.get(idOf(ex)));
@@ -346,10 +345,10 @@
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         {#if !week && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}
-        <button class="icon" onclick={() => remove(ex)} aria-label={`Remove ${ex.name}`}>✕</button>
+        <button class="icon" aria-expanded={removing === ex} onclick={() => (removing = removing === ex ? null : ex)} aria-label={`Remove ${ex.name}`}>✕</button>
       </div>
       {#if removing === ex}
-        <p>Already logged this week. Remove it with this week’s log?</p>
+        <p role="alert">{logged(ex.id).length ? 'Already logged this week. Remove it with this week’s log?' : 'Remove this exercise?'}</p>
         <div class="row">
           <button onclick={() => remove(ex)}>Remove</button>
           <button class="link" onclick={() => (removing = null)}>Keep</button>

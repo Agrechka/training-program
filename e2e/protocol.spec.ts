@@ -53,6 +53,7 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await slider.fill('3');
   await expect.poll(climbs).toBe(3);
   await page.getByRole('button', { name: 'Remove Limit sport climbing' }).click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click(); // asks first
   await slider.fill('4');
   await expect.poll(names).not.toContain('Open-hand max dead hangs'); // fewer hangs with more climbing
   expect(await names()).not.toContain('Limit sport climbing'); // what I removed stays out
