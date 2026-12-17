@@ -34,6 +34,7 @@
   let day = $state(today());
 
   function expand() {
+    if (open) flush(); // closing: what was typed is saved now
     open = !open;
     needsRpe = false;
     // A max set has no number yet: the boxes to fill in are there at once.
@@ -45,14 +46,50 @@
       note = log?.note ?? '';
       flexibility = log?.flexibility ?? null;
       day = log ? dayOf(log.logged_at) : today();
+      saved = keyOf();
+      plannedNumbers = numbersOf();
     }
   }
+
+  // Nothing needs a Save button: what is filled in saves itself, a moment after the last change.
+  // Not yet logged: the RPE logs it, and so do changed numbers when the RPE is optional (they say it was done).
+  // A note or a day alone waits for that, or for Skip.
+  let saved = '';
+  let plannedNumbers = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let savedNow = $state(false);
+  const keyOf = () => JSON.stringify([numbersOf(), note.trim(), day, flexibility]);
+  const numbersOf = () => JSON.stringify(logged(actual));
+  function autosave() {
+    clearTimeout(timer);
+    timer = undefined;
+    const key = keyOf();
+    if (key === saved) return;
+    if (log && !log.done) { saveSkip(); saved = key; return; } // a skipped one keeps its note
+    if (!log && rpe == null && !(rpeOptional && numbersOf() !== plannedNumbers)) return;
+    if (rpe == null && !rpeOptional) return; // adaptive: the numbers wait for the RPE
+    store();
+    saved = key;
+    savedNow = true;
+    setTimeout(() => (savedNow = false), 1500);
+  }
+  function flush() { if (timer) autosave(); }
+  $effect(() => {
+    if (!open || !details) return;
+    void [JSON.stringify(actual), note, day, flexibility]; // what to watch
+    clearTimeout(timer);
+    timer = setTimeout(autosave, 700);
+  });
+  $effect(() => () => flush()); // leaving the page
 
   // Without details, one tap on the RPE logs the target as done. The card stays open, to read what the number means.
   function tap(r: number) {
     rpe = r;
     needsRpe = false;
-    if (!details) store();
+    clearTimeout(timer);
+    timer = undefined;
+    store();
+    saved = keyOf();
   }
   // Adaptive: the RPE decides next week's target. Otherwise it's optional: a tap on the circle logs the target as done.
   const adaptive = $derived(exercise.coach_enabled && canAdapt(tracks, isSession, item.target));
@@ -75,15 +112,24 @@
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: logged(actual), note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
   }
   function save() {
+    clearTimeout(timer);
+    timer = undefined;
     store();
     open = false;
   }
+  function saveSkip() {
+    void saveLog(week, { week_item_id: item.id, done: false, rpe: null, actual: {}, note: note.trim() || null, flexibility: null, logged_at: loggedAt(day || today(), log?.logged_at) });
+  }
   function skip() {
     needsRpe = false; // a skipped one needs no RPE
-    void saveLog(week, { week_item_id: item.id, done: false, rpe: null, actual: {}, note: note.trim() || null, flexibility: null, logged_at: loggedAt(day || today(), log?.logged_at) });
+    clearTimeout(timer);
+    timer = undefined;
+    saveSkip();
     open = false;
   }
   function clear() {
+    clearTimeout(timer);
+    timer = undefined;
     void clearLog(week, item.id);
     open = false;
   }
@@ -148,7 +194,7 @@
         <input id={`${item.id}-day`} type="date" max={today()} bind:value={day} />
         <label for={`${item.id}-note`}>{isSession ? 'Session note' : 'Note'}</label>
         <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
-        <div class="row actions"><button class="primary" disabled={rpe == null && !rpeOptional} onclick={save}>Save</button></div>
+        {#if savedNow}<p class="saved" transition:fade={{ duration: 200 }}>Saved</p>{/if}
       {:else if log?.note}
         <p class="muted">“{log.note}”</p>
       {/if}
@@ -182,6 +228,7 @@
   .tick::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; box-sizing: border-box; }
   .tick:hover::before { border-color: var(--muted); }
   .tick:focus-visible { outline: 2px solid var(--text); }
+  .saved { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); text-align: right; }
   .needs { margin: 4px 4px 0 0; text-align: right; font-size: 12px; color: #c62f2f; }
   .todo { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; flex: none; margin-right: 4px; }
   .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }

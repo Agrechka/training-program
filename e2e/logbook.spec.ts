@@ -20,13 +20,13 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await card('Weighted pull-ups').getByLabel('kg', { exact: true }).fill('21');
   await card('Weighted pull-ups').getByLabel('Note').fill('Last rep was slow');
   await card('Weighted pull-ups').getByRole('button', { name: 'RPE 9', exact: true }).click();
-  await card('Weighted pull-ups').getByRole('button', { name: 'Save' }).click();
+  await card('Weighted pull-ups').locator('button.body').click(); // closing saves what was typed
   const before = new Date(day(0).getFullYear(), day(0).getMonth() - 1, 15);
   await card('Running').locator('button.body').click();
   await card('Running').getByRole('button', { name: 'Numbers & note' }).click();
   await card('Running').getByLabel('Day').fill(iso(before));
   await card('Running').getByRole('button', { name: 'RPE 5', exact: true }).click();
-  await card('Running').getByRole('button', { name: 'Save' }).click();
+  await card('Running').locator('button.body').click();
   await synced();
   // Correcting it later keeps the day.
   await card('Running').locator('button.body').click();

@@ -60,7 +60,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   const boulder = page.locator('.card', { hasText: 'Bouldering' }).first();
   await boulder.getByRole('button', { name: 'Numbers & note' }).or(boulder.getByRole('button', { name: 'Add note' })).click();
   await boulder.getByLabel('Session note').fill('Projected the 7C, fell at the last move twice');
-  await boulder.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(boulder.getByText('Saved', { exact: true })).toBeVisible(); // by itself
 
   // Finish week → review with rules prefill.
   await page.getByRole('button', { name: 'Finish week' }).click();

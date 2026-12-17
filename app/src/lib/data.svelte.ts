@@ -162,11 +162,11 @@ export async function loadWeek(): Promise<Week | null> {
 }
 
 type Identity = { movement_key: string; type: ExType; grip?: string | null };
-/** The last time I did each of these, in any block, by id. Leaves out the given sessions. */
+/** The last time I did each of these with an RPE, in any block, by id. Leaves out the given sessions. */
 export async function lastTimes(list: (Identity & { id: string })[], except: string[] = []): Promise<Record<string, Past>> {
   if (!list.length) return {};
   let q = supabase.from('exercises').select('movement_key, type, grip, programs!inner(user_id), logs!inner(*, week_items(*))')
-    .eq('programs.user_id', await me()).in('movement_key', [...new Set(list.map((e) => e.movement_key))]).eq('logs.done', true);
+    .eq('programs.user_id', await me()).in('movement_key', [...new Set(list.map((e) => e.movement_key))]).eq('logs.done', true).filter('logs.rpe', 'not.is', null);
   if (except.length) q = q.not('logs.week_item_id', 'in', `(${except.join(',')})`);
   const { data, error } = await q.order('logged_at', { referencedTable: 'logs', ascending: false }).limit(1, { referencedTable: 'logs' });
   if (error) throw error;
@@ -181,13 +181,13 @@ export async function lastTimes(list: (Identity & { id: string })[], except: str
   }));
 }
 
-/** The last time I did this session's exercise before it: earlier this week, or before. */
+/** The last time I did this session's exercise before it, with an RPE: earlier this week, or before. */
 export function lastTime(week: Week, item: Item): Past | null {
   const own = week.logs[item.id];
   const before = own?.done ? Date.parse(own.logged_at) : Infinity;
   const thisWeek = week.items.flatMap((i): Past[] => {
     const l = week.logs[i.id];
-    return i.exercise_id === item.exercise_id && i.id !== item.id && l?.done && Date.parse(l.logged_at) < before
+    return i.exercise_id === item.exercise_id && i.id !== item.id && l?.done && l.rpe != null && Date.parse(l.logged_at) < before
       ? [{ logged_at: l.logged_at, rpe: l.rpe, type: i.type, values: performed(i.target, l.actual) }] : [];
   });
   return [...thisWeek, ...[week.last?.[item.exercise_id] ?? []].flat()].sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at))[0] ?? null;

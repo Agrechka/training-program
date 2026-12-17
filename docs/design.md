@@ -65,6 +65,8 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 
 **Pictures.** People have a round picture: a drawn character (`avatar-art.ts`, our own drawings) or their photo. A tap on a big picture shows it full screen with the mantra.
 
+**No Save button where something is filled in** (an exercise's numbers, note, day): it saves itself a moment after the last change, and when the card closes, with a small grey "Saved".
+
 **A short explanation of a choice** (what the tapped RPE means): one line without a box and without repeating the choice, under a thin line with a short black mark under the number tapped, in 70 % black, shrunk down to 10.5 px to stay on one line (`app/src/lib/fit-line.ts`).
 
 **Numbers of an exercise.** Always `SetFields.svelte`. The usual case first (one line for every set); rest, "Different for each set" and "1× a week" are small links that open on a tap. A dotted underline under a unit means a tap changes it.

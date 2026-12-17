@@ -48,12 +48,13 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   await expect(card).toContainText('5×max');
   await card.locator('button.body').click();
   await expect(card.getByText('Rest 2 min between sets')).toBeVisible();
-  await expect(card.getByRole('note', { name: 'Last time' })).toHaveCount(0); // the first time
+  await expect(card.getByRole('note', { name: 'Last log' })).toHaveCount(0); // the first time
   for (const [i, n] of [12, 10, 9, 7].entries()) await card.getByLabel(`Set ${i + 1} reps`).fill(String(n));
   await card.getByRole('button', { name: 'RPE 9', exact: true }).click();
   await expect(card.locator('.means')).toHaveText('Very hard: 1 rep left.');
   await card.screenshot({ path: 'test-results/n-log-max.png' });
-  await save(page);
+  await expect(card.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0); // nothing to save by hand
+  await card.locator('button.body').click();
   await expect(card).toContainText('12, 10, 9, 7 reps');
   await expect(card).toContainText('RPE 9');
   await synced(page);
@@ -68,11 +69,11 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   await expect(page.getByText(/Week 2 of/)).toBeVisible();
   await expect(card).toContainText('5×max');
   await card.locator('button.body').click();
-  await expect(card.getByRole('note', { name: 'Last time' })).toHaveText(/^\d+ \w+\s*12, 10, 9, 7 reps\s*RPE 9$/);
+  await expect(card.getByRole('note', { name: 'Last log' })).toHaveText(/^Last log\s*\d+ \w+\s*12, 10, 9, 7 reps\s*RPE 9$/);
   await card.screenshot({ path: 'test-results/n-last-time.png' });
   // Only the RPE is fine too.
   await card.getByRole('button', { name: 'RPE 8', exact: true }).click();
-  await save(page);
+  await card.locator('button.body').click();
   await expect(card).toContainText('5×max');
   await synced(page);
   // The LogBook shows every set.
@@ -121,12 +122,12 @@ test('hangs that differ per set, weight taken off, and the RPE keeps the card op
   // The second session shows the first, with its weights and edges; then one number is changed.
   const second = card.last();
   await second.locator('button.body').click();
-  await expect(second.getByRole('note', { name: 'Last time' })).toContainText('10s +5kg @10mm · 7s +12.5kg @20mm · 7s −5kg @20mm');
+  await expect(second.getByRole('note', { name: 'Last log' })).toContainText('10s +5kg @10mm · 7s +12.5kg @20mm · 7s −5kg @20mm');
   await second.getByRole('button', { name: 'Numbers & note' }).click();
   await second.getByLabel('Set 2 sec').fill('5');
   await second.getByRole('button', { name: 'RPE 9', exact: true }).click();
   await second.screenshot({ path: 'test-results/n-log-hangs.png' });
-  await second.getByRole('button', { name: 'Save', exact: true }).click();
+  await second.locator('button.body').click();
   await expect(second.locator('.rpe')).toHaveText('RPE 9');
   await expect.poll(() => mine(`select count(*) from public.logs where user_id = $ME`)).toBe('2');
   await page.reload();

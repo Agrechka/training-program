@@ -28,12 +28,14 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await synced();
   expect(logs()).toBe('Running:true:5');
 
-  // With numbers and a note, Save works without an RPE too.
+  // Changing the numbers logs it, without an RPE and without a Save button.
   const run2 = card('Running').nth(1);
   await run2.locator('button.body').click();
   await run2.getByRole('button', { name: 'Numbers & note' }).click();
+  await page.waitForTimeout(1000);
+  expect(logs()).toBe('Running:true:5'); // opening the numbers isn't doing it
   await run2.getByLabel('min', { exact: true }).fill('40');
-  await run2.getByRole('button', { name: 'Save' }).click();
+  await expect(run2.getByText('Saved', { exact: true })).toBeVisible();
   await synced();
   expect(logs()).toBe('Running:true:5,Running:true:-');
   await page.screenshot({ path: 'test-results/rpe-optional.png' });
@@ -51,13 +53,16 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await pull.screenshot({ path: 'test-results/adaptive-note.png' });
   expect(logs()).toBe('Running:true:5,Running:true:-');
   await pull.getByRole('button', { name: 'Numbers & note' }).click();
-  await expect(pull.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await pull.getByLabel('kg', { exact: true }).fill('20');
+  await page.waitForTimeout(1000);
+  expect(logs()).toBe('Running:true:5,Running:true:-'); // adaptive: the numbers wait for the RPE
   await pull.getByRole('button', { name: 'RPE 8', exact: true }).click();
   await expect(needs).toHaveCount(0);
-  await pull.getByRole('button', { name: 'Mark Weighted pull-ups done' }).click(); // now it saves
+  // The RPE logs it at once, with the numbers typed before it.
   await expect(pull.locator('.rpe')).toHaveText('RPE 8');
   await synced();
   await expect.poll(logs).toBe('Running:true:5,Running:true:-,Weighted pull-ups:true:8');
+  expect(sql(`select actual_added_kg::float from public.logs l join public.exercises e on e.id = l.exercise_id join auth.users u on u.id = l.user_id where u.email = '${email}' and e.name = 'Weighted pull-ups'`)).toBe('20');
 
   // Skipping one that asked for an RPE: the note goes too, also when it's opened again.
   const hang = card('Max hangs').first();
@@ -77,4 +82,14 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await expect(page.locator('.rpe', { hasText: 'RPE 5' })).toHaveCount(1);
   await expect(page.locator('.rpe', { hasText: 'RPE 8' })).toHaveCount(1);
   await expect(page.getByText('RPE null')).toHaveCount(0);
+
+  // "Last log" only counts what has an RPE: with the first run cleared, the run without one isn't shown.
+  await page.getByRole('button', { name: 'My week', exact: true }).click();
+  const run1 = card('Running').first();
+  await run1.locator('button.body').click();
+  await expect(run1.getByRole('note', { name: 'Last log' })).toHaveCount(0); // its own week has nothing before it
+  await run1.getByRole('button', { name: 'Clear', exact: true }).click();
+  await run1.locator('button.body').click();
+  await expect(run1.getByText('How hard was it?')).toBeVisible();
+  await expect(run1.getByRole('note', { name: 'Last log' })).toHaveCount(0); // the 40 min run has no RPE
 });
