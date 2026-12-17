@@ -21,7 +21,8 @@ export interface PendingLog {
 export interface OutboxStore {
   all(): Promise<PendingLog[]>;
   put(p: PendingLog): Promise<void>;
-  remove(weekItemId: string): Promise<void>;
+  /** Only if it's still the one queued at that moment: a newer tap stays. */
+  remove(weekItemId: string, queuedAt: number): Promise<void>;
 }
 
 export type Sender = (p: PendingLog) => Promise<void>;
@@ -47,23 +48,33 @@ export function idbStore(idb: IDBFactory = indexedDB, name = 'training-outbox'):
   return {
     all: () => tx('readonly', (s) => s.getAll() as IDBRequest<PendingLog[]>),
     put: async (p) => { await tx('readwrite', (s) => s.put(p)); },
-    remove: async (id) => { await tx('readwrite', (s) => s.delete(id)); },
+    // One transaction, so no tap can slip in between looking and deleting.
+    remove: async (id, queuedAt) => {
+      await tx('readwrite', (s) => {
+        const req = s.get(id);
+        req.onsuccess = () => { if (req.result?.queued_at === queuedAt) s.delete(id); };
+        return req;
+      });
+    },
   };
 }
 
 export class Outbox {
   private flushing: Promise<number> | null = null;
+  private lastQueued = 0;
   constructor(private store: OutboxStore, private send: Sender, private onChange: (n: number) => void = () => {}) {}
 
   async enqueue(p: Omit<PendingLog, 'queued_at'>) {
-    await this.store.put({ ...p, queued_at: Date.now() });
+    // Never the same moment twice, so a newer tap can always be told apart.
+    this.lastQueued = Math.max(Date.now(), this.lastQueued + 1);
+    await this.store.put({ ...p, queued_at: this.lastQueued });
     this.onChange((await this.store.all()).length);
     void this.flush();
   }
 
   /** Forgets everything queued: its account is gone. */
   async clear() {
-    for (const p of await this.store.all()) await this.store.remove(p.week_item_id);
+    for (const p of await this.store.all()) await this.store.remove(p.week_item_id, p.queued_at);
     this.onChange(0);
   }
 
@@ -85,8 +96,7 @@ export class Outbox {
             break;
           }
           // A newer tap for the same item may have arrived while sending; keep it.
-          const now = (await this.store.all()).find((x) => x.week_item_id === p.week_item_id);
-          if (now && now.queued_at === p.queued_at) await this.store.remove(p.week_item_id);
+          await this.store.remove(p.week_item_id, p.queued_at);
         }
         const left = (await this.store.all()).length;
         this.onChange(left);

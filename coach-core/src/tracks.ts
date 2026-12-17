@@ -35,6 +35,10 @@ export const typeFor = (tracks: readonly Track[], discipline?: string | null): E
 export const rulesFor = (tracks: readonly Track[], climbing: boolean): ExType =>
   climbing ? 'SESSION' : tracks.includes('edge') ? 'HANG' : tracks.includes('reps') && !tracks.includes('time') ? 'REPS' : 'TIMED';
 
+/** Whether next week's target can follow the RPE. Time, distance, climbing, max sets and sets that differ keep their plan. */
+export const canAdapt = (tracks: readonly Track[], climbing: boolean, v: Values): boolean =>
+  ['HANG', 'REPS'].includes(rulesFor(tracks, climbing)) && !v.max && !v.by_set?.length;
+
 /** What a max set leaves open. Null: there's nothing to do as much as possible of. */
 export const maxOf = (tracks: readonly Track[]): 'reps' | 'time' | null =>
   tracks.includes('reps') ? 'reps' : tracks.includes('time') ? 'time' : null;

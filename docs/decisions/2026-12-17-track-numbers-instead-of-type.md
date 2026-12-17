@@ -24,7 +24,7 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 - **How long it takes** is estimated by the app. A tracked time comes first.
 - **Climbing** becomes something an exercise trains, next to the body parts, with bouldering or rope. It keeps swaps, colour, order and the number of climbing days.
 - **Ticking or unticking later** changes what is asked from now on. Logs show the numbers they hold, so nothing is converted.
-- **Suggestions** only change tracked numbers. Edge tracked: the hang rules. Reps or weight: the sets-and-reps rules. Otherwise, or for climbing: the target stays. Equal sets planned, one of them short when logged: a missed target, as today. Sets planned different, or max sets: the plan stays, "Suggest next week's target" isn't offered, and last time's result is shown.
+- **Suggestions** only change tracked numbers. Edge tracked: the hang rules. Reps or weight: the sets-and-reps rules. Otherwise, or for climbing: the target stays. Equal sets planned, one of them short when logged: a missed target, as today. Sets planned different, or max sets: the plan stays, "Adaptive" (the owner's word, 2026-12-17, before: "Suggest next week's target") isn't offered, nor for time, distance or climbing (`canAdapt`); then no RPE is required, and last time's result is shown.
 - **Negative weight** can be entered for any exercise. Suggestions never go below 0, unless the person's own weight was already below 0; then they move in the usual steps both ways. This replaces "No hangs with negative weight" in `CLAUDE.md`, `architecture.md` §5 and the agents' rules.
 
 ## Gaps found (against the 59 recommended exercises, and by thinking of others)

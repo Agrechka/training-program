@@ -64,6 +64,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ Exercises someone makes have ticks instead of a type (2026-12-17, `decisions/2026-12-17-track-numbers-instead-of-type.md`): sets, reps, edge size, time, weight, distance, in any combination, changeable later without touching logs. "Climbing" is one of the things an exercise trains. Needs the migration `20261217120000`, pushed before the app.
 - ✅ Planning and logging (2026-12-17): a number or "Max set", the same or different for each set, rest in the plan, weight below 0 with a + / − button (never suggested, unless the person's own weight is already below 0).
 - ✅ Tapping an RPE keeps the card open, says what the number means, and shows the last time in one line: date, numbers, RPE (2026-12-17). For a hang the meaning follows its length.
+- ✅ "Adaptive" replaces "Suggest next week's target" (2026-12-17): offered only where the app can change the target, sets and reps or hangs, with equal sets and no max. Others never require an RPE. Tapping the circle of an open adaptive exercise without one says so in red.
 - ✅ A skipped exercise has "Undo skip" in its card, instead of "Clear" (2026-12-17).
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 
@@ -86,7 +87,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 ## Fixing reported problems
 - ✅ `/fixreports` (2026-12-17, proposed in `decisions/2026-12-17-fixing-reported-problems.md`): on the owner's Mac, reads the new reports; `report-judge` decides which are worth fixing; the fix is made test-first; three agents review it (code, engineering, the running app, after gstack's `/review`, `/plan-eng-review` and `/qa`) in up to 3 rounds; then a pull request per report with a risk label (`scripts/risk.mjs`, the judge and the reviewers), a demo window to try it with made-up people, and replies to the reporters, set on the live database with the owner's yes once the fix is live. Tried on the first report (2026-12-17): two review rounds and one change from the owner's demo. The owner merges, runs `db push` when needed, and sends the replies in `#/reports`.
 - ✅ Every pull request runs all the tests on GitHub (`checks.yml`), the database and click-through tests too.
-- ✅ First report fixed: when "Suggest next week's target" is off, a tap on the circle logs the exercise without opening it (shown as "Done"); opened, the RPE is optional (the owner's choice after trying the demo, 2026-12-17). Needs its migration pushed before the app.
+- ✅ First report fixed: when an exercise isn't adaptive, a tap on the circle logs the exercise without opening it (shown as "Done"); opened, the RPE is optional (the owner's choice after trying the demo, 2026-12-17). Needs its migration pushed before the app.
 - **Owner:** protect `main` on GitHub so the checks must pass before merging.
 - Later: green pull requests merge alone, after about 10 whose label the owner agreed with. Running `/fixreports` by itself (on a schedule) needs a decision on where a database key would live.
 

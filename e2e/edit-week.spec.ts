@@ -65,7 +65,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await page.screenshot({ path: 'test-results/e-card.png' });
   // Recommended ones stay as they are.
   await card('Weighted pull-ups').locator('button.body').click();
-  await expect(card('Weighted pull-ups').getByText('Suggest next week’s target')).toBeVisible();
+  await expect(card('Weighted pull-ups').getByText('Adaptive: next week adjusts to your RPE')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit Weighted pull-ups' })).toHaveCount(0);
   await expect(card('Weighted pull-ups')).toContainText('+22kg'); // typed numbers stay
   await page.getByRole('button', { name: 'Save this week' }).click();

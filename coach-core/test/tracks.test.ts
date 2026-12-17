@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSwap, CATALOG, fit, groupOf, maxOf, rpeText, rulesFor, setFields, startTarget, suggest, tidy, TRACKS, tracksFor, tracksOf, typeFor, validate, type HistoryLog, type SuggestInput, type Track, type Values } from '../src/index.ts';
+import { canAdapt, canSwap, CATALOG, fit, groupOf, maxOf, rpeText, rulesFor, setFields, startTarget, suggest, tidy, TRACKS, tracksFor, tracksOf, typeFor, validate, type HistoryLog, type SuggestInput, type Track, type Values } from '../src/index.ts';
 
 /** All 64 combinations of ticks. */
 const ALL = Array.from({ length: 64 }, (_, i) => TRACKS.filter((_, b) => i & (1 << b)));
@@ -105,6 +105,14 @@ it('climbing is a tag: it decides the group and the swaps', () => {
   expect(groupOf({ ...own(null), type: 'SESSION' })).toBe('body');
   expect(canSwap(own('rope'), { type: 'SESSION', discipline: 'rope', focus: [] })).toBe(true);
   expect(canSwap(own('rope'), own(null))).toBe(false);
+});
+
+it('only sets and reps, and hangs, can be adaptive', () => {
+  expect(canAdapt(['sets', 'reps'], false, { sets: 3, reps: 5 })).toBe(true);
+  expect(canAdapt(['sets', 'edge', 'time'], false, { sets: 3, seconds: 7 })).toBe(true);
+  for (const [tracks, climbing, v] of [[['sets', 'time'], false, {}], [['distance'], false, {}], [[], false, {}], [['sets', 'reps'], true, {}],
+    [['sets', 'reps'], false, { max: true }], [['sets', 'reps'], false, { by_set: [{ reps: 5 }] }]] as [Track[], boolean, Values][])
+    expect(canAdapt(tracks, climbing, v)).toBe(false);
 });
 
 it('every RPE has a meaning that fits the exercise', () => {

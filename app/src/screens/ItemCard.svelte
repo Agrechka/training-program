@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { isClimbing, rpeText, tidy, type Values } from 'coach-core';
+  import { fade } from 'svelte/transition';
+  import { canAdapt, isClimbing, rpeText, tidy, type Values } from 'coach-core';
   import { saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
@@ -19,8 +20,11 @@
   } = $props();
 
   const log = $derived(week.logs[item.id]);
+  const isSession = $derived(isClimbing(exercise));
+  const tracks = $derived(tracksOfItem(exercise, item.target));
   let open = $state(false);
   let details = $state(false);
+  let needsRpe = $state(false); // the circle was tapped without an RPE
   let actual = $state<Values>({});
   let rpe = $state<number | null>(null);
   let note = $state('');
@@ -30,6 +34,7 @@
 
   function expand() {
     open = !open;
+    needsRpe = false;
     // A max set has no number yet: the boxes to fill in are there at once.
     details = !!item.target.max;
     if (open) {
@@ -45,10 +50,17 @@
   // Without details, one tap on the RPE logs the target as done. The card stays open, to read what the number means.
   function tap(r: number) {
     rpe = r;
+    needsRpe = false;
     if (!details) store();
   }
-  // The RPE feeds next week's suggestion. Without one (Suggest off), it's optional: a tap on the circle logs the target as done.
-  const rpeOptional = $derived(!exercise.coach_enabled);
+  // Adaptive: the RPE decides next week's target. Otherwise it's optional: a tap on the circle logs the target as done.
+  const adaptive = $derived(exercise.coach_enabled && canAdapt(tracks, isSession, item.target));
+  const rpeOptional = $derived(!adaptive);
+  /** The circle of an open card: the same as Save. */
+  function tick() {
+    if (rpe == null && adaptive) needsRpe = true;
+    else save();
+  }
   function quickDone() {
     void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(item.target), note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
   }
@@ -74,8 +86,6 @@
     open = false;
   }
 
-  const isSession = $derived(isClimbing(exercise));
-  const tracks = $derived(tracksOfItem(exercise, item.target));
   const last = $derived(lastTime(week, item));
   const rest = $derived(isRecommended(exercise) ? '' : restText(item.target)); // theirs is in the description
   const sub = $derived([
@@ -96,14 +106,15 @@
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
     {#if log?.done}<span class="rpe">{effort(log.rpe)}</span>
     {:else if log}<span class="muted">skipped</span>
-    {:else if !rpeOptional}<span class="todo" aria-hidden="true"></span>{/if}
+    {:else if adaptive && !open}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
-  {#if !log && rpeOptional}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={quickDone}></button>{/if}
+  {#if !log && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
   </div>
+  {#if needsRpe}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises need an RPE</p>{/if}
 
   {#if open}
     <div class="edit">
-      {#if exercise.coach_enabled && item.reason}<p class="muted">{item.reason}</p>{/if}
+      {#if adaptive && item.reason}<p class="muted">{item.reason}</p>{/if}
       {#if lastNote}<p class="muted">Skipped last week: {lastNote}</p>{/if}
       <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
 
@@ -166,6 +177,7 @@
   .tick::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; box-sizing: border-box; }
   .tick:hover::before { border-color: var(--muted); }
   .tick:focus-visible { outline: 2px solid var(--text); }
+  .needs { margin: 4px 4px 0 0; text-align: right; font-size: 12px; color: #c62f2f; }
   .todo { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; flex: none; margin-right: 4px; }
   .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }
   .chips.five { grid-template-columns: repeat(5, 1fr); }

@@ -101,7 +101,7 @@ The **bottom bar** (`Nav.svelte`) shows on the five tab screens, with the curren
 | `Mantra.svelte` | The line under a picture, editable on my own | Person, Profile |
 | `ExerciseIcon.svelte` | The round coloured exercise icon (colour from `look.ts`) | Week cards, Editor, ExerciseForm, ExercisePicker, Exercises, Friends, LogEntry, StokeList, Person, Profile, Program, Review, Achieved |
 | `ExerciseInfo.svelte` | An exercise's details on tap | ItemCard, Editor, Exercises, Person |
-| `ItemCard.svelte` | One exercise of my week: RPE (a tap logs it and the card stays open, with what the number means), the last time (`LastTime.svelte`), numbers (`SetFields.svelte`), flexibility, skip (and "Undo skip"), comments. Without "Suggest next week's target", a tap on the circle logs the target as done, and the RPE is "(optional)" when opened | Week |
+| `ItemCard.svelte` | One exercise of my week: RPE (a tap logs it and the card stays open, with what the number means), the last time (`LastTime.svelte`), numbers (`SetFields.svelte`), flexibility, skip (and "Undo skip"), comments. Not adaptive: a tap on the circle logs the target as done, and the RPE is "(optional)" when opened. Adaptive: the circle of an open card asks for the RPE in a small red line | Week |
 | `SetFields.svelte` | The numbers of an exercise, to plan or to log: sets, number or "Max set", one line or one per set, units, rest. `NumberField.svelte` is one box, with + / − for weight | Week, editor, review |
 | `LastTime.svelte` | The last time I did an exercise, in one line: date, numbers, RPE | Week, editor |
 | `Comments.svelte` + `FistBump.svelte` | Comments and fist bumps on a log or achievement | ItemCard, Friends, Person, Profile, LogEntry, Achieved, StokeList |

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
+    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -82,8 +82,7 @@
   const idOf = (e: { movement_key: string; type: string; grip?: string | null }) => [e.movement_key, e.type, e.grip ?? ''].join('|');
   const entryOf = (e: NewExercise) => library.find((l) => e.movement_key && isSame(l, { ...e, grip: e.grip ?? null }));
   const tracksOfEx = (e: NewExercise) => tracksFor({ ...e, tracks: entryOf(e)?.tracks }, e.target);
-  /** Nothing to suggest for max sets, or a plan where the sets differ. */
-  const suggests = (e: NewExercise) => !e.target.max && !e.target.by_set;
+  const adapts = (e: NewExercise) => canAdapt(tracksOfEx(e), isClimbing(e), e.target);
 
   // The last time I did each exercise, looked up when it's opened. Missing offline.
   let past = $state<Record<string, Past | null>>({});
@@ -363,7 +362,7 @@
         <button type="button" class="link" aria-expanded={often} onclick={() => (often = !often)}>{ex.sessions_per_week}× a week</button>
       </SetFields>
       {#if often}<label for={`n-${i}-spw`}>Times a week</label><input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />{/if}
-      {#if suggests(ex)}<label class="row"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> Suggest next week’s target</label>{/if}
+      {#if adapts(ex)}<label class="row adaptive"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> <span><span class="word">Adaptive:</span> next week adjusts to your RPE</span></label>{/if}
       <div class="row">
         {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Edit exercise</span></button>{/if}
         {#if !ex.id && ex.type === 'HANG' && isRecommended(ex)}<button class="link" onclick={() => toggleRepeaters(ex)}>{ex.target.on_s != null ? 'One hang per set' : 'Several hangs per set'}</button>{/if}
@@ -449,4 +448,6 @@
   .text strong { font-weight: 500; overflow-wrap: anywhere; }
   .pill { padding: 6px 12px; min-height: 38px; font-size: 13px; font-weight: 400; border-radius: 19px; }
   .pill.on { background: var(--text); color: #fff; }
+  .adaptive { flex-wrap: nowrap; font-size: 14px; color: var(--muted); }
+  .adaptive .word { font-weight: 500; color: var(--text); }
 </style>

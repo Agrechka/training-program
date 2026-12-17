@@ -28,4 +28,4 @@ The app and the code don't always use the same word. Use the app's word with the
 | Private / Public profile | `profiles.is_public`; who sees what is decided in `can_view()` |
 | Pause (trip or injury) | table `pauses` (no screen creates one yet) |
 
-Climbing words used in the app: **RPE** (how hard it felt, 1 to 10), **hang** (holding an edge, often with added weight), **repeaters** (7 s on with short rests: a different exercise from max hangs), **deload** (the light week that ends every block), **send** (climbing a route or boulder without falling), **project** (a hard route or boulder worked over many sessions), **beta** (how to do the moves).
+Climbing words used in the app: **RPE** (how hard it felt, 1 to 10), **hang** (holding an edge, often with added weight), **repeaters** (7 s on with short rests: a different exercise from max hangs), **adaptive** (next week's target follows the RPE; in the code `coach_enabled` and `canAdapt`), **deload** (the light week that ends every block), **send** (climbing a route or boulder without falling), **project** (a hard route or boulder worked over many sessions), **beta** (how to do the moves).

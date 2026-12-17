@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { signUpWithBlock, sql } from './helpers.ts';
 
-// A problem report (2026-12-16): without "Suggest next week's target", the RPE shouldn't be required.
-test('the RPE is optional when the app doesn’t suggest next week’s target', async ({ page }) => {
+// A problem report (2026-12-16): the RPE is only required when next week's target follows it ("Adaptive").
+test('the RPE is optional unless the exercise is adaptive', async ({ page }) => {
   const email = `rpe+${Date.now()}@example.com`;
   await signUpWithBlock(page, email, 'Send my 7C project');
   const card = (name: string) => page.locator('.card', { hasText: name });
@@ -42,13 +42,27 @@ test('the RPE is optional when the app doesn’t suggest next week’s target', 
   const pull = card('Weighted pull-ups').first();
   await pull.locator('button.body').click();
   await expect(pull.getByText('How hard was it?', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mark Weighted pull-ups done' })).toHaveCount(0);
+  // The circle says so, quietly, until a number is chosen.
+  const needs = pull.getByText('Adaptive exercises need an RPE');
+  await expect(needs).toHaveCount(0);
+  await pull.getByRole('button', { name: 'Mark Weighted pull-ups done' }).click();
+  await expect(needs).toBeVisible();
+  await page.waitForTimeout(300); // faded in
+  await pull.screenshot({ path: 'test-results/adaptive-note.png' });
+  expect(logs()).toBe('Running:true:5,Running:true:-');
   await pull.getByRole('button', { name: 'Numbers & note' }).click();
   await expect(pull.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await pull.getByRole('button', { name: 'RPE 8', exact: true }).click();
+  await expect(needs).toHaveCount(0);
+  await pull.getByRole('button', { name: 'Mark Weighted pull-ups done' }).click(); // now it saves
+  await expect(pull.locator('.rpe')).toHaveText('RPE 8');
+  await synced();
+  await expect.poll(logs).toBe('Running:true:5,Running:true:-,Weighted pull-ups:true:8');
 
   // The LogBook shows it as done, without "RPE null".
   await page.getByRole('button', { name: 'LogBook', exact: true }).click();
   await expect(page.locator('.rpe', { hasText: 'Done' })).toHaveCount(1);
   await expect(page.locator('.rpe', { hasText: 'RPE 5' })).toHaveCount(1);
+  await expect(page.locator('.rpe', { hasText: 'RPE 8' })).toHaveCount(1);
   await expect(page.getByText('RPE null')).toHaveCount(0);
 });

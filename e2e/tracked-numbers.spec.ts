@@ -33,12 +33,13 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   const row = page.locator('[data-ex]', { hasText: 'Max pull-ups' });
   await expect(row).toContainText('3×5');
   await expect(row.getByLabel('kg', { exact: true })).toHaveCount(0); // not ticked
-  await expect(row.getByText('Suggest next week’s target')).toBeVisible();
+  await expect(row.getByLabel(/Adaptive/)).toBeChecked();
+  await row.screenshot({ path: 'test-results/adaptive-plan.png' });
   await row.getByRole('button', { name: 'Max set' }).click();
   await row.getByLabel('One set more').click();
   await row.getByLabel('One set more').click();
   await expect(row).toContainText('5×max · 1× a week · 15 min');
-  await expect(row.getByText('Suggest next week’s target')).toHaveCount(0); // nothing to suggest
+  await expect(row.getByLabel(/Adaptive/)).toHaveCount(0); // nothing to suggest
   await row.screenshot({ path: 'test-results/n-plan-max.png' });
   await page.getByRole('button', { name: 'Start block' }).click();
 
@@ -115,7 +116,7 @@ test('hangs that differ per set, weight taken off, and the RPE keeps the card op
   await card.first().getByRole('button', { name: 'RPE 7', exact: true }).click(); // and can be changed
   await expect(card.first().getByText('7 Fairly hard, still under control.')).toBeVisible();
   await synced(page);
-  expect(mine(`select rpe || ' ' || actual_by_set::text from public.logs where user_id = $ME`)).toBe('7 [{"edge_mm": 10, "seconds": 10, "added_kg": 5}, {"edge_mm": 20, "seconds": 7, "added_kg": 12.5}, {"edge_mm": 20, "seconds": 7, "added_kg": -5}]');
+  await expect.poll(() => mine(`select rpe || ' ' || actual_by_set::text from public.logs where user_id = $ME`)).toBe('7 [{"edge_mm": 10, "seconds": 10, "added_kg": 5}, {"edge_mm": 20, "seconds": 7, "added_kg": 12.5}, {"edge_mm": 20, "seconds": 7, "added_kg": -5}]');
 
   // The second session shows the first, with its weights and edges; then one number is changed.
   const second = card.last();
@@ -218,6 +219,7 @@ test('a run with a distance, and something with nothing to count', async ({ page
   const row = (name: string) => page.locator('[data-ex]', { hasText: name });
   await expect(row('Slackline')).toContainText('1× a week');
   await row('Trail run').locator('button.body').click();
+  await expect(row('Trail run').getByLabel(/Adaptive/)).toHaveCount(0); // its target never changes by itself
   await row('Trail run').getByLabel('km', { exact: true }).fill('7.5');
   await expect(row('Trail run')).toContainText('7.5 km in 20 min');
   await row('Trail run').getByRole('button', { name: 'Switch to metres' }).click();

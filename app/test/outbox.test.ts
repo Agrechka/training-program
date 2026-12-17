@@ -39,6 +39,18 @@ describe('outbox (D14)', () => {
     expect(server.get('a')?.rpe).toBe(9);
   });
 
+  it('a tap just as the sent one is taken off the queue isn’t lost', async () => {
+    const server = new Map<string, PendingLog>(), store = idbStore(indexedDB, 'ob-race');
+    let late: Promise<void> | null = null;
+    const ob: Outbox = new Outbox({ ...store, remove: async (...args) => {
+      if (!late) await (late = ob.enqueue(entry('a', 7))); // at the worst moment
+      await store.remove(...args);
+    } }, async (p) => void server.set(p.week_item_id, p));
+    await ob.enqueue(entry('a', 8));
+    await expect.poll(() => server.get('a')?.rpe).toBe(7);
+    await expect.poll(async () => (await ob.pending()).length).toBe(0);
+  });
+
   it('repeated send of the same log is still one row', async () => {
     const server = new Map<string, PendingLog>();
     let calls = 0;
