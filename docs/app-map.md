@@ -101,7 +101,7 @@ The **bottom bar** (`Nav.svelte`) shows on the five tab screens, with the curren
 | `Mantra.svelte` | The line under a picture, editable on my own | Person, Profile |
 | `ExerciseIcon.svelte` | The round coloured exercise icon (colour from `look.ts`) | Week cards, Editor, ExerciseForm, ExercisePicker, Exercises, Friends, LogEntry, StokeList, Person, Profile, Program, Review, Achieved |
 | `ExerciseInfo.svelte` | An exercise's details on tap | ItemCard, Editor, Exercises, Person |
-| `ItemCard.svelte` | One exercise of my week: log values, RPE, flexibility, skip (and "Undo skip"), comments | Week |
+| `ItemCard.svelte` | One exercise of my week: log values, RPE, flexibility, skip (and "Undo skip"), comments. Without "Suggest next week's target", a tap on the circle logs the target as done, and the RPE is "(optional)" when opened | Week |
 | `Comments.svelte` + `FistBump.svelte` | Comments and fist bumps on a log or achievement | ItemCard, Friends, Person, Profile, LogEntry, Achieved, StokeList |
 | `Danger.svelte` | Red actions that can't be undone, each asking "Yes, …" in the page | CycleCard, Editor, Program, Person |
 | `BlockGuide.svelte` | The "i" next to a phase: what the block is for, how it should feel, how to plan the week | Week, Editor |

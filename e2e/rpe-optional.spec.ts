@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test';
+import { signUpWithBlock, sql } from './helpers.ts';
+
+// A problem report (2026-12-16): without "Suggest next week's target", the RPE shouldn't be required.
+test('the RPE is optional when the app doesn’t suggest next week’s target', async ({ page }) => {
+  const email = `rpe+${Date.now()}@example.com`;
+  await signUpWithBlock(page, email, 'Send my 7C project');
+  const card = (name: string) => page.locator('.card', { hasText: name });
+  const synced = () => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+  const logs = () => sql(`select string_agg(e.name || ':' || l.done || ':' || coalesce(l.rpe::text, '-'), ',' order by e.name, l.logged_at)
+    from public.logs l join public.exercises e on e.id = l.exercise_id join auth.users u on u.id = l.user_id where u.email = '${email}'`);
+
+  // Running doesn't suggest a target: one tap on its circle logs it, without opening it.
+  const run = card('Running').first();
+  await run.screenshot({ path: 'test-results/rpe-optional-circle.png' });
+  await run.getByRole('button', { name: 'Mark Running done' }).click();
+  await expect(run.locator('.rpe')).toHaveText('Done');
+  await expect(run.getByText('How hard was it?')).toHaveCount(0); // stayed closed
+  await synced();
+  expect(logs()).toBe('Running:true:-');
+
+  // Opened, the RPE can still be added.
+  await run.locator('button.body').click();
+  await expect(run.getByText('How hard was it? (optional)')).toBeVisible();
+  await run.screenshot({ path: 'test-results/rpe-optional-open.png' });
+  await run.getByRole('button', { name: 'RPE 5', exact: true }).click();
+  await expect(run.locator('.rpe')).toHaveText('RPE 5');
+  await synced();
+  expect(logs()).toBe('Running:true:5');
+
+  // With numbers and a note, Save works without an RPE too.
+  const run2 = card('Running').nth(1);
+  await run2.locator('button.body').click();
+  await run2.getByRole('button', { name: 'Numbers & note' }).click();
+  await run2.getByLabel('min').fill('40');
+  await run2.getByRole('button', { name: 'Save' }).click();
+  await synced();
+  expect(logs()).toBe('Running:true:5,Running:true:-');
+  await page.screenshot({ path: 'test-results/rpe-optional.png' });
+
+  // Pull-ups suggest a target: still asks for an RPE.
+  const pull = card('Weighted pull-ups').first();
+  await pull.locator('button.body').click();
+  await expect(pull.getByText('How hard was it?', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark Weighted pull-ups done' })).toHaveCount(0);
+  await pull.getByRole('button', { name: 'Numbers & note' }).click();
+  await expect(pull.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  // The LogBook shows it as done, without "RPE null".
+  await page.getByRole('button', { name: 'LogBook', exact: true }).click();
+  await expect(page.locator('.rpe', { hasText: 'Done' })).toHaveCount(1);
+  await expect(page.locator('.rpe', { hasText: 'RPE 5' })).toHaveCount(1);
+  await expect(page.getByText('RPE null')).toHaveCount(0);
+});

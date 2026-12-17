@@ -4,7 +4,7 @@
   import { dayOf, longDay } from '../lib/dates.ts';
   import type { Entry } from '../lib/logbook.ts';
   import { commentsFor, type Comment } from '../lib/social.ts';
-  import { formatTarget } from '../lib/values.ts';
+  import { effort, formatTarget } from '../lib/values.ts';
   import Comments from './Comments.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
 
@@ -24,12 +24,12 @@
   <button class="body" aria-expanded={open} onclick={toggle}>
     <ExerciseIcon of={{ ...e.exercise, type: e.type, ...e.exercise.library }} />
     <span class="text"><strong>{e.exercise.name}</strong><span class="muted">{logged ?? planned}</span></span>
-    {#if e.log?.done}<span class="rpe">RPE {e.log.rpe}</span>{:else}<span class="muted">{e.log ? 'skipped' : 'not logged'}</span>{/if}
+    {#if e.log?.done}<span class="rpe">{effort(e.log.rpe)}</span>{:else}<span class="muted">{e.log ? 'skipped' : 'not logged'}</span>{/if}
   </button>
   {#if open}
     <dl>
       <dt>Planned</dt><dd>{planned}</dd>
-      {#if e.log?.done}<dt>Logged</dt><dd>{logged}</dd><dt>Effort</dt><dd>RPE {e.log.rpe}</dd>{/if}
+      {#if e.log?.done}<dt>Logged</dt><dd>{logged}</dd>{#if e.log.rpe != null}<dt>Effort</dt><dd>RPE {e.log.rpe}</dd>{/if}{/if}
       {#if e.log?.flexibility}<dt>Flexibility</dt><dd>{e.log.flexibility} of 5</dd>{/if}
       {#if e.log}<dt>Day</dt><dd>{longDay(dayOf(e.log.logged_at))}</dd>{/if}
       {#if e.log?.note}<dt>Note</dt><dd class="note">{e.log.note}</dd>{/if}

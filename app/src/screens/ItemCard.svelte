@@ -3,7 +3,7 @@
   import { saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
-  import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import { effort, fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
@@ -43,8 +43,13 @@
     rpe = r;
     if (!details) save();
   }
+  // The RPE feeds next week's suggestion. Without one (Suggest off), it's optional: a tap on the circle logs the target as done.
+  const rpeOptional = $derived(!exercise.coach_enabled);
+  function quickDone() {
+    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: { ...item.target }, note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
+  }
   function save() {
-    if (rpe == null) return;
+    if (rpe == null && !rpeOptional) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
     open = false;
   }
@@ -67,6 +72,7 @@
 </script>
 
 <div class="card" class:skipped={log && !log.done && !open}>
+  <div class="top">
   <button class="body" onclick={expand} aria-expanded={open}>
     <ExerciseIcon of={{ ...exercise, ...exercise.library }} />
     <span class="text">
@@ -75,10 +81,12 @@
     </span>
     {#if comments?.length}<span class="count" aria-label={`${comments.length} comment${comments.length > 1 ? 's' : ''}`}><Icon name="message-circle" size={16} />{comments.length}</span>{/if}
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
-    {#if log?.done}<span class="rpe">RPE {log.rpe}</span>
+    {#if log?.done}<span class="rpe">{effort(log.rpe)}</span>
     {:else if log}<span class="muted">skipped</span>
-    {:else}<span class="todo" aria-hidden="true"></span>{/if}
+    {:else if !rpeOptional}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
+  {#if !log && rpeOptional}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={quickDone}></button>{/if}
+  </div>
 
   {#if open}
     <div class="edit">
@@ -86,7 +94,7 @@
       {#if lastNote}<p class="muted">Last week: {lastNote}</p>{/if}
       <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
 
-      <div class="spread"><span class="muted">How hard was it?</span><span class="muted">RPE</span></div>
+      <div class="spread"><span class="muted">How hard was it?{rpeOptional ? ' (optional)' : ''}</span><span class="muted">RPE</span></div>
       <div class="chips" role="group" aria-label="RPE">
         {#each Array.from({ length: 10 }, (_, i) => i + 1) as r}
           <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
@@ -115,7 +123,7 @@
         <input id={`${item.id}-day`} type="date" max={today()} bind:value={day} />
         <label for={`${item.id}-note`}>{isSession ? 'Session note' : 'Note'}</label>
         <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
-        <div class="row actions"><button class="primary" disabled={rpe == null} onclick={save}>Save</button></div>
+        <div class="row actions"><button class="primary" disabled={rpe == null && !rpeOptional} onclick={save}>Save</button></div>
       {:else if log?.note}
         <p class="muted">“{log.note}”</p>
       {/if}
@@ -143,6 +151,12 @@
   .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .text strong { font-weight: 500; }
   .rpe { background: var(--green); border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .top { display: flex; align-items: center; }
+  /* The circle as a button: 44 px to tap, the same 22 px circle to see. */
+  .tick { all: unset; flex: none; width: 44px; height: 44px; margin: -11px -7px -11px 0; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+  .tick::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; box-sizing: border-box; }
+  .tick:hover::before { border-color: var(--muted); }
+  .tick:focus-visible { outline: 2px solid var(--text); }
   .todo { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; flex: none; margin-right: 4px; }
   .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }
   .chips.five { grid-template-columns: repeat(5, 1fr); }
