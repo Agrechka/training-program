@@ -35,3 +35,7 @@ Found on the way:
 **Prototype.** `prototype.html` opens in any browser: make, plan and log seven examples with sets that are the same, different, or "as many as I can". It saves nothing.
 
 **Outcome.** `docs/findings/2026-12-17-exercise-type-is-redundant.md`, `docs/decisions/2026-12-17-track-numbers-instead-of-type.md` (proposed).
+
+## Pictures in the app's style
+
+`mockups/all.png`: the proposal drawn inside the real screens, with made-up data. `mockups.spec.ts` makes it (copy it into `e2e/` to run); it changes the page in the browser only, nothing is built. Two versions of logging sets that differ: A shows every set, B one set at a time.

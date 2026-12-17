@@ -14,7 +14,7 @@ button,input{font:inherit;color:inherit;border:0;border-radius:12px;background:v
 <h2>2. Plan it in your block</h2><div class="card" id="plan"></div>
 <h2>3. Log it on the day</h2><div class="card" id="log"></div></main>
 <script>
-const F={reps:'reps',time:'time',dist:'km',kg:'kg',mm:'mm'},NAME={reps:'Reps',time:'Time',dist:'Distance',kg:'Weight',mm:'Edge'};
+const F={reps:'reps',time:'time',dist:'km',kg:'kg',mm:'mm'},NAME={reps:'Reps',time:'Time',dist:'Distance',kg:'Weight',mm:'Edge size'};
 const START=3; // sets, until you choose
 const EX={
  'New exercise':{t:[],n:1,set:{}},
@@ -40,7 +40,7 @@ function cell(rows,i,f,all,max){if(max&&f===limit())return '<span class="max">ma
 function table(rows,vary,max){const fs=fields();if(!fs.length)return '';if(vary&&fs.length===1&&fs[0]!=='kg'&&!max)return `<small class="muted">${label(fs[0])}</small><div class="strip">${rows.map((_,i)=>cell(rows,i,fs[0],false,max)).join('')}</div>`;const n=vary?rows.length:1,c=`grid-template-columns:${vary?'18px ':''}${fs.map(f=>f==='kg'?'1.5fr':'1fr').join(' ')}`;return `<div class="grid" style="${c}">${vary?'<small></small>':''}${fs.map(f=>`<small>${label(f)}</small>`).join('')}${Array.from({length:n},(_,i)=>(vary?`<span class="no">${i+1}</span>`:'')+fs.map(f=>cell(rows,i,f,!vary,max)).join('')).join('')}</div>`}
 function draw(){
  $('ex').innerHTML=Object.keys(EX).map(k=>`<button class="pill ${k===name?'on':''}" data-ex="${k}">${k}</button>`).join('');
- $('ticks').innerHTML=['sets',...Object.keys(F)].map(f=>{const on=f==='sets'?s.sets:s.t.includes(f);return `<button class="pill ${on?'on':''}" aria-pressed="${on}" data-tick="${f}">${f==='sets'?'Sets':NAME[f]}</button>`}).join('');
+ $('ticks').innerHTML=['sets','reps','mm','time','kg','dist'].map(f=>{const on=f==='sets'?s.sets:s.t.includes(f);return `<button class="pill ${on?'on':''}" aria-pressed="${on}" data-tick="${f}">${f==='sets'?'Sets':NAME[f]}</button>`}).join('');
  $('hint').textContent=!s.t.length&&!s.sets?'Nothing ticked: you only log how hard it was, and a note.':s.sets?s.t.length?`${fields().map(f=>NAME[f]).join(', ')}: for each set.`:'You choose how many sets when you plan it.':'Done in one go, without sets.';
  const m=limit(),many=s.n>1;if(!m)s.max=false;const kind=s.max?'max':'num';
  $('plan').innerHTML=`<strong>${name}</strong><p class="muted">${text(s.plan,s.max)}</p>`+(s.sets?`<div class="sets"><button data-n="-1" aria-label="Fewer sets">−</button><span>${s.n} ${many?'sets':'set'}</span><button data-n="1" aria-label="More sets">+</button></div>`:'')+(m?`<div class="even" style="margin:12px 0">${[['num',NAME[m]==='Reps'?'Number':'Set time'],['max','As many as I can'.replace('many',m==='time'?'long':'many')]].map(([k,l])=>`<button class="pill ${kind===k?'on':''}" aria-pressed="${kind===k}" data-kind="${k}">${l}</button>`).join('')}</div>`:'')+(s.t.length?table(s.plan,s.vary&&many,s.max)+`<div class="wrap" style="gap:16px">${many&&!(s.max&&s.t.length===1)?`<button class="link" data-vary>${s.vary?'Same for every set':'Different for each set'}</button>`:''}${s.t.includes('time')?`<button class="link" data-unit>${s.unit==='min'?'Use seconds':'Use minutes'}</button>`:''}${s.t.includes('dist')?`<button class="link" data-du>${s.du==='km'?'Use metres':'Use km'}</button>`:''}</div>`:'');
