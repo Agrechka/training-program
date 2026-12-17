@@ -40,8 +40,14 @@ describe('the pace of a week, in time', () => {
     expect(at(16, seven, [], { started: '2026-12-16' })).toMatchObject({ day: 1, state: 'on' });
     expect(at(18, seven, first(2), { started: '2026-12-16' })).toMatchObject({ day: 3, state: 'on' });
   });
+  it('a few words beside the time, and the letters start on day 1', () => {
+    expect(at(17, seven, [0])).toMatchObject({ short: '40 min behind', firstWeekday: 0 });
+    expect(at(17, seven, first(4)).short).toBe('On schedule');
+    expect(at(17, seven, [], { started: '2026-12-16' })).toMatchObject({ short: '20 min behind', firstWeekday: 2 });
+    expect(at(23, seven, []).short).toBe('7 days over');
+  });
   it('started at the weekend: day 1 is Monday', () => {
-    expect(at(13, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on' });
+    expect(at(13, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on', firstWeekday: 0 });
     expect(at(14, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on' });
   });
   it('after 7 days it says so, and a deload never hurries', () => {

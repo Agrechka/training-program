@@ -182,7 +182,8 @@ test('edit the training program, then delete it and start from zero', async ({ p
   await page.getByLabel('Final goal').fill('Better goal');
   await page.screenshot({ path: 'test-results/p-program.png', fullPage: true });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('Goal: Better goal').click();
+  await page.getByRole('button', { name: 'Training program Winter' }).click();
+  await expect(page.getByLabel('Final goal')).toHaveValue('Better goal');
   await page.getByRole('button', { name: 'Delete training program' }).click();
   await page.getByRole('button', { name: 'Yes, delete training program' }).click();
   await expect(page.getByRole('button', { name: 'Create a training program' })).toBeVisible();

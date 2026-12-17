@@ -20,7 +20,12 @@ export interface Pace {
   /** Where the bar should be by tonight, from 0 to 1. */
   goal: number;
   state: 'done' | 'ahead' | 'on' | 'behind' | 'over' | 'easy';
+  /** The whole sentence, for a screen reader. */
   text: string;
+  /** A few words beside the time: "On schedule", "1 h 05 behind". */
+  short: string;
+  /** Day 1's weekday, 0 = Monday: the letters under the 7 bars start there. */
+  firstWeekday: number;
 }
 
 const noon = (day: string) => new Date(`${day}T12:00`);
@@ -29,9 +34,9 @@ const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()
 export function paceOf({ items, logs, started, today = dayOf(new Date()), deload = false }: PaceInput): Pace | null {
   if (!items.length) return null;
   const first = noon(started);
-  const weekday = (first.getDay() + 6) % 7; // 0 = Monday
+  let weekday = (first.getDay() + 6) % 7; // 0 = Monday
   // Started at the weekend, usually right after finishing the last one: day 1 is Monday.
-  if (weekday > 4) first.setDate(first.getDate() + 7 - weekday);
+  if (weekday > 4) { first.setDate(first.getDate() + 7 - weekday); weekday = 0; }
   const day = Math.max(1, days(first, noon(today)) + 1);
 
   const open = items.filter((i) => logs[i.id]?.done !== false); // a skipped one isn't expected any more
@@ -45,7 +50,8 @@ export function paceOf({ items, logs, started, today = dayOf(new Date()), deload
   const all = open.every((i) => logs[i.id]?.done);
   const state = all ? 'done' : deload ? 'easy' : day > 7 ? 'over' : late > close ? 'behind' : done > goal + close ? 'ahead' : 'on';
   return {
-    day, done, total, goal: total ? goal / total : 1, state,
+    day, done, total, goal: total ? goal / total : 1, state, firstWeekday: weekday,
+    short: { done: 'All done', easy: 'Easy week', ahead: 'Ahead of schedule', on: 'On schedule', behind: `${formatMinutes(late)} behind`, over: '7 days over' }[state],
     text: {
       done: done ? 'All done this week' : 'Nothing left this week', easy: 'An easy week: no rush', ahead: 'Ahead of schedule for this week’s objectives',
       on: 'On schedule to meet this week’s objectives', behind: `Behind schedule by ${formatMinutes(late)}: pick up the pace`,

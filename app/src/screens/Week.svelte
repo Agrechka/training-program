@@ -12,7 +12,7 @@
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
   import { paceOf } from '../lib/pace.ts';
-  import { clock, itemMinutes, minutesOf } from '../lib/time.ts';
+  import { itemMinutes, minutesOf } from '../lib/time.ts';
   import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
@@ -48,8 +48,8 @@
   let planning = $state(false);
   const deload = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
   const pace = $derived(week?.started ? paceOf({ items: week.items.map((i) => ({ id: i.id, minutes: itemMinutes(week!, i) })), logs: week.logs, started: week.started, deload }) : null);
-  /** Today's share is done (or the whole week): the bar turns green. */
-  const met = $derived(!!pace && minutes.total > 0 && (pace.state === 'done' || minutes.done >= pace.goal * minutes.total - 0.5));
+  /** "1 h 30", "20 min", "0 min". */
+  const hm = (m: number) => (m < 0.5 ? '0 min' : formatMinutes(m));
   let ending = $state(false);
   let failed = $state('');
   async function endDeload() {
@@ -86,20 +86,27 @@
 {:else}
   <section>
     <div class="spread">
-      {#if deload}<span>End of your {THEME_LABEL[week.program.theme].toLowerCase()} block</span>
-      {:else}<span>Week {week.weekNo} of {week.program.weeks}</span>
-      <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>{/if}
+      <span><button class="program" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}>{week.program.cycle.name}</button> · {#if deload}End of your {THEME_LABEL[week.program.theme].toLowerCase()} block{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span>
+      {#if !deload}<button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>{/if}
     </div>
     <div class="title"><h1>{deload ? 'Deload week' : THEME_LABEL[week.program.theme]}</h1>{#if !deload}<BlockGuide theme={week.program.theme} />{/if}</div>
     {#if deload}<p class="about">{DELOAD_TEXT}</p>{/if}
-    <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
-    {#if pace}<p class="pace"><span class="dot" class:late={pace.state === 'behind'} class:over={pace.state === 'over'}></span>{pace.text}</p>{/if}
-    <div class="bar">
-      <progress class:met={met} max={minutes.total || 1} value={minutes.done} aria-label="Time done this week"></progress>
-      {#if pace}<span class="now" style:left={`${pace.goal * 100}%`}></span>{/if}
-    </div>
-    {#if pace}<p class="day" style:left={`clamp(0px, calc(${pace.goal * 100}% - 56px), calc(100% - 112px))`}>Today: day {pace.day}{pace.day <= 7 ? ' of 7' : ''}</p>{/if}
-    {#if week.items.length}<p class="small">Weekly completion: {clock(minutes.done)} / {clock(minutes.total)} · {expected.length - done} / {expected.length} exercises left</p>{/if}
+    {#if week.items.length}
+      <p class="label">Trained this week</p>
+      <div class="trained">
+        <span class="big">{hm(minutes.done)} <span>of {hm(minutes.total)}</span></span>
+        {#if pace}<span class="status" class:late={pace.state === 'behind'} class:over={pace.state === 'over'} title={pace.text}>{pace.short}</span>{/if}
+      </div>
+      <div class="days" role="img" aria-label={`${hm(minutes.done)} of ${hm(minutes.total)} trained${pace ? `, day ${pace.day}${pace.day <= 7 ? ' of 7' : ''}. ${pace.text}` : ''}`}>
+        {#each Array.from({ length: 7 }, (_, d) => d) as d (d)}
+          <span class="seg"><i class:late={pace?.state === 'behind' || pace?.state === 'over'} style:width={`${Math.max(0, Math.min(1, minutes.total ? (minutes.done * 7) / minutes.total - d : 0)) * 100}%`}></i></span>
+        {/each}
+        {#each Array.from({ length: 7 }, (_, d) => d) as d (d)}
+          <span class="letter" class:today={pace?.day === d + 1}>{'MTWTFSS'[((pace?.firstWeekday ?? 0) + d) % 7]}</span>
+        {/each}
+      </div>
+      <p class="small">{expected.length - done ? `${expected.length - done} exercise${expected.length - done === 1 ? '' : 's'} left` : 'Every exercise done'}</p>
+    {/if}
   </section>
 
   {#if !planning}
@@ -148,9 +155,6 @@
   .tools { display: flex; gap: 10px; }
   .plan { flex: 1; }
   .round { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; display: grid; place-items: center; }
-  .goal { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; font-size: 13px; color: #c9cbd3; margin: 0 0 18px; overflow-wrap: anywhere; }
-  .goal:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 4px; }
-  .goal span { display: block; color: #fff; }
   section { background: var(--text); color: #fff; border-radius: 22px; padding: 12px 18px 18px; margin-bottom: 18px; box-shadow: 0 12px 28px rgb(23 24 28 / 0.18); }
   .title { display: flex; align-items: center; }
   h2 { display: flex; align-items: center; gap: 8px; }
@@ -160,16 +164,21 @@
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
-  .small { margin: 8px 0 0; font-size: 13px; color: #c9cbd3; }
-  .pace { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
-  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
-  .dot.late { background: #ff9a9a; }
-  .dot.over { background: #c9cbd3; }
-  .bar { position: relative; display: flex; }
-  .met::-webkit-progress-value { background: var(--green); }
-  .met::-moz-progress-bar { background: var(--green); }
-  /* Today: the bar should reach this line by tonight. The dark edge cuts it out of the bar. */
-  .now { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--text); }
-  .day { position: relative; width: 112px; text-align: center; white-space: nowrap; margin: 8px 0 12px; font-size: 12.5px; line-height: 1.2; color: #c9cbd3; }
-  @media (max-width: 380px) { .small { font-size: 12px; } }
+  .program { all: unset; cursor: pointer; }
+  .program:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+  .label { margin: 14px 0 0; font-size: 12.5px; color: #c9cbd3; }
+  .trained { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .big { font-size: 26px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+  .big span { font-size: 14px; font-weight: 400; color: #c9cbd3; }
+  .status { font-size: 13px; color: var(--green); white-space: nowrap; }
+  .status.late { color: #ffb0b0; }
+  .status.over { color: #c9cbd3; }
+  /* The 7 days: each bar is a seventh of the week's time; the letters under them are the days. */
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px 4px; }
+  .seg { position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / 0.18); }
+  .seg i { position: absolute; inset: 0 auto 0 0; background: var(--green); }
+  .seg i.late { background: var(--yellow); }
+  .letter { text-align: center; font-size: 11.5px; line-height: 1; color: #8a8d96; }
+  .letter.today { color: #fff; font-weight: 600; }
+  .small { margin: 10px 0 0; font-size: 13px; color: #c9cbd3; }
 </style>
