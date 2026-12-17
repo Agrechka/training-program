@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { inOrder, isClimbing, PHASE_ORDER, rulesFor, suggest, tracksFor, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Track, type Values } from 'coach-core';
+import { dayOf } from './dates.ts';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
 import { asTracked, performed, readValues, writeValues } from './values.ts';
 
@@ -43,6 +44,8 @@ export interface Week {
   weekNo: number;
   items: Item[];
   logs: Record<string, Log>;
+  /** The day this week was started (YYYY-MM-DD). Missing in an older offline copy. */
+  started?: string;
   /** The last time I did each exercise before this week, by exercise. Missing in an older offline copy. */
   last?: Record<string, Past>;
   /** Why I skipped it last week, by exercise. */
@@ -143,7 +146,10 @@ export async function loadWeek(): Promise<Week | null> {
     const current = inOrder(((exercises ?? []) as Exercise[]).filter((e) => items.some((i) => i.exercise_id === e.id)), program.theme as Theme, (e) => ({ ...e, focus: e.library?.focus }));
     // Extra: the week works without it.
     const last = await lastTimes(current, items.map((i) => i.id)).catch(() => ({}));
-    const week: Week = { program, exercises: current, weekNo, items, logs: logMap, last, lastNotes };
+    const { data: before } = weekNo === 1 ? { data: null } : await supabase.from('week_reviews').select('accepted_at')
+      .eq('program_id', program.id).eq('week_no', weekNo - 1).maybeSingle();
+    const started = weekNo === 1 ? program.start_date : before?.accepted_at ? dayOf(before.accepted_at as string) : undefined;
+    const week: Week = { program, exercises: current, weekNo, started, items, logs: logMap, last, lastNotes };
     localStorage.setItem(CACHE_KEY, JSON.stringify(week));
     syncState.offline = false;
     return await overlayPending(week);

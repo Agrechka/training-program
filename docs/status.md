@@ -67,6 +67,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ "Adaptive" replaces "Suggest next week's target" (2026-12-17): offered only where the app can change the target, sets and reps or hangs, with equal sets and no max. Others never require an RPE. Tapping the circle of an open adaptive exercise without one says so in red.
 - ✅ The line of the day fills its lines on any screen (2026-12-17, `app/src/lib/fit-text.ts`): 13 to 18 px, as close to 15 px as possible, words spread evenly over the lines. A line that fits on one line stays as it is.
 - ✅ Swap in "Edit week" too (2026-12-17), from this week on, keeping the planned days. Not for an exercise already logged this week: swapping would take the log away. Removing an exercise always asks first.
+- ✅ The home card says whether I keep up with the week (2026-12-17, `app/src/lib/pace.ts`): a white line on the bar for where I should be by tonight, "Today: day 4 of 7", and a sentence (on track, ahead, "Hurry up, you're 2 exercises behind", all done). Day 1 is the day the week was started, or Monday if that was at the weekend. Planned days count; what has no day is spread over the 7 days. Today is never late, skipped ones aren't expected, and the deload week doesn't hurry.
 - ✅ A skipped exercise has "Undo skip" in its card, instead of "Clear" (2026-12-17).
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 

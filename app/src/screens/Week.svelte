@@ -11,6 +11,7 @@
   import Nav from './Nav.svelte';
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
+  import { paceOf } from '../lib/pace.ts';
   import { minutesOf, weekTime } from '../lib/time.ts';
   import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
 
@@ -43,6 +44,7 @@
   const nameOf = (id: string) => week?.exercises.find((e) => e.id === id);
   let planning = $state(false);
   const deload = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
+  const pace = $derived(week?.started ? paceOf({ items: week.items, logs: week.logs, started: week.started, deload }) : null);
   let ending = $state(false);
   let failed = $state('');
   async function endDeload() {
@@ -86,7 +88,12 @@
     <div class="title"><h1>{deload ? 'Deload week' : THEME_LABEL[week.program.theme]}</h1>{#if !deload}<BlockGuide theme={week.program.theme} />{/if}</div>
     {#if deload}<p class="about">{DELOAD_TEXT}</p>{/if}
     <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
-    <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
+    {#if pace}<p class="pace"><span class="dot" class:late={pace.state === 'behind'} class:over={pace.state === 'over'}></span>{pace.text}</p>{/if}
+    <div class="bar">
+      <progress max={week.items.length} value={done} aria-label="Exercises done this week"></progress>
+      {#if pace}<span class="now" style:left={`${pace.goal * 100}%`}></span>{/if}
+    </div>
+    {#if pace}<p class="day" style:left={`clamp(0px, calc(${pace.goal * 100}% - 56px), calc(100% - 112px))`}>Today: day {pace.day}{pace.day <= 7 ? ' of 7' : ''}</p>{/if}
     <div class="spread small"><span class="total">{#if week.items.length}{@const t = weekTime(week)}{t.total} <span class="keep">{t.perDay}</span>{/if}</span><span class="done">{done}/{week.items.length} done</span></div>
   </section>
 
@@ -149,6 +156,14 @@
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
   .small { margin-top: 8px; }
+  .pace { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
+  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .dot.late { background: #ff9a9a; }
+  .dot.over { background: #c9cbd3; }
+  .bar { position: relative; display: flex; }
+  /* Today: the bar should reach this line by tonight. The dark edge cuts it out of the bar. */
+  .now { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--text); }
+  .day { position: relative; width: 112px; text-align: center; white-space: nowrap; margin: 8px 0 12px; font-size: 12.5px; line-height: 1.2; color: #c9cbd3; }
   .done, .keep { white-space: nowrap; }
   .done { margin-left: 10px; }
   @media (max-width: 380px) { .total, .done { font-size: 12.5px; } }
