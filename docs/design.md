@@ -45,7 +45,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 | Link buttons | no background, muted 14 px (`button.link`) | "‹ Back", "+ Add", "Later", "Keep" |
 | Icon buttons | 44 px, no background (`button.icon`) | pencil, trophy |
 | Card | white, radius 16, soft shadow, 12 px padding (`.card`) | exercises, achievements, Feed |
-| Home card | dark (`--text`) with white text, a yellow progress bar with a white line for today, and one sentence on the pace (`pace.ts`) | the current week |
+| Home card | dark (`--text`) with white text, a yellow progress bar of the minutes done, green once it reaches the white line for today, and one sentence on the pace (`pace.ts`) | the current week |
 | Choice | two to four big buttons, two or three to a row, the chosen one outlined; when a wrong choice matters, none is chosen in advance | Private / Public, bouldering / sport / Mix, "What do you log?" |
 | Tabs inside a screen | a gray row (a segmented control), the current tab a white raised pill | LogBook, Exercises, Friends |
 | Tag | small gray pill (`.tag`) | "Today" |

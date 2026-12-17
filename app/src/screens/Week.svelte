@@ -12,7 +12,7 @@
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
   import { paceOf } from '../lib/pace.ts';
-  import { itemMinutes, minutesOf, weekTime } from '../lib/time.ts';
+  import { clock, itemMinutes, minutesOf } from '../lib/time.ts';
   import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
@@ -40,11 +40,16 @@
   });
 
   const done = $derived(week ? week.items.filter((i) => week!.logs[i.id]?.done).length : 0);
+  /** What the week still asks: a skipped exercise leaves it, in time and in count. */
+  const expected = $derived(week ? week.items.filter((i) => week!.logs[i.id]?.done !== false) : []);
+  const minutes = $derived(week ? { done: minutesOf(week, expected.filter((i) => week!.logs[i.id]?.done)), total: minutesOf(week, expected) } : { done: 0, total: 0 });
   const canFinish = $derived(syncState.pending === 0 && !syncState.offline);
   const nameOf = (id: string) => week?.exercises.find((e) => e.id === id);
   let planning = $state(false);
   const deload = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
   const pace = $derived(week?.started ? paceOf({ items: week.items.map((i) => ({ id: i.id, minutes: itemMinutes(week!, i) })), logs: week.logs, started: week.started, deload }) : null);
+  /** Today's share is done (or the whole week): the bar turns green. */
+  const met = $derived(!!pace && minutes.total > 0 && (pace.state === 'done' || minutes.done >= pace.goal * minutes.total - 0.5));
   let ending = $state(false);
   let failed = $state('');
   async function endDeload() {
@@ -90,11 +95,11 @@
     <button class="goal" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}><span>{week.program.cycle.name}</span>Goal: {week.program.cycle.goal}</button>
     {#if pace}<p class="pace"><span class="dot" class:late={pace.state === 'behind'} class:over={pace.state === 'over'}></span>{pace.text}</p>{/if}
     <div class="bar">
-      <progress max={pace ? pace.total : week.items.length} value={pace ? pace.done : done} aria-label="Time done this week"></progress>
+      <progress class:met={met} max={minutes.total || 1} value={minutes.done} aria-label="Time done this week"></progress>
       {#if pace}<span class="now" style:left={`${pace.goal * 100}%`}></span>{/if}
     </div>
     {#if pace}<p class="day" style:left={`clamp(0px, calc(${pace.goal * 100}% - 56px), calc(100% - 112px))`}>Today: day {pace.day}{pace.day <= 7 ? ' of 7' : ''}</p>{/if}
-    <div class="spread small"><span class="total">{#if week.items.length}{@const t = weekTime(week)}{t.total} <span class="keep">{t.perDay}</span>{/if}</span><span class="done">{done}/{week.items.length} done</span></div>
+    {#if week.items.length}<p class="small">Done: {clock(minutes.done)} of {clock(minutes.total)} · {done} of {expected.length} exercises</p>{/if}
   </section>
 
   {#if !planning}
@@ -155,16 +160,16 @@
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
-  .small { margin-top: 8px; }
+  .small { margin: 8px 0 0; font-size: 14px; color: #c9cbd3; white-space: nowrap; }
   .pace { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; }
   .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
   .dot.late { background: #ff9a9a; }
   .dot.over { background: #c9cbd3; }
   .bar { position: relative; display: flex; }
+  .met::-webkit-progress-value { background: var(--green); }
+  .met::-moz-progress-bar { background: var(--green); }
   /* Today: the bar should reach this line by tonight. The dark edge cuts it out of the bar. */
   .now { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--text); }
   .day { position: relative; width: 112px; text-align: center; white-space: nowrap; margin: 8px 0 12px; font-size: 12.5px; line-height: 1.2; color: #c9cbd3; }
-  .done, .keep { white-space: nowrap; }
-  .done { margin-left: 10px; }
-  @media (max-width: 380px) { .total, .done { font-size: 12.5px; } }
+  @media (max-width: 380px) { .small { font-size: 12.5px; } }
 </style>

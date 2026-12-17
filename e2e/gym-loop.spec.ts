@@ -52,7 +52,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
     await cards.nth(i).locator('button.body').click();
     await cards.nth(i).getByRole('button', { name: name === 'Max hangs' ? 'RPE 7' : 'RPE 6', exact: true }).click();
   }
-  await expect(page.getByText('11/11 done')).toBeVisible();
+  await expect(page.getByText(/· 11 of 11 exercises$/)).toBeVisible();
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
 
   // A session comment on bouldering.
@@ -127,18 +127,18 @@ test('every block ends with the same deload week', async ({ page }) => {
   await page.getByRole('button', { name: 'Start deload week' }).click();
   await expect(page.getByRole('heading', { name: 'Deload week' })).toBeVisible();
   await expect(page.getByText('End of your general fitness block')).toBeVisible();
-  await expect(page.getByText('0/7 done')).toBeVisible();
-  await expect(page.getByText('Week total: 3:45 (30 min a day)')).toBeVisible();
+  await expect(page.getByText(/· 0 of 7 exercises$/)).toBeVisible();
+  await expect(page.getByText('Done: 0:00 of 3:45 · 0 of 7 exercises')).toBeVisible();
   await page.screenshot({ path: 'test-results/d-week.png' });
   // It can be planned and logged, but not changed.
   await expect(page.getByRole('button', { name: 'Edit week' })).toHaveCount(0);
   await page.goto('/#/editor');
-  await expect(page.getByText('0/7 done')).toBeVisible();
+  await expect(page.getByText(/· 0 of 7 exercises$/)).toBeVisible();
   const fun = page.locator('.card', { hasText: 'No pressure climbing' }).first();
   await fun.locator('button.body').click();
   await expect(fun.getByText(/Just have fun/)).toBeVisible();
   await fun.getByRole('button', { name: 'RPE 3', exact: true }).click();
-  await expect(page.getByText('1/7 done')).toBeVisible();
+  await expect(page.getByText(/· 1 of 7 exercises$/)).toBeVisible();
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   await finishDeload(page);
 
