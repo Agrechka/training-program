@@ -16,7 +16,6 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 - **Sets** is a tick like the others (the owner looked for it and didn't find it in the first prototype). How many is chosen when planning, starting at 3. Without it, the exercise is done in one go, like a run.
 - **Time** is the time of a set, or of each rep when reps are tracked too (3 × 3 × 7 s). In seconds or minutes.
 - **Same or different** isn't a property of the exercise. A plan and a log each start with one line for all sets; "Different for each set" opens one line per set. Equal sets are shown short (5×8), others in full (12, 10, 9, 8, 7 reps). With one number per set the lines become small boxes side by side.
-- **A pyramid is one thing, not nine sets** (the owner, 2026-12-17). The reps can be a number, as many as I can, or a pyramid with its top: "pyramid to 5" is 1-2-3-4-5-4-3-2-1, 25 reps. Sets count whole pyramids: 3×pyramid to 5. The log says how high it went.
 - **As many as I can** replaces the number of reps, or the time when there are no reps. Logging then opens set by set, empty.
 - **Rest** is part of the plan and never logged: between sets in minutes, and between reps in seconds when each rep has a time. The app uses it to estimate how long the exercise takes.
 - **One tap** on how hard it was still logs everything as planned.
@@ -35,7 +34,7 @@ Left out by the owner: an **Each side** switch. 19 of the 59 are done per arm, l
 
 Waiting for the owner: **more or fewer sets while logging**, when the day goes differently from the plan (5 planned, 4 or 6 done).
 
-Left to the description and the note: problems, tries and grades, circuits of several exercises, as many reps as possible in a fixed time, ranges (8–10), band or rung, left and right with different results, pyramids that don't go 1, 2, 3.
+Left to the description and the note: problems, tries and grades, circuits of several exercises, as many reps as possible in a fixed time, ranges (8–10), band or rung, left and right with different results, pyramids.
 
 Rule for a new tick: people want to compare that number over time, and it doesn't fit an existing one.
 
@@ -45,14 +44,14 @@ Rule for a new tick: people want to compare that number over time, and it doesn'
 - **Cards that can be ticked together:** "Hang" and "Sets and reps" both contain sets and weight, so the overlap confuses.
 - **Hold and Total time as two boxes** (this proposal's first version): not needed: without sets, the time is the whole exercise's.
 - **Choosing "fixed" or "dynamic" when making the exercise:** one more thing to understand, and the same exercise can be either from week to week.
-- **A pyramid as nine different sets,** with a button that adds the way back down: tried in the prototype, and it isn't how climbers count it.
+- **Pyramids** (1-2-3-4-5-4-3-2-1): tried in the prototype as nine sets, then as a kind of reps. Too niche for a choice on every exercise (the owner, 2026-12-17): they go in the description, with the total reps if someone wants to compare.
 - **A table with one row per set:** more usual, but a log would be several rows, and offline logs rely on one row that can be sent twice safely.
 - **No climbing tag:** climbing sessions people make lose swaps, colour and place.
 
 ## Steps
 
 1. Before: back up the live data; count entries with the same person, movement and grip but another type. Give the second a new key, so nobody's history is merged by accident.
-2. Migration: the sets of a plan or a log, when they differ, as a list on the same row (`week_items.target_by_set`, `logs.actual_by_set`, checked by the database: at most 20 sets, known numbers only), with the same privacy as the row. Equal sets keep using today's columns, so existing data stays as it is. What the reps are (a number, as many as I can, a pyramid) and the typed duration get a column each. Also `tracks` on `exercise_library` and `exercises`, filled from the type and the numbers used; drop the checks that tie numbers, grip and discipline to the type, and the two `added_kg >= 0` checks; keep filling `type` for the old app. Tests of who can see and change it.
+2. Migration: the sets of a plan or a log, when they differ, as a list on the same row (`week_items.target_by_set`, `logs.actual_by_set`, checked by the database: at most 20 sets, known numbers only), with the same privacy as the row. Equal sets keep using today's columns, so existing data stays as it is. "As many as I can" and the typed duration get a column each. Also `tracks` on `exercise_library` and `exercises`, filled from the type and the numbers used; drop the checks that tie numbers, grip and discipline to the type, and the two `added_kg >= 0` checks; keep filling `type` for the old app. Tests of who can see and change it.
 3. `coach-core`: rules by tracked numbers, the new floor, `validate.ts` and the AI limits text. The script's comparisons become tests.
 4. App: the form, the fields shown, the text of a target (−10kg), the Excel columns. iPhone's number keyboard has no minus key: the weight field needs its own +/− button.
 5. `change_exercise_type()` and the trigger `logs_cleared` are never published: remove them from the branch and the local database.
