@@ -3,7 +3,7 @@
   import { saveLog, clearLog, syncState, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
-  import { fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
+  import { effort, fieldsFor, formatTarget, LABEL } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
@@ -43,8 +43,10 @@
     rpe = r;
     if (!details) save();
   }
+  // The RPE feeds next week's suggestion. Without one (Suggest off), it's optional: "Done" logs the target.
+  const rpeOptional = $derived(!exercise.coach_enabled);
   function save() {
-    if (rpe == null) return;
+    if (rpe == null && !rpeOptional) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: { ...actual }, note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
     open = false;
   }
@@ -74,7 +76,7 @@
     </span>
     {#if comments?.length}<span class="count" aria-label={`${comments.length} comment${comments.length > 1 ? 's' : ''}`}><Icon name="message-circle" size={16} />{comments.length}</span>{/if}
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
-    {#if log?.done}<span class="rpe">RPE {log.rpe}</span>
+    {#if log?.done}<span class="rpe">{effort(log.rpe)}</span>
     {:else if log}<span class="muted">skipped</span>
     {:else}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
@@ -85,7 +87,7 @@
       {#if lastNote}<p class="muted">Last week: {lastNote}</p>{/if}
       <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
 
-      <div class="spread"><span class="muted">How hard was it?</span><span class="muted">RPE</span></div>
+      <div class="spread"><span class="muted">How hard was it?{rpeOptional ? ' (optional)' : ''}</span><span class="muted">RPE</span></div>
       <div class="chips" role="group" aria-label="RPE">
         {#each Array.from({ length: 10 }, (_, i) => i + 1) as r}
           <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
@@ -114,11 +116,12 @@
         <input id={`${item.id}-day`} type="date" max={today()} bind:value={day} />
         <label for={`${item.id}-note`}>{isSession ? 'Session note' : 'Note'}</label>
         <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
-        <div class="row actions"><button class="primary" disabled={rpe == null} onclick={save}>Save</button></div>
+        <div class="row actions"><button class="primary" disabled={rpe == null && !rpeOptional} onclick={save}>Save</button></div>
       {:else if log?.note}
         <p class="muted">“{log.note}”</p>
       {/if}
       <div class="row actions">
+        {#if !details && rpeOptional}<button class="link" onclick={save}>Done</button>{/if}
         {#if !details}<button class="link" onclick={() => (details = true)}>{isSession ? 'Add note' : 'Numbers & note'}</button>{/if}
         <button class="link" onclick={skip}>Skip</button>
         {#if log}<button class="link" onclick={clear}>Clear</button>{/if}

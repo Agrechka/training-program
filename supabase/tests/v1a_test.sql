@@ -91,9 +91,11 @@ select is((select exercise_id from public.logs limit 1),
 select throws_ok($$
   insert into public.logs (week_item_id, rpe) select id, 11 from public.week_items where type = 'SESSION'
 $$, '23514', null, 'RPE above 10 is rejected');
-select throws_ok($$
+-- The RPE is optional since 20261217100000: the app asks for it only when it suggests next week's target.
+select lives_ok($$
   insert into public.logs (week_item_id, done, rpe) select id, true, null from public.week_items where type = 'SESSION'
-$$, '23514', null, 'a done log needs an RPE');
+$$, 'a done log can leave out the RPE');
+delete from public.logs where rpe is null;
 select lives_ok($$
   insert into public.logs (week_item_id, rpe) select id, 8 from public.week_items where type = 'REPS'
   on conflict (week_item_id) do update set rpe = excluded.rpe

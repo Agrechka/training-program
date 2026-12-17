@@ -61,3 +61,8 @@ export function formatTarget(type: ExType, v: Values): string {
       return v.minutes ? `${v.minutes} min` : 'session';
   }
 }
+
+/** The label of a done log: "RPE 7", or "Done" when it was logged without one (allowed when the app doesn't suggest a target). */
+export function effort(rpe: number | null | undefined): string {
+  return rpe != null ? `RPE ${rpe}` : 'Done';
+}
