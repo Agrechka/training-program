@@ -78,6 +78,10 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await expect(page.getByText('Week 2 of 5')).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Max hangs' }).first().getByText('5×10s +11kg @20mm')).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Weighted pull-ups' }).getByText('3×3 +19kg')).toBeVisible();
+  // Opened, a card says why its target changed.
+  const hang2 = page.locator('.card', { hasText: 'Max hangs' }).first();
+  await hang2.locator('button.body').click();
+  await expect(hang2.getByText('+1 kg since last week (RPE 7)', { exact: true })).toBeVisible();
 
   // Database agrees: week 2 exists once, with both hang sessions.
   expect(sql(`select count(*) from public.week_items w join public.programs p on p.id = w.program_id

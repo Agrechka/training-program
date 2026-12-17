@@ -96,3 +96,11 @@ export const restText = (v: Values) => [
 export function effort(rpe: number | null | undefined): string {
   return rpe != null ? `RPE ${rpe}` : 'Done';
 }
+
+/** Why a target changed, for the week's card: "RPE 8: +1 kg" → "+1 kg since last week (RPE 8)". Other reasons stay as they are. */
+export function reasonText(reason: string): string {
+  const m = /^(.+?): (hold|[+−]\d+(?:\.\d+)? \S+)(.*)$/.exec(reason);
+  if (!m) return reason;
+  const more = m[3].trim().replace(/^\((.*)\)$/, '$1'); // "(or try a harder variant)"
+  return `${m[2] === 'hold' ? 'Same as last week' : `${m[2]} since last week`} (${m[1]}${more ? `, ${more}` : ''})`;
+}

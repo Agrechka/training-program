@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from 'coach-core';
-import { formatShort, formatTarget, performed, readValues, restText, writeValues } from '../src/lib/values.ts';
+import { formatShort, formatTarget, performed, readValues, reasonText, restText, writeValues } from '../src/lib/values.ts';
 
 describe('numbers in words', () => {
   it('as before the ticks', () => {
@@ -56,5 +56,15 @@ describe('numbers in words', () => {
     const log = writeValues(v, 'actual_');
     expect(Object.keys(log)).not.toContain('actual_rest_s');
     expect(Object.keys(log)).not.toContain('actual_max');
+  });
+});
+
+describe('why a target changed', () => {
+  it('says the change since last week, then why', () => {
+    expect(reasonText('RPE 8: +1 kg')).toBe('+1 kg since last week (RPE 8)');
+    expect(reasonText('missed target: −2 kg')).toBe('−2 kg since last week (missed target)');
+    expect(reasonText('RPE 9: hold')).toBe('Same as last week (RPE 9)');
+    expect(reasonText('RPE 5: +2.5 kg (or try a harder variant)')).toBe('+2.5 kg since last week (RPE 5, or try a harder variant)');
+    expect(reasonText('skipped last week')).toBe('skipped last week');
   });
 });

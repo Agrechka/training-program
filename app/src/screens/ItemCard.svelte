@@ -4,7 +4,7 @@
   import { saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
-  import { effort, formatShort, performed, restText } from '../lib/values.ts';
+  import { effort, formatShort, performed, reasonText, restText } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
@@ -162,7 +162,7 @@
 
   {#if open}
     <div class="edit">
-      {#if adaptive && item.reason}<p class="muted">{item.reason}</p>{/if}
+      {#if adaptive && item.reason}<p class="muted">{reasonText(item.reason)}</p>{/if}
       {#if lastNote}<p class="muted">Skipped last week: {lastNote}</p>{/if}
       <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
 
