@@ -31,7 +31,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 ## 3. Type and layout
 
 - **Font:** Poppins (from `@fontsource/poppins`), the system font as fallback.
-- **Sizes:** body 15 px, line height 1.45; `h1` 22 px semibold; `h2` 16 px semibold; muted text 13 px; tags 12 px. Weights 400, 500 (buttons), 600 (titles, `strong`).
+- **Sizes:** body 15 px, line height 1.45; `h1` 22 px semibold; `h2` 16 px semibold; muted text 13 px; tags 12 px. The line of the day is 13 to 18 px, so that its lines are full (`fit-text.ts`). Weights 400, 500 (buttons), 600 (titles, `strong`).
 - **Page:** at most 560 px wide, centered, 16 px at the sides, 120 px at the bottom so nothing hides under the bottom bar.
 - **Touch targets:** at least 44 × 44 px; wide buttons 52 px high.
 - **Safe areas:** the page and the bottom bar respect the iPhone's notch and home bar (`env(safe-area-inset-*)`).

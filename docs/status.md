@@ -65,6 +65,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ Planning and logging (2026-12-17): a number or "Max set", the same or different for each set, rest in the plan, weight below 0 with a + / − button (never suggested, unless the person's own weight is already below 0).
 - ✅ Tapping an RPE keeps the card open, says what the number means, and shows the last time in one line: date, numbers, RPE (2026-12-17). For a hang the meaning follows its length.
 - ✅ "Adaptive" replaces "Suggest next week's target" (2026-12-17): offered only where the app can change the target, sets and reps or hangs, with equal sets and no max. Others never require an RPE. Tapping the circle of an open adaptive exercise without one says so in red.
+- ✅ The line of the day fills its lines on any screen (2026-12-17, `app/src/lib/fit-text.ts`): 13 to 18 px, as close to 15 px as possible, words spread evenly over the lines. A line that fits on one line stays as it is.
 - ✅ A skipped exercise has "Undo skip" in its card, instead of "Clear" (2026-12-17).
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 
