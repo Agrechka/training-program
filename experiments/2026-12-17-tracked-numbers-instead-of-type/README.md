@@ -32,4 +32,6 @@ Found on the way:
 
 **Not covered:** live data was not read, so how many people have the same exercise under two types is unknown.
 
+**Prototype.** `prototype.html` opens in any browser: make, plan and log seven examples with sets that are the same, different, or "as many as I can". It saves nothing.
+
 **Outcome.** `docs/findings/2026-12-17-exercise-type-is-redundant.md`, `docs/decisions/2026-12-17-track-numbers-instead-of-type.md` (proposed).

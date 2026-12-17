@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set by set: prototype</title>
+<style>
+:root{--field:#f4f4f6;--line:#ebebef;--text:#17181c;--muted:#6c707b;--green:#bde0be;--shadow:0 1px 2px rgb(23 24 28/.05),0 6px 20px rgb(23 24 28/.06);font-family:Poppins,-apple-system,sans-serif;color:var(--text);font-size:15px;line-height:1.45;color-scheme:light;background:#fff}
+*{box-sizing:border-box}body{margin:0}main{max-width:430px;margin:0 auto;padding:16px 16px 60px}h1{font-size:20px;margin:0 0 8px}h2{font-size:13px;font-weight:400;color:var(--muted);margin:22px 0 6px}
+button,input{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--field);min-height:44px}button{padding:8px 14px;cursor:pointer;font-weight:500}input{width:100%;padding:8px 10px;min-width:0}
+.pill{border-radius:20px;min-height:40px;font-weight:400;font-size:14px}.on{background:var(--text);color:#fff}.wrap{display:flex;flex-wrap:wrap;gap:6px}
+.card{box-shadow:var(--shadow);border-radius:16px;padding:14px}.muted{color:var(--muted);font-size:13px;margin:6px 0}.link{background:none;color:var(--muted);font-weight:400;font-size:14px;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+.grid{display:grid;gap:8px;align-items:end;margin:8px 0}.grid small{color:var(--muted);font-size:13px}.no{color:var(--muted);align-self:center;font-size:13px}.kg{display:flex;gap:4px}.kg button{padding:0;width:34px;flex:none}
+.sets{display:flex;align-items:center;gap:10px}.sets button{width:44px;padding:0}.sum{display:flex;justify-content:space-between;align-items:center;gap:8px}.done{background:var(--green);border-radius:10px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.rpe{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.rpe button{padding:0}.max{display:grid;place-items:center;min-height:44px;color:var(--muted)}:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+</style><main>
+<h1>Try an example</h1><div class="wrap" id="ex"></div>
+<h2>1. Make the exercise: what do you track?</h2><div class="wrap" id="ticks"></div><p class="muted" id="hint"></p>
+<h2>2. Plan it in your block</h2><div class="card" id="plan"></div>
+<h2>3. Log it on the day</h2><div class="card" id="log"></div></main>
+<script>
+const F={reps:'reps',time:'time',kg:'kg',mm:'mm'},NAME={reps:'Reps',time:'Time',kg:'Weight',mm:'Edge'};
+const EX={
+ 'Max pull-ups':{t:['reps'],n:5,max:1,set:{reps:10}},
+ 'Plank':{t:['time'],n:5,set:{time:1},unit:'min'},
+ 'Max hangs':{t:['time','kg','mm'],n:5,set:{time:10,kg:5,mm:20},unit:'s',rows:[{time:10,kg:5,mm:10},{time:7,kg:10,mm:20},{time:7,kg:12,mm:20},{time:5,kg:15,mm:20},{time:10,kg:-5,mm:8}]},
+ 'Weighted pull-ups':{t:['reps','kg'],n:3,set:{reps:5,kg:10}},
+ 'Repeated hangs':{t:['reps','time','kg','mm'],n:3,set:{reps:3,time:7,kg:0,mm:20},unit:'s'},
+ 'Run':{t:['time'],n:1,set:{time:30},unit:'min'},
+ 'Bouldering':{t:[],n:1,set:{}}};
+let s,name;const $=i=>document.getElementById(i),copy=x=>JSON.parse(JSON.stringify(x));
+function load(k){name=k;const e=copy(EX[k]);s={t:e.t,n:e.n,unit:e.unit||'s',max:!!e.max,vary:!!e.rows,plan:e.rows||Array.from({length:e.n},()=>({...e.set})),rpe:null,open:!!e.max};replan();draw()}
+const fields=()=>Object.keys(F).filter(f=>s.t.includes(f)),limit=()=>s.t.includes('reps')?'reps':s.t.includes('time')?'time':null;
+const kg=v=>v?` ${v>0?'+':'−'}${Math.abs(v)}kg`:'',u=()=>s.unit==='min'?' min':'s';
+function one(r,max){const m=limit();return [s.t.includes('reps')&&(max&&m==='reps'?'max':r.reps??'–'),s.t.includes('time')&&(max&&m==='time'?'max':(r.time??'–')+u())].filter(x=>x!==false).join('×')+(s.t.includes('kg')?kg(r.kg):'')+(s.t.includes('mm')&&r.mm?` @${r.mm}mm`:'')}
+function text(rows,max){if(!s.t.length)return 'How hard, and a note';const a=rows.map(r=>one(r,max).trim());if(a.every(x=>x===a[0]))return rows.length>1?`${rows.length}×${a[0]}`:a[0];return s.t.length===1&&s.t[0]==='reps'?`${rows.map(r=>r.reps??'–').join(', ')} reps`:a.join(' · ')}
+const label=f=>f==='time'?`${s.unit==='min'?'min':'sec'}${s.t.includes('reps')?' each':''}`:F[f];
+function cell(rows,i,f,all,max){if(max&&f===limit())return '<span class="max">max</span>';const v=rows[i][f]??'',id=`${rows===s.plan?'p':'l'}-${i}-${f}`,inp=`<input id="${id}" aria-label="${label(f)} set ${i+1}" inputmode="decimal" value="${f==='kg'&&v<0?'−'+-v:v}" data-r="${rows===s.plan?'plan':'log'}" data-i="${i}" data-f="${f}" data-all="${all?1:''}">`;return f==='kg'?`<span class="kg"><button data-sign="${id}" aria-label="Add or take off weight">±</button>${inp}</span>`:inp}
+function table(rows,vary,max){const fs=fields();if(!fs.length)return '';const n=vary?rows.length:1,c=`grid-template-columns:${vary?'18px ':''}${fs.map(f=>f==='kg'?'1.5fr':'1fr').join(' ')}`;return `<div class="grid" style="${c}">${vary?'<small></small>':''}${fs.map(f=>`<small>${label(f)}</small>`).join('')}${Array.from({length:n},(_,i)=>(vary?`<span class="no">${i+1}</span>`:'')+fs.map(f=>cell(rows,i,f,!vary,max)).join('')).join('')}</div>`}
+function draw(){
+ $('ex').innerHTML=Object.keys(EX).map(k=>`<button class="pill ${k===name?'on':''}" data-ex="${k}">${k}</button>`).join('');
+ $('ticks').innerHTML=Object.keys(F).map(f=>`<button class="pill ${s.t.includes(f)?'on':''}" aria-pressed="${s.t.includes(f)}" data-tick="${f}">${s.t.includes(f)?'✓ ':''}${NAME[f]}</button>`).join('');
+ $('hint').textContent=s.t.length?'You can write these down for each set.':'Nothing to count: only how hard it was, and a note.';
+ const m=limit(),many=s.n>1;
+ $('plan').innerHTML=`<strong>${name}</strong><p class="muted">${text(s.plan,s.max)}</p>`+(s.t.length?`<div class="sets"><button data-n="-1" aria-label="Fewer sets">−</button><span>${s.n} ${many?'sets':'set'}</span><button data-n="1" aria-label="More sets">+</button></div>`+table(s.plan,s.vary&&many,s.max)+`<div class="wrap" style="gap:16px">${many&&!(s.max&&s.t.length===1)?`<button class="link" data-vary>${s.vary?'Same for every set':'Different for each set'}</button>`:''}${m?`<button class="link" data-max>${s.max?'Set a number':'As many as I can'}</button>`:''}${s.t.includes('time')?`<button class="link" data-unit>${s.unit==='min'?'Use seconds':'Use minutes'}</button>`:''}</div>`:'');
+ $('log').innerHTML=`<div class="sum"><span><strong>${name}</strong><br><span class="muted">${text(s.rpe?s.log:s.plan,s.max&&!s.rpe)}</span></span>${s.rpe?`<span class="done">RPE ${s.rpe}</span>`:''}</div>`+(s.open&&s.t.length?table(s.log,s.logVary&&many,false)+(many?`<button class="link" data-lvary>${s.logVary?'Same for every set':'Set by set'}</button>`:''):s.t.length?'<button class="link" data-open>Change the numbers</button>':'')+`<p class="muted">How hard was it? ${s.max?'':'One tap logs it as planned.'}</p><div class="rpe">${Array.from({length:10},(_,i)=>`<button class="${s.rpe===i+1?'on':''}" data-rpe="${i+1}" aria-label="RPE ${i+1}">${i+1}</button>`).join('')}</div>`}
+const flat=rows=>rows.forEach(r=>Object.assign(r,rows[0])),replan=()=>{s.log=copy(s.plan);if(s.max)s.log.forEach(q=>q[limit()]=null);s.logVary=s.vary||s.max;s.rpe=null;s.open=s.max};
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.ex)return load(d.ex);if(d.tick){s.t=s.t.includes(d.tick)?s.t.filter(x=>x!==d.tick):[...s.t,d.tick];replan()}
+ else if(d.n){const n=Math.min(12,Math.max(1,s.n+ +d.n));while(s.plan.length<n)s.plan.push({...s.plan.at(-1)});s.plan.length=s.n=n;replan()}
+ else if('vary' in d){s.vary=!s.vary;if(!s.vary)flat(s.plan);replan()}else if('max' in d){s.max=!s.max;replan()}else if('unit' in d){s.unit=s.unit==='min'?'s':'min';replan()}
+ else if('open' in d)s.open=true;else if('lvary' in d){s.logVary=!s.logVary;if(!s.logVary)flat(s.log)}else if(d.rpe)s.rpe=+d.rpe;
+ else if(d.sign){const i=$(d.sign);i.value=i.value.startsWith('−')?i.value.slice(1):'−'+i.value;set(i);return}else return;draw()};
+function set(i){const v=i.value.replace('−','-').replace(',','.'),x=v===''||isNaN(+v)?null:+v,{r,i:k,f,all}=i.dataset;(all?s[r]:[s[r][k]]).forEach(q=>q[f]=x);if(r==='plan')replan();const id=i.id;draw();$(id)?.focus()}
+document.onchange=e=>e.target.dataset.f&&set(e.target);load('Max pull-ups');
+</script></html>
