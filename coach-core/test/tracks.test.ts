@@ -110,6 +110,12 @@ it('climbing is a tag: it decides the group and the swaps', () => {
 it('every RPE has a meaning that fits the exercise', () => {
   for (const t of ALL) for (let r = 1; r <= 10; r++) expect(rpeText(r, t).length).toBeGreaterThan(4);
   expect(rpeText(8, ['sets', 'reps'])).toBe('Hard: about 2 reps left.');
-  expect(rpeText(8, ['edge', 'time'])).toBe('Hard: about 3 seconds left.');
+  // A hang: from its own length.
+  const hang = (rpe: number, v: Values) => rpeText(rpe, ['sets', 'edge', 'time'], false, v);
+  expect([9, 8, 7].map((r) => hang(r, { seconds: 5 }).match(/held (.*) more/)![1])).toEqual(['less than 1 s', 'about 1 s', 'about 2 s']);
+  expect([9, 8, 7].map((r) => hang(r, { seconds: 10 }).match(/held (.*) more/)![1])).toEqual(['about 1 s', 'about 3 s', 'about 4 s']);
+  expect(hang(8, { on_s: 7, reps_per_set: 3 })).toBe('Hard: you could have held about 2 s more.');
+  expect(hang(8, { max: true })).toBe('Hard: a little left at the end.');
+  expect(hang(8, { by_set: [{ seconds: 5 }, { seconds: 10 }] })).toBe('Hard: a little left at the end.');
   expect(rpeText(8, ['reps'], true)).toBe('Hard: a little left at the end.');
 });

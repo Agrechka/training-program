@@ -63,7 +63,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ Feed: one card per person per day, picture and name first, exercises as small rows. A tap on a row shows the result, note, fist bump and comments.
 - ✅ Exercises someone makes have ticks instead of a type (2026-12-17, `decisions/2026-12-17-track-numbers-instead-of-type.md`): sets, reps, edge size, time, weight, distance, in any combination, changeable later without touching logs. "Climbing" is one of the things an exercise trains. Needs the migration `20261217120000`, pushed before the app.
 - ✅ Planning and logging (2026-12-17): a number or "Max set", the same or different for each set, rest in the plan, weight below 0 with a + / − button (never suggested, unless the person's own weight is already below 0).
-- ✅ Tapping an RPE keeps the card open, says what the number means, and shows the last time: date, RPE, numbers, note (2026-12-17).
+- ✅ Tapping an RPE keeps the card open, says what the number means, and shows the last time in one line: date, numbers, RPE (2026-12-17). For a hang the meaning follows its length.
 - ✅ A skipped exercise has "Undo skip" in its card, instead of "Clear" (2026-12-17).
 - Not yet: pictures in Stokes and next to comments. Fist bumps now take two taps in the Feed: watch whether friends still give them.
 
@@ -79,7 +79,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - Notifications on the phone itself, when the app is closed. Inside the app, a red dot on Friends shows friend requests and new stokes: fist bumps and comments on your training (`news.svelte.ts`). Answers to a comment you wrote on someone else's training don't count yet.
 
 ## Open questions for the owner
-- The words for each RPE (`coach-core/src/rpe.ts`) are general coaching knowledge. Do they match how you use the numbers?
+- The words for each RPE (`coach-core/src/rpe.ts`) are general coaching knowledge. Do they match how you use the numbers? For hangs, RPE 8 now means 8/10 of your longest hold: 7 s is about 2 s before falling, while the recommended hangs say "RPE 8, stop about 3 s before you would fall" (`catalog.ts`). Which one is right?
 - Hangs in Strength blocks: add 1 kg after RPE 7–8 (today), or only up to RPE 7 and hold at 8?
 - The "i" texts about each block were written from general coaching knowledge. Do they match how you train?
 

@@ -67,7 +67,7 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   await expect(page.getByText(/Week 2 of/)).toBeVisible();
   await expect(card).toContainText('5×max');
   await card.locator('button.body').click();
-  await expect(card.getByRole('note', { name: 'Last time' })).toContainText(/Last time, \d+ \w+: RPE 9\s*12, 10, 9, 7 reps/);
+  await expect(card.getByRole('note', { name: 'Last time' })).toHaveText(/^\d+ \w+\s*12, 10, 9, 7 reps\s*RPE 9$/);
   await card.screenshot({ path: 'test-results/n-last-time.png' });
   // Only the RPE is fine too.
   await card.getByRole('button', { name: 'RPE 8', exact: true }).click();
@@ -110,10 +110,10 @@ test('hangs that differ per set, weight taken off, and the RPE keeps the card op
   await card.first().locator('button.body').click();
   // One tap logs the plan. The card stays open and says what the number means.
   await card.first().getByRole('button', { name: 'RPE 8', exact: true }).click();
-  await expect(card.first().getByText('8 Hard: about 3 seconds left.')).toBeVisible();
+  await expect(card.first().getByText('8 Hard: a little left at the end.')).toBeVisible();
   await expect(card.first().locator('.rpe')).toHaveText('RPE 8');
   await card.first().getByRole('button', { name: 'RPE 7', exact: true }).click(); // and can be changed
-  await expect(card.first().getByText('7 Fairly hard: about 5 seconds left.')).toBeVisible();
+  await expect(card.first().getByText('7 Fairly hard, still under control.')).toBeVisible();
   await synced(page);
   expect(mine(`select rpe || ' ' || actual_by_set::text from public.logs where user_id = $ME`)).toBe('7 [{"edge_mm": 10, "seconds": 10, "added_kg": 5}, {"edge_mm": 20, "seconds": 7, "added_kg": 12.5}, {"edge_mm": 20, "seconds": 7, "added_kg": -5}]');
 
@@ -166,6 +166,15 @@ test('other ticks later: logs stay, the sessions to do ask for the new numbers',
 
   await expect(card.first()).toContainText('3×6 +4kg');
   await expect(card.last()).toContainText('3×10s +4kg @20mm');
+  // What the RPE means for a hang comes from its length.
+  await card.last().locator('button.body').click();
+  await card.last().getByRole('button', { name: 'Numbers & note' }).click();
+  await card.last().getByRole('button', { name: 'RPE 8', exact: true }).click();
+  await expect(card.last().getByText('8 Hard: you could have held about 3 s more.')).toBeVisible();
+  await card.last().getByLabel('sec', { exact: true }).fill('5');
+  await expect(card.last().getByText('8 Hard: you could have held about 1 s more.')).toBeVisible();
+  await card.last().screenshot({ path: 'test-results/n-hang-rpe.png' });
+  await card.last().locator('button.body').click(); // closed without saving
   expect(mine(`select string_agg(distinct e.grip || ' ' || e.type, ',') from public.exercises e join public.programs p on p.id = e.program_id where p.user_id = $ME`)).toBe('open_hand REPS');
   expect(mine('select count(*) from public.exercise_library where user_id = $ME')).toBe('1');
 

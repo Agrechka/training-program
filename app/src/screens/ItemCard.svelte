@@ -115,7 +115,7 @@
           <button class="chip" class:on={rpe === r} onclick={() => tap(r)} aria-label={`RPE ${r}`} aria-pressed={rpe === r}>{r}</button>
         {/each}
       </div>
-      {#if rpe != null}<p class="means" aria-live="polite"><strong>{rpe}</strong> {rpeText(rpe, tracks, isSession)}</p>{/if}
+      {#if rpe != null}<p class="means" aria-live="polite"><strong>{rpe}</strong> {rpeText(rpe, tracks, isSession, actual)}</p>{/if}
       {#if last}<LastTime past={last} />{/if}
 
       {#if details}

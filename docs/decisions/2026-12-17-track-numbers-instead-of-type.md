@@ -19,8 +19,8 @@ The owner tried the four type cards (`2026-12-17-exercise-type-chosen-and-correc
 - **Max set** (the owner's words, instead of "As many as I can") replaces the number of reps, or the time when there are no reps. Logging then opens set by set, empty.
 - **Rest** is part of the plan and never logged: between sets in minutes, and between reps in seconds when each rep has a time. The app uses it to estimate how long the exercise takes.
 - **More or fewer sets on the day** than planned can be logged.
-- **One tap** on how hard it was still logs everything as planned. The card stays open (the owner, 2026-12-17) and says under the numbers what the chosen one means, for example "8 Hard: 2 reps left" (`coach-core/src/rpe.ts`).
-- **Last time:** the card and the block editor show in two lines the last time the same exercise was done, in any block: date, RPE, numbers with weight and edge, and the note.
+- **One tap** on how hard it was still logs everything as planned. The card stays open (the owner, 2026-12-17) and says under the numbers what the chosen one means, for example "8 Hard: 2 reps left" (`coach-core/src/rpe.ts`). For a hang it depends on the hang's length (the owner, 2026-12-17): RPE 8 is 8/10 of the longest you could have held, so about 1 s more after 5 s, 3 s more after 10 s. A fixed "3 seconds left" was wrong for short hangs. It is a rule of thumb: no measured scale for hangs was found.
+- **Last time:** the card and the block editor show in one line the last time the same exercise was done, in any block: date, numbers with weight and edge, RPE. No note and no "Last time" (the owner, 2026-12-17).
 - **How long it takes** is estimated by the app. A tracked time comes first.
 - **Climbing** becomes something an exercise trains, next to the body parts, with bouldering or rope. It keeps swaps, colour, order and the number of climbing days.
 - **Ticking or unticking later** changes what is asked from now on. Logs show the numbers they hold, so nothing is converted.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What I did the last time, in two lines.
+  // What I did the last time, in one line: date, numbers, RPE.
   import type { Past } from '../lib/data.svelte.ts';
   import { effort, formatTarget } from '../lib/values.ts';
 
@@ -9,13 +9,11 @@
 </script>
 
 <div class="last" role="note" aria-label="Last time">
-  <span>Last time, {day}: <strong>{effort(past.rpe)}</strong></span>
-  {#if numbers}<span>{numbers}</span>{/if}
-  {#if past.note}<span class="note">“{past.note}”</span>{/if}
+  <span class="day">{day}</span><span class="numbers">{numbers}</span><span class="day">{effort(past.rpe)}</span>
 </div>
 
 <style>
-  .last { display: grid; gap: 1px; margin: 10px 0; padding-left: 10px; border-left: 2px solid var(--line); font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-  strong { font-weight: 500; color: var(--text); }
-  .note { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .last { display: flex; gap: 12px; margin: 10px 0; font-size: 13px; color: var(--muted); }
+  .day { flex: none; }
+  .numbers { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 </style>

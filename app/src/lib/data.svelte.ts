@@ -36,7 +36,7 @@ export interface Log {
   note: string | null; flexibility: number | null; logged_at: string; pending?: boolean;
 }
 /** One time I did an exercise, in any block. */
-export interface Past { logged_at: string; rpe: number | null; type: ExType; values: Values; note: string | null }
+export interface Past { logged_at: string; rpe: number | null; type: ExType; values: Values }
 export interface Week {
   program: Program;
   exercises: Exercise[];
@@ -169,7 +169,7 @@ export async function lastTimes(list: (Identity & { id: string })[], except: str
     const l = rows.filter((r) => r.movement_key === e.movement_key && r.type === e.type && r.grip === (e.grip ?? null))
       .flatMap((r) => r.logs).sort((a, b) => Date.parse(b.logged_at as string) - Date.parse(a.logged_at as string))[0];
     return l ? [[e.id, {
-      logged_at: l.logged_at as string, rpe: l.rpe as number | null, type: e.type, note: l.note as string | null,
+      logged_at: l.logged_at as string, rpe: l.rpe as number | null, type: e.type,
       values: performed(readValues(l.week_items as Record<string, unknown>, 'target_'), readValues(l, 'actual_')),
     }]] : [];
   }));
@@ -182,7 +182,7 @@ export function lastTime(week: Week, item: Item): Past | null {
   const thisWeek = week.items.flatMap((i): Past[] => {
     const l = week.logs[i.id];
     return i.exercise_id === item.exercise_id && i.id !== item.id && l?.done && Date.parse(l.logged_at) < before
-      ? [{ logged_at: l.logged_at, rpe: l.rpe, type: i.type, values: performed(i.target, l.actual), note: l.note }] : [];
+      ? [{ logged_at: l.logged_at, rpe: l.rpe, type: i.type, values: performed(i.target, l.actual) }] : [];
   });
   return [...thisWeek, ...[week.last?.[item.exercise_id] ?? []].flat()].sort((a, b) => Date.parse(b.logged_at) - Date.parse(a.logged_at))[0] ?? null;
 }
