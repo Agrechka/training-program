@@ -163,7 +163,7 @@
     </select>
   {/if}
   {#if old && d.type !== old.type}
-    <p class="muted hint" role="status">What you already logged keeps its numbers. {start ? `Sessions still to do start at ${start}: change it in Edit week.` : 'Sessions still to do become climbing sessions.'}</p>
+    <p class="muted hint" role="status">Past logs stay the same. {start ? `Your next sessions default to ${start}. Change that in Edit week.` : 'Your next sessions become climbing sessions.'}</p>
   {/if}
 
   {#if missing}<p class="error" role="alert">Choose what you log.</p>{/if}

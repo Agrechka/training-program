@@ -41,7 +41,7 @@ test('the type is chosen, not assumed, and can be corrected after logging', asyn
   await expect(choice('Sets and reps')).toHaveAttribute('aria-pressed', 'true');
   await choice('Hang').click();
   await page.getByLabel('Grip').selectOption('open_hand');
-  await expect(page.getByRole('status')).toContainText('What you already logged keeps its numbers.');
+  await expect(page.getByRole('status')).toHaveText('Past logs stay the same. Your next sessions default to 5×10s @20mm. Change that in Edit week.');
   await page.screenshot({ path: 'test-results/t-edit.png' });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
