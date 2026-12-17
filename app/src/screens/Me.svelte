@@ -47,7 +47,7 @@
   .nudge { font-size: 13px; color: var(--muted); }
   .me:has(+ .quote) { margin-bottom: 16px; }
   .quote { margin: 0 0 20px; padding: 0 18px; text-align: center; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--text); }
-  .room { display: block; }
+  .room { display: block; overflow-x: clip; } /* while a window gets narrower */
   .line { display: block; white-space: nowrap; }
   .quote::before { content: '\201C'; display: block; margin-bottom: -2px; font: 700 40px/0.9 Georgia, serif; color: var(--gold); }
 </style>

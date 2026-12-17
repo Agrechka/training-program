@@ -6,7 +6,7 @@ test('the line of the day fills its lines on every screen', async ({ page }) => 
   const lines: string[] = JSON.parse(readFileSync('app/src/lib/quotes.json', 'utf8'));
   await signUp(page, `quote+${Date.now()}@example.com`);
   const quote = page.locator('.me + .quote');
-  for (const [i, width] of [320, 390, 430, 1200].entries()) {
+  for (const [i, width] of [320, 390, 430, 1200, 320].entries()) {
     await page.setViewportSize({ width, height: 760 });
     await expect(quote).toBeVisible();
     await page.waitForTimeout(100);
