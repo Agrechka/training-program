@@ -138,7 +138,7 @@
       {/if}
       <div class="row actions">
         {#if !details}<button class="link" onclick={() => (details = true)}>{tracks.length && !(isSession && !item.target.sets) ? 'Numbers & note' : 'Add note'}</button>{/if}
-        {#if log && !log.done}<button onclick={clear}>Undo skip</button>
+        {#if log && !log.done}<button class="link" onclick={clear}>Undo skip</button>
         {:else}
           <button class="link" onclick={skip}>Skip</button>
           {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
