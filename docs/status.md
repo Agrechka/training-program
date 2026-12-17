@@ -78,6 +78,12 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - Hangs in Strength blocks: add 1 kg after RPE 7–8 (today), or only up to RPE 7 and hold at 8?
 - The "i" texts about each block were written from general coaching knowledge. Do they match how you train?
 
+## Fixing reported problems
+- ✅ `/fixreports` (2026-12-17, proposed in `decisions/2026-12-17-fixing-reported-problems.md`): on the owner's Mac, reads the new reports; `report-judge` decides which are worth fixing; the fix is made test-first; three agents review it (code, engineering, the running app, after gstack's `/review`, `/plan-eng-review` and `/qa`) in up to 3 rounds; then a pull request per report with a risk label (`scripts/risk.mjs`, the judge and the reviewers), a demo window to try it with made-up people, and draft replies. Tried on the first report (2026-12-17): two review rounds and one change from the owner's demo. The owner merges, runs `db push` when needed, and sends the replies in `#/reports`.
+- ✅ Every pull request runs all the tests on GitHub (`checks.yml`), the database and click-through tests too.
+- **Owner:** protect `main` on GitHub so the checks must pass before merging.
+- Later: green pull requests merge alone, after about 10 whose label the owner agreed with. Running `/fixreports` by itself (on a schedule) needs a decision on where a database key would live.
+
 ## Docs and agents
 - ✅ Docs reorganised (2026-12-17): `CLAUDE.md` stays short and points to `docs/` (this file, `architecture.md`, `app-map.md`, `design.md`, `reference/words.md`, `decisions/`, `findings/`, `handoffs/`) and to `experiments/`. Three role agents, `designer`, `coach` and `architect`, can run as parallel sessions in their own worktrees (`decisions/2026-12-17-docs-agents-and-parallel-sessions.md`).
 
@@ -87,6 +93,8 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - Searching other climbers' exercises takes about 1.6 s with 500 people (local test, 2026-12-13). The count of climbers per exercise is the slow part. Many people at the same moment wasn't tested.
 - Fist bumps are counted by the server and their names load 50 at a time (tested with 120 on one thing). Comments aren't: a page loads every comment of the cards it shows, though each card shows the last 3. Fine for friends; with hundreds per card, load them in pages too.
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.
+- The click-through tests share the fake Brevo port and a few rows: run them with `--workers=1` (GitHub does), or `message` and `invite` can fail together.
+- On GitHub, `gym-loop.spec.ts` "every tab fills the screen" failed once (the menu bar measured while a tab was loading) and passed when rerun (2026-12-17).
 - The local test `social.spec.ts` once failed on the order of activities; probably the test database's clock after the Mac slept.
 
 ## getstrong.now

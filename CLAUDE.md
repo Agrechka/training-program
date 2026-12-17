@@ -34,8 +34,9 @@ Start sessions from this folder (`~/misc/training-program`), so the agents and s
 | `supabase/functions/` | Server functions: `send-message`, `send-invite` |
 | `supabase/tests/` | Database tests, mostly who can see what |
 | `e2e/` | Tests that click through the app; `demo.mts` opens a demo |
-| `.claude/agents/` | `designer`, `coach`, `architect`; the line-of-the-day writer and judges |
-| `.claude/skills/` | `/invitefriend <email>`, `/handoff` |
+| `.claude/agents/` | `designer`, `coach`, `architect`; the line-of-the-day writer and judges; `report-judge` and three `fix-review-*` agents for `/fixreports` |
+| `.claude/skills/` | `/invitefriend <email>`, `/fixreports`, `/handoff` |
+| `scripts/risk.mjs` | Whether a fix may merge without the owner (`green`) or not |
 
 ## Commands
 

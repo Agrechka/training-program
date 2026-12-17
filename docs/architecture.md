@@ -47,7 +47,9 @@ flowchart LR
 | `supabase/tests/` | Database tests, mostly who can see what | — | — |
 | `e2e/` | Click-through tests on a phone-sized browser; `demo.mts` opens a demo with made-up people | the local stack | run against the live project |
 | `.claude/skills/invitefriend/` | `/invitefriend <email>`: adds the address to `allowed_emails` and sends the invitation | the live project, with the owner's yes | — |
-| `.github/workflows/` | On every push to `main`: `npm test`, build, publish to GitHub Pages | — | run database or click-through tests (they need Docker) |
+| `.claude/skills/fixreports/` | `/fixreports`: reads new problem reports; `report-judge` decides which are worth fixing; fixes them test-first in `fix/<id8>` branches; `fix-review-code`, `fix-review-eng` and `fix-review-product` review in rounds until they approve; opens pull requests; drafts replies (`decisions/2026-12-17-fixing-reported-problems.md`) | the live project, read-only; GitHub | write to the live database, push `main`, merge, or copy a report's text or the reporter's details into the repository |
+| `scripts/risk.mjs` | Says whether a branch may merge alone (`green`) or waits for the owner, from the changed files only | git | be run from the branch it judges (use `main`'s copy) |
+| `.github/workflows/` | `deploy.yml`, on every push to `main`: `npm test`, build, publish to GitHub Pages. `checks.yml`, on every pull request: unit tests, type check, build, then database and click-through tests on an empty local Supabase | — | touch the live project or need a secret in `checks.yml` |
 
 ## 3. Data flow
 

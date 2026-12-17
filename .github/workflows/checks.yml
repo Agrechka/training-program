@@ -1,0 +1,52 @@
+# Every check on a pull request, so a fix (by a person or by /fixreports) is tested on GitHub before it reaches main.
+# deploy.yml still publishes on a push to main. Nothing here touches the live project: it starts its own empty Supabase.
+name: Checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: 'checks-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npx svelte-check --tsconfig ./tsconfig.json
+        working-directory: app
+      - run: npm run build
+        env: { VITE_BASE: ./ }
+
+  database-and-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Start a local Supabase (empty, made-up data only)
+        run: npx supabase start </dev/null
+      - name: Database tests
+        run: npx supabase test db </dev/null
+      - name: Server functions, with emails going to the fake Brevo of the tests
+        run: npx supabase functions serve --env-file supabase/functions/test.env </dev/null > functions.log 2>&1 &
+      - name: App settings for the local stack (its standard demo keys, not secrets)
+        run: |
+          eval "$(npx supabase status -o env </dev/null | grep -E '^(API_URL|ANON_KEY)=')"
+          printf 'VITE_SUPABASE_URL=%s\nVITE_SUPABASE_ANON_KEY=%s\n' "$API_URL" "$ANON_KEY" > app/.env.local
+      - run: npx playwright install --with-deps chromium
+      - name: Click-through tests
+        run: npx playwright test --workers=1 --reporter=line # one at a time: some tests share the fake Brevo port
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/
+            functions.log
+          retention-days: 7
