@@ -1,18 +1,22 @@
 <script lang="ts">
   // The "i" next to a block: what it is for and how to plan its weeks.
-  import { GUIDE, progression, THEME_LABEL, type Theme } from 'coach-core';
+  import { DELOAD_TEXT, GUIDE, progression, THEME_LABEL, type Theme } from 'coach-core';
   import Icon from './Icon.svelte';
 
-  let { theme }: { theme: Theme } = $props();
+  // deload: the week after the block's training weeks, with its own few words.
+  let { theme, deload = false }: { theme: Theme; deload?: boolean } = $props();
   let dialog: HTMLDialogElement;
   const g = $derived(GUIDE[theme]);
 </script>
 
-<button class="icon info" aria-label={`About the ${THEME_LABEL[theme].toLowerCase()} block`} title="About this block" onclick={() => { dialog.showModal(); dialog.scrollTop = 0; }}><Icon name="info-circle" size={20} /></button>
+<button class="icon info" aria-label={deload ? 'About the deload week' : `About the ${THEME_LABEL[theme].toLowerCase()} block`} title="About this block" onclick={() => { dialog.showModal(); dialog.scrollTop = 0; }}><Icon name="info-circle" size={20} /></button>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Escape closes it too) -->
 <dialog bind:this={dialog} aria-labelledby={`guide-${theme}`} onclick={(e) => { if (e.target === dialog) dialog.close(); }}>
   <div class="in">
-    <div class="spread"><h1 id={`guide-${theme}`}>{THEME_LABEL[theme]} block</h1><button class="icon" aria-label="Close" onclick={() => dialog.close()}>✕</button></div>
+    <div class="spread"><h1 id={`guide-${theme}`}>{deload ? 'Deload week' : `${THEME_LABEL[theme]} block`}</h1><button class="icon" aria-label="Close" onclick={() => dialog.close()}>✕</button></div>
+    {#if deload}
+    <p>{DELOAD_TEXT}</p>
+    {:else}
     <p>{g.aim}</p>
     <h2>Plan your week</h2>
     <ul>{#each g.plan as p}<li>{p}</li>{/each}</ul>
@@ -30,6 +34,7 @@
     </table>
     <h2>When to move on</h2>
     <p>{g.next}</p>
+    {/if}
   </div>
 </dialog>
 

@@ -130,11 +130,17 @@ test('every block ends with the same deload week', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Next: your deload week' })).toBeVisible();
   await page.screenshot({ path: 'test-results/d-review.png' });
   await page.getByRole('button', { name: 'Start deload week' }).click();
-  await expect(page.getByRole('heading', { name: 'Deload week' })).toBeVisible();
-  await expect(page.getByText('End of your general fitness block')).toBeVisible();
+  const card = page.locator('section').first();
+  await expect(card.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible(); // one line, like the other weeks
+  await expect(card.locator('.when')).toHaveText('After general fitness');
+  await expect(card.getByText(/Light and fun/)).toBeHidden(); // behind the i
+  await card.getByRole('button', { name: 'About the deload week' }).click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Deload week' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('Light and fun, with no expectations, so you start the next block fresh.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('7 exercises left', { exact: true })).toBeVisible();
   await expect(page.locator('section').first().getByText('of 3 h 45')).toBeVisible();
-  await page.screenshot({ path: 'test-results/d-week.png' });
+  await page.locator('section').first().screenshot({ path: 'test-results/d-week.png' });
   // It can be planned and logged, but not changed.
   await expect(page.getByRole('button', { name: 'Edit week' })).toHaveCount(0);
   await page.goto('/#/editor');

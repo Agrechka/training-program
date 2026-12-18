@@ -70,7 +70,7 @@ export async function endBlock(page: Page, how: 'End block' | 'Delete block' = '
 }
 
 export async function finishDeload(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Deload week' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Finish deload week' }).click();
   await page.getByRole('button', { name: 'Yes, finish' }).click();
   await expect(page.getByRole('heading', { name: 'Choose your next block' })).toBeVisible();
