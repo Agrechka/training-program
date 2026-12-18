@@ -20,6 +20,7 @@
   import SetFields from './SetFields.svelte';
   import { asTracked, formatTarget } from '../lib/values.ts';
   import { fitLine } from '../lib/fit-line.ts';
+  import { tap } from '../lib/taps.ts';
 
   let { phase: wanted }: { phase?: string } = $props(); // chosen on the training program
   let week = $state<Week | null>(null);
@@ -440,7 +441,7 @@
     <span><label for="weeks">Weeks</label><input id="weeks" type="number" min="1" max="12" bind:value={weeks} /></span>
     {#if fixedStart}
       <span style="flex:1"><span class="label">Start date</span>
-        <span class="fixed">{fixedStart < dayOf(new Date()) ? `Started ${longDay(fixedStart)}` : dayWords(fixedStart).replace(/^./, (c) => c.toUpperCase())}<button class="icon info" aria-label="About the start date" onclick={() => about?.showModal()}><Icon name="info-circle" size={18} /></button></span></span>
+        <span class="fixed">{fixedStart < dayOf(new Date()) ? `Started ${longDay(fixedStart)}` : dayWords(fixedStart).replace(/^./, (c) => c.toUpperCase())}<button class="icon info" aria-label="About the start date" onclick={() => { tap('info_start_date'); about?.showModal(); }}><Icon name="info-circle" size={18} /></button></span></span>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Escape closes it too) -->
       <dialog bind:this={about} aria-label="Start date" onclick={(e) => { if (e.target === about) about?.close(); }}>
 <div class="in">

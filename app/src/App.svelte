@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { screenOf, tap } from './lib/taps.ts';
   import { onMount } from 'svelte';
   import type { Session } from '@supabase/supabase-js';
   import { supabase, outbox } from './lib/data.svelte.ts';
@@ -39,6 +40,9 @@
     if (!name && session) localStorage.setItem(later(session.user.id), '1');
     askName = false;
   }
+
+  // Which screens are opened, signed in (decision 2026-12-18-count-taps): only the screen's name.
+  $effect(() => { if (session) tap(screenOf(route)); });
 
   onMount(() => {
     supabase.auth.getSession().then(({ data }) => {

@@ -65,6 +65,7 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
   // Each tap, another week.
   const first = plan();
   await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect.poll(() => sql(`select count(*) from public.taps t join auth.users u on u.id = t.user_id where u.email = '${email}' and t.name = 'auto_plan'`)).toBe('2'); // counted (decision 2026-12-18-count-taps)
   await expect.poll(plan).not.toBe(first);
   check();
 
@@ -249,6 +250,10 @@ test('by hand: the day squares come up while moving a card; drop on one, or tap 
   await expect(squares).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(squares).toHaveCount(0);
+  // Moves and Undo are counted (decision 2026-12-18-count-taps): Wednesday, Saturday, Not planned; one Undo.
+  const taps = (name: string) => sql(`select count(*) from public.taps t join auth.users u on u.id = t.user_id where u.email = '${email}' and t.name = '${name}'`);
+  await expect.poll(() => taps('undo')).toBe('1');
+  expect(Number(taps('move_card'))).toBeGreaterThanOrEqual(3);
   expect(errors).toEqual([]);
 });
 

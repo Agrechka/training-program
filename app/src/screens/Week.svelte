@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tap } from '../lib/taps.ts';
   import { onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, restartBlock, saveLog, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
@@ -152,6 +153,7 @@
     }
   }
   function takeBack() {
+    tap('undo');
     const u = undo;
     if (!u) return;
     void save(u.back);
@@ -171,6 +173,7 @@
   }
   const whereTo = (day: number | null) => `Moved to ${day ? DAYS[day - 1] : 'Not planned'}`;
   function planWeek() {
+    tap('auto_plan');
     const w = week!;
     // What is logged (done or skipped) stays on its day; the rest goes from today to the week's end.
     const loggedDay = (i: Item) => i.day ?? (new Date(w.logs[i.id].logged_at).getDay() + 6) % 7 + 1;
@@ -201,6 +204,7 @@
   const moving = $derived(drag?.id ?? picked);
   /** Moves a card to the end of a day (null: not planned). */
   function moveTo(id: string, day: number | null) {
+    tap('move_card');
     const item = week!.items.find((i) => i.id === id)!;
     const from = item.day ?? null;
     picked = null;
@@ -252,6 +256,7 @@
     const changes = list.map((i, k) => ({ id: i.id, day: d.to!.day, day_order: d.to!.day ? k : null }));
     if (from !== d.to.day) changes.push(...on(from).filter((i) => i.id !== d.id).map((i, k) => ({ id: i.id, day: from, day_order: from ? k : null })));
     if (changes.every((c) => { const i = week!.items.find((x) => x.id === c.id)!; return (i.day ?? null) === c.day && (i.day_order ?? null) === c.day_order; })) return; // put back where it was
+    tap('move_card');
     void save(changes, { text: from === d.to.day ? 'Moved' : whereTo(d.to.day), id: d.id });
     void show(d.id);
   }

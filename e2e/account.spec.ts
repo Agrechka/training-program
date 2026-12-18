@@ -68,7 +68,8 @@ test('people can report a problem or write, also when they can’t log in', asyn
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Trouble logging in?' })).toHaveAttribute('href', /^mailto:.*login/);
   await page.screenshot({ path: 'test-results/h-login.png' });
-  await signUp(page, `help+${Date.now()}@example.com`);
+  const email = `help+${Date.now()}@example.com`;
+  await signUp(page, email);
   await page.goto('/#/profile');
   const help = page.getByLabel('Help and contact');
   await expect(help.getByRole('link', { name: 'Report a problem' })).toHaveAttribute('href', '#/report'); // a page in the app, not an email
@@ -76,4 +77,12 @@ test('people can report a problem or write, also when they can’t log in', asyn
   await expect(help.getByRole('link', { name: 'Support GetStrong' })).toHaveAttribute('href', /^https:/);
   await help.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await page.screenshot({ path: 'test-results/h-contact.png' });
+  // A tap is counted (decision 2026-12-18-count-taps), and Ko-fi opens in a new tab (not loaded here).
+  await page.context().route(/ko-fi\.com/, (r) => r.abort());
+  const tab = page.waitForEvent('popup');
+  await help.getByRole('link', { name: 'Support GetStrong' }).click();
+  await (await tab).close();
+  const taps = (name: string) => sql(`select count(*) from public.taps t join auth.users u on u.id = t.user_id where u.email = '${email}' and t.name = '${name}'`);
+  await expect.poll(() => taps('support')).toBe('1');
+  expect(Number(taps('screen:profile'))).toBeGreaterThan(0); // screens opened are counted too, by name
 });

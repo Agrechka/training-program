@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tap } from '../lib/taps.ts';
   // The "i" next to a block: what it is for and how to plan its weeks.
   import { DELOAD_TEXT, GUIDE, progression, THEME_LABEL, type Theme } from 'coach-core';
   import Icon from './Icon.svelte';
@@ -9,7 +10,7 @@
   const g = $derived(GUIDE[theme]);
 </script>
 
-<button class="icon info" aria-label={deload ? 'About the deload week' : `About the ${THEME_LABEL[theme].toLowerCase()} block`} title="About this block" onclick={() => { dialog.showModal(); dialog.scrollTop = 0; }}><Icon name="info-circle" size={20} /></button>
+<button class="icon info" aria-label={deload ? 'About the deload week' : `About the ${THEME_LABEL[theme].toLowerCase()} block`} title="About this block" onclick={() => { tap('info_block'); dialog.showModal(); dialog.scrollTop = 0; }}><Icon name="info-circle" size={20} /></button>
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Escape closes it too) -->
 <dialog bind:this={dialog} aria-labelledby={`guide-${theme}`} onclick={(e) => { if (e.target === dialog) dialog.close(); }}>
   <div class="in">

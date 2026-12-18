@@ -1,5 +1,6 @@
 <script lang="ts">
   import { deleteMyAccount, downloadMyData } from '../lib/account.ts';
+  import { tap } from '../lib/taps.ts';
   import { supabase } from '../lib/data.svelte.ts';
   import Icon from './Icon.svelte';
 
@@ -28,7 +29,7 @@
 
 <h2>Account</h2>
 <div class="list">
-  <button class="line" disabled={!!busy} onclick={() => run('download', downloadMyData)}><Icon name="download" size={18} /> {busy === 'download' ? 'Preparing your file…' : 'Download my data'}</button>
+  <button class="line" disabled={!!busy} onclick={() => { tap('download_data'); run('download', downloadMyData); }}><Icon name="download" size={18} /> {busy === 'download' ? 'Preparing your file…' : 'Download my data'}</button>
   <p class="muted">A zip file with your training log as an Excel file, your photos, and everything else the app stores about you.</p>
   <button onclick={logout}>Log out</button>
 </div>

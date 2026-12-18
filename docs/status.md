@@ -17,6 +17,7 @@ In this order. Nothing here is built unless marked ✅.
 ### 1. A short privacy page
 Decided by the owner on 2026-12-13: no consent step and no separate health consent, because the app doesn't ask for medical information.
 - One short page, linked from the login screen and Profile: who makes the app, what is stored and why, who can see it, who else handles it (Supabase, Brevo for login emails, GitHub Pages), how to download or delete it, how long backups are kept, and a contact address. A first draft was discussed in chat. Check every sentence against the app before it goes in.
+- The page must say that some taps and the screens opened are counted, per person, to see how the app is used (`decisions/2026-12-18-count-taps.md`).
 - A small line under the note field: "No need to share medical details".
 - Delete people who asked to be erased from the backups too.
 - ✅ Download my data. ✅ Delete my account.
@@ -42,6 +43,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Donations
 - ✅ "Support GetStrong" in Profile opens the owner's Ko-fi page (`DONATE_URL` in `app/src/lib/contact.ts`; empty hides it).
+- ✅ Taps are counted (2026-12-18, `decisions/2026-12-18-count-taps.md`, migration `20261218160000_taps.sql`, not live yet): Support GetStrong, Auto-plan week, Undo, moving a card, Download my data, the "i" of a block and of the start date, and which screens are opened (by name only). Table `taps`: only insertable by the person, read by nobody through the app; in "Download my data"; the owner reads the counts with a query on the database, without her own accounts.
 - Keep it a gift: nothing in the app is unlocked by it, otherwise it becomes a sale with other rules.
 - **Owner:** check what donors see about you on Ko-fi, and how donations are taxed.
 

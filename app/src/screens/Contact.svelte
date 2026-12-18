@@ -2,6 +2,7 @@
   // Ways to reach the owner, on Profile.
   import { onMount } from 'svelte';
   import { DONATE_URL } from '../lib/contact.ts';
+  import { tap } from '../lib/taps.ts';
   import { isFounder, newReports } from '../lib/reports.ts';
 
   /** Only for the founder: how many reports are new. null: not the founder. */
@@ -13,7 +14,7 @@
   <h2>Help and contact</h2>
   <a class="line" href="#/report">Report a problem</a>
   <a class="line" href="#/message">Share your thoughts</a>
-  {#if DONATE_URL}<a class="line" href={DONATE_URL} target="_blank" rel="noopener">Support GetStrong</a>{/if}
+  {#if DONATE_URL}<a class="line" href={DONATE_URL} target="_blank" rel="noopener" onclick={() => tap('support')}>Support GetStrong</a>{/if}
   {#if reports !== null}<a class="line" href="#/reports">Reported problems{#if reports}<span class="badge">{reports} new</span>{/if}</a>{/if}
 </section>
 
