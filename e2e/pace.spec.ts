@@ -51,7 +51,7 @@ test('the home page says how much I trained this week, and whether I keep up', a
   sql(`insert into public.logs (week_item_id, user_id, rpe) select w.id, p.user_id, 7 from public.week_items w join public.programs p on p.id = w.program_id join public.exercises e on e.id = w.exercise_id where p.id = ${P} and e.name <> 'Running'`);
   await on('2026-12-17');
   await expect(card.locator('.big')).toHaveText('1 h 30 of 2 h 30');
-  await expect(card.locator('.status')).toHaveText('On schedule'); // 1 h 26 due by tonight: close
+  await expect(card.locator('.status')).toHaveText('Ahead of schedule'); // 1 h 26 due by tonight, no margin
   await expect(card.locator('.seg i.late')).toHaveCount(0); // green
   expect(await fill(0)).toBe(100);
   expect(await fill(3)).toBe(100); // 90 of 150 min is 4.2 sevenths

@@ -18,17 +18,19 @@ describe('the pace of a week, in time', () => {
     expect(at(17, seven, first(5)).state).toBe('ahead');
     expect(at(17, seven, [0])).toMatchObject({ state: 'behind', text: 'Behind schedule by 40 min: pick up the pace' });
   });
-  it('close to the line, by half a day’s share or less, is on schedule', () => {
-    const fourteen = Array<number>(14).fill(10); // 140 min: 20 a day, 10 is close
-    expect(at(15, fourteen, first(1))).toMatchObject({ state: 'on', text: 'On schedule to meet this week’s objectives' });
-    expect(at(15, fourteen, []).state).toBe('behind');
-    expect(at(15, fourteen, first(5)).state).toBe('on');
-    expect(at(15, fourteen, first(6))).toMatchObject({ state: 'ahead', text: 'Ahead of schedule for this week’s objectives' });
+  it('no margin: a little behind is behind, a little ahead is ahead', () => {
+    const fourteen = Array<number>(14).fill(10); // 140 min: 20 a day; day 2, 20 due by last night, 40 by tonight
+    expect(at(15, fourteen, first(1))).toMatchObject({ state: 'behind', short: '10 min behind' });
+    expect(at(15, fourteen, first(2))).toMatchObject({ state: 'on', text: 'On schedule to meet this week’s objectives' });
+    expect(at(15, fourteen, first(4)).state).toBe('on');
+    expect(at(15, fourteen, first(5))).toMatchObject({ state: 'ahead', text: 'Ahead of schedule for this week’s objectives' });
+    expect(at(17, [59, 81], [0]).short).toBe('1 min behind'); // 140 min: 60 due by last night, 59 done
+    expect(at(17, [60, 80], [0]).state).toBe('on');
   });
   it('a long exercise counts for more than a short one', () => {
     const week = [90, 10, 10, 10]; // 120 min: 3 days gone is about 51 min
     expect(at(17, week, [0]).state).toBe('ahead');
-    expect(at(17, week, [1, 2, 3])).toMatchObject({ state: 'behind', text: 'Behind schedule by 20 min: pick up the pace' });
+    expect(at(17, week, [1, 2, 3])).toMatchObject({ state: 'behind', text: 'Behind schedule by 20 min: pick up the pace' }); // 21.4, shown to 5 min like every time
     expect(at(20, [300, 10], [1]).text).toBe('Behind schedule by 4 h 15: pick up the pace');
   });
   it('a skipped one isn’t expected, and all done is all done', () => {

@@ -51,11 +51,12 @@ export function paceOf({ items, logs, started, today = dayOf(new Date()), deload
   const done = open.filter((i) => logs[i.id]?.done).reduce((n, i) => n + i.minutes, 0);
   /** Expected by the end of a day: the week's time, an even share a day. */
   const by = (n: number) => (total * Math.min(7, n)) / 7;
-  const late = Math.round((by(day - 1) - done) / 5) * 5; // before today: today isn't over
+  // No margin (owner, 2026-12-18): less than what was due by last night is behind, by however little;
+  // more than today's share too is ahead. Today isn't over, so it isn't late yet.
+  const late = Math.ceil(by(day - 1) - done - 1e-9);
   const goal = by(day);
-  const close = total / 14; // half a day's share: closer than that is on schedule
   const all = open.every((i) => logs[i.id]?.done);
-  const state = all ? 'done' : deload ? 'easy' : day > 7 ? 'over' : late > close ? 'behind' : done > goal + close ? 'ahead' : 'on';
+  const state = all ? 'done' : deload ? 'easy' : day > 7 ? 'over' : late > 0 ? 'behind' : done > goal + 1e-9 ? 'ahead' : 'on';
   return {
     day, done, total, goal: total ? goal / total : 1, state, firstWeekday: weekday,
     short: { done: 'All done', easy: 'Easy week', ahead: 'Ahead of schedule', on: 'On schedule', behind: `${formatMinutes(late)} behind`, over: '7 days over' }[state],
