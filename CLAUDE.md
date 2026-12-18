@@ -64,6 +64,7 @@ npm run build
 - **Ask before changing the live database or pushing to `main`.** Pushing publishes the app. A yes covers only what the question named.
 - **Back up the live data first** if an update removes or rewrites anything.
 - Never change a migration that is already live: add a new one.
+- A new table writes its rights out in its migration (`grant` only what the app needs): the live project gives new tables none, the local one gives them all, so local tests can't catch it (`docs/findings/2026-12-18-live-tables-get-no-rights.md`).
 - Secrets (email key, Supabase token, API keys) are entered by the owner, never pasted in chat.
 - Never suggest negative weight, unless the person's own weight is already below 0: if a hang is too hard, the hold should be bigger. People can enter it themselves (a pulley).
 - Max hangs have about 3 minutes' rest after every hang. 7 s on with short rests is repeaters, a different exercise.

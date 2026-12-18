@@ -87,7 +87,7 @@ The app keeps on the phone: the waiting logs (IndexedDB), the last copy of the w
 
 ## 5. Invariants
 
-1. **Privacy is decided in the database**, in `can_view()` and row-level security, never only in the app. A new table gets policies in the same migration, and a database test.
+1. **Privacy is decided in the database**, in `can_view()` and row-level security, never only in the app. A new table gets policies in the same migration, and a database test. Its rights are written out too (`revoke all … from anon, authenticated`, then `grant` only what the app needs, by column where it can): the live project gives a new table no rights, while the local stack gives it all of them, so a table that works in every local test can refuse the app live (`findings/2026-12-18-live-tables-get-no-rights.md`).
 2. **Every coaching number lives in `coach-core/src/limits.ts`.** The rules engine, the review and any future AI check read from there.
 3. **`coach-core` is pure**: no network, no database, no screen.
 4. **A live migration is never edited**: add a new one. Live data is backed up first when an update removes or rewrites anything.

@@ -3,7 +3,7 @@
 -- through the app; they're in the person's download and go with the account.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(15);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'alice@example.com'),
@@ -15,6 +15,11 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
 end $$;
 
+-- The rights are written out (the live project gives new tables none by default).
+select ok(has_column_privilege('authenticated', 'public.taps', 'name', 'INSERT'), 'the app may add a tap''s name');
+select ok(not has_table_privilege('authenticated', 'public.taps', 'SELECT') and not has_column_privilege('authenticated', 'public.taps', 'user_id', 'INSERT'),
+  'and nothing else');
+
 select pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 select lives_ok($$ insert into public.taps (name) values ('support') $$, 'a tap is saved');
 select lives_ok($$ insert into public.taps (name) values ('screen:logbook') $$, 'a screen opened is saved');
@@ -22,7 +27,7 @@ select throws_ok($$ insert into public.taps (name) values ('screen:person/111111
 select throws_ok($$ insert into public.taps (name) values ('anything') $$, '23514', null, 'only names on the list');
 select throws_ok($$ insert into public.taps (user_id, name) values ('22222222-2222-2222-2222-222222222222', 'support') $$,
   '42501', null, 'not in someone else''s name');
-select is_empty($$ select 1 from public.taps $$, 'not even my own taps can be read directly');
+select throws_ok($$ select 1 from public.taps $$, '42501', null, 'not even my own taps can be read directly');
 select is(jsonb_array_length(public.my_data() -> 'taps'), 2, 'but they are in my download');
 select throws_ok($$ update public.taps set name = 'undo' $$, '42501', null, 'a tap can''t be changed');
 select throws_ok($$ delete from public.taps $$, '42501', null, 'or deleted');
@@ -30,7 +35,7 @@ reset role;
 select is((select count(*)::int from public.taps where user_id = '11111111-1111-1111-1111-111111111111'), 2, 'they stay');
 
 select pg_temp.as_user('22222222-2222-2222-2222-222222222222');
-select is_empty($$ select 1 from public.taps $$, 'someone else sees nothing');
+select throws_ok($$ select 1 from public.taps $$, '42501', null, 'someone else sees nothing');
 select is(jsonb_array_length(public.my_data() -> 'taps'), 0, 'nor in their download');
 reset role;
 

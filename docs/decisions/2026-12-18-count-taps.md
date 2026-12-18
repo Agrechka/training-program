@@ -29,4 +29,4 @@ The owner made a dashboard of the app so far (her own two accounts left out) and
 ## Consequences
 - Rows: a few dozen a person a day (mostly screens), about 100 bytes each: no concern on Supabase's free plan at today's scale; at public scale, count less or sum up old rows by day.
 - Someone could tap many times: the dashboard can count people as well as taps.
-- Nothing before publishing was recorded.
+- Nothing before publishing was recorded, nor until `20261218180000_taps_grant.sql`: the first migration relied on default rights, which the live project doesn't give (`findings/2026-12-18-live-tables-get-no-rights.md`).
