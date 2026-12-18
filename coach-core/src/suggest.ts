@@ -4,7 +4,7 @@
 // limits from limits.ts (D4).
 
 import { LIMITS, TABLE, type Step } from './limits.ts';
-import type { Track } from './tracks.ts';
+import { onlySide, type Track } from './tracks.ts';
 import type { HistoryLog, SuggestInput, Suggestion, NumberField, Values } from './types.ts';
 
 const n = (v: number | null | undefined, fallback = 0) => (v == null ? fallback : v);
@@ -118,6 +118,7 @@ export function suggest(input: SuggestInput): Suggestion {
     };
   }
 
+  if (onlySide(lastLog.actual)) return { target: { ...lastTarget }, reason: 'one side done: hold' };
   if (mixed(lastLog)) return { target: { ...lastTarget }, reason: 'your sets differed: hold' };
 
   // Base for progression: the athlete's targets, but what they actually lifted,

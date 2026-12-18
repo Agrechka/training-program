@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    blockLabel, buildProtocol, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
+    blockLabel, buildProtocol, withSides, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
   import { dayOf, dayWords, longDay, nextMonday, weekdayOf } from '../lib/dates.ts';
@@ -365,7 +365,7 @@
         <button class="body" aria-expanded={opened === ex} onclick={() => { opened = opened === ex ? null : ex; often = false; }}>
           <ExerciseIcon of={library.find((l) => ex.movement_key && isSame(l, { ...ex, grip: ex.grip ?? null })) ?? ex} />
           <span class="text"><strong>{ex.name || 'New exercise'}</strong>
-            <span class="muted">{[formatTarget(ex.type, ex.target), `${ex.sessions_per_week}× a week`, ex.target.minutes && !ex.target.sets ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
+            <span class="muted">{[formatTarget(ex.type, withSides(ex.target, tracksOfEx(ex))), `${ex.sessions_per_week}× a week`, ex.target.minutes && !ex.target.sets ? '' : sessionTime(ex)].filter(Boolean).join(' · ')}</span>
             {#if opened !== ex && info.short}<span class="short">{info.short}</span>{/if}</span>
         </button>
         {#if !logged(ex.id).length && swapOf(ex)}<button class="icon" disabled={busy} onclick={() => swap(ex)} aria-label={`Swap ${ex.name} for another`} title="Swap for another"><Icon name="swap" size={20} /></button>{/if}

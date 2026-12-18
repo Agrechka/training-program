@@ -13,14 +13,19 @@ const REP_S = 4, MAX_SET_S = 30, REST_S = 120;
 /** Minutes for an exercise someone made, from its sets, reps, times and rest. Null when there's nothing to count. */
 function fromNumbers(v: Values): number | null {
   const sets = v.by_set?.length ? v.by_set : Array.from({ length: v.sets ?? 1 }, () => v);
+  // One side rests while the other works: the work counts for both sides, the rest once (owner, 2026-12-18).
+  const sided = sets.some((s) => 'side' in s && s.side), twice = v.each_side && !sided ? 2 : 1;
+  const left = sets.filter((s) => 'side' in s && s.side === 'left').length;
+  const rests = sided ? Math.max(left, sets.length - left) : sets.length;
   let seconds = 0;
   for (const s of sets) {
     const reps = s.reps_per_set ?? s.reps;
     const work = s.on_s != null && reps ? reps * s.on_s + (reps - 1) * (v.off_s ?? 0)
       : s.minutes ? s.minutes * 60 : s.seconds ?? (reps ? reps * REP_S : v.max ? MAX_SET_S : null);
     if (work == null) return null;
-    seconds += work + (v.sets ? v.rest_s ?? (sets.length > 1 ? REST_S : 0) : 0);
+    seconds += work * twice;
   }
+  if (v.sets) seconds += rests * (v.rest_s ?? (rests > 1 ? REST_S : 0));
   return seconds / 60;
 }
 
@@ -67,6 +72,9 @@ export const TIMING: Record<string, Timing> = {
   'limit-routes': { climbs: 4.5, rests: 3.5, rest: 20 }, 'route-project': { climbs: 3.5, rests: 2.5, rest: 20 },
   'sport-session': { climbs: 6.5, rests: 5.5, rest: 10 }, 'back-to-back-routes': { climbs: 8, rests: 3, rest: 10 },
 };
+
+/** A recommended exercise done one arm or leg at a time. */
+export const perSide = (id: string): boolean => { const t = TIMING[id]; return !!t && 'sides' in t && t.sides === 2; };
 
 interface Timed { movement_key: string; type: ExType; grip?: string | null }
 

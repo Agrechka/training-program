@@ -19,8 +19,12 @@ export const blockLabel = (b: { theme: Theme; name?: string | null }) => (b.them
 export type ExType = 'TIMED' | 'REPS' | 'HANG' | 'SESSION';
 export type Grip = 'half_crimp' | 'open_hand' | 'full_crimp' | 'pinch' | 'other';
 
+export type Side = 'left' | 'right';
+
 /** What can differ from set to set. */
 export interface SetValues {
+  /** Only when left and right differ, or one side was left out: then every set says its side, the left ones first. */
+  side?: Side | null;
   reps?: number | null;
   seconds?: number | null;
   minutes?: number | null;
@@ -49,12 +53,14 @@ export interface Values {
   rest_s?: number | null;
   /** Max sets: as many reps, or as long, as possible. */
   max?: boolean | null;
+  /** One arm or leg at a time: the numbers are for each side, and a set is both. */
+  each_side?: boolean | null;
   /** Only when the sets differ. The fields above then hold a summary (tidy() in tracks.ts). */
   by_set?: SetValues[] | null;
 }
 
 /** The fields that hold one number. */
-export type NumberField = Exclude<keyof Values, 'max' | 'by_set'>;
+export type NumberField = Exclude<keyof Values, 'max' | 'each_side' | 'by_set'>;
 
 /** One logged session of an exercise, at any week or block. */
 export interface HistoryLog {

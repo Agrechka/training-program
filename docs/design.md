@@ -75,7 +75,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 
 **A short explanation of a choice** (what the tapped RPE means): one line without a box and without repeating the choice, under a thin line with a short black mark under the number tapped, in 70 % black, shrunk down to 10.5 px to stay on one line (`app/src/lib/fit-line.ts`).
 
-**Numbers of an exercise.** Always `SetFields.svelte`. The usual case first (one line for every set); rest, "Different for each set" and "1× a week" are small links that open on a tap. A dotted underline under a unit means a tap changes it.
+**Numbers of an exercise.** Always `SetFields.svelte`. The usual case first (one line for every set); rest, "Different for each set", "Different for each side" and "1× a week" are small links that open on a tap. A dotted underline under a unit means a tap changes it.
 
 **Words.** Sentence case, no full stop on buttons, the climber's words (send, project, RPE, deload). Name things the same everywhere (`reference/words.md`). No exclamation marks in the interface.
 

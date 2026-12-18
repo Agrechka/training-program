@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { canAdapt, isClimbing, rpeText, tidy, type Values } from 'coach-core';
+  import { canAdapt, isClimbing, rpeText, SIDES, tidy, withSides, type Values } from 'coach-core';
   import { DAYS, saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt, longDay } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
@@ -27,6 +27,7 @@
   const readOnly = $derived(closed && !log);
   const isSession = $derived(isClimbing(exercise));
   const tracks = $derived(tracksOfItem(exercise, item.target));
+  const target = $derived(withSides(item.target, tracks));
   let open = $state(false);
   let details = $state(false);
   let needsRpe = $state(false); // the circle was tapped without an RPE
@@ -59,8 +60,11 @@
     // A max set has no number yet: the boxes to fill in are there at once.
     details = !!item.target.max;
     if (open) {
-      actual = structuredClone($state.snapshot(log?.done ? performed(item.target, log.actual) : item.target)) as Values;
-      if (actual.max && !actual.by_set) actual.by_set = Array.from({ length: actual.sets ?? 1 }, () => ({ added_kg: actual.added_kg ?? null, edge_mm: actual.edge_mm ?? null }));
+      actual = structuredClone($state.snapshot(log?.done ? performed(target, log.actual) : target)) as Values;
+      if (actual.max && !actual.by_set) {
+        const empty = () => ({ added_kg: actual.added_kg ?? null, edge_mm: actual.edge_mm ?? null }), n = Array.from({ length: actual.sets ?? 1 });
+        actual.by_set = tracks.includes('sides') ? SIDES.flatMap((side) => n.map(() => ({ side, ...empty() }))) : n.map(empty);
+      }
       rpe = log?.rpe ?? null;
       note = log?.note ?? '';
       flexibility = log?.flexibility ?? null;
@@ -123,7 +127,7 @@
   function quickDone() {
     if (readOnly) return;
     if (tooSoon()) { notYet = true; return; }
-    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(item.target), note: null, flexibility: null, logged_at: loggedAt(doneOn(), undefined) });
+    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(target), note: null, flexibility: null, logged_at: loggedAt(doneOn(), undefined) });
   }
   /** Only what is logged: rest is part of the plan. */
   function logged(v: Values): Values {
@@ -167,7 +171,7 @@
   const last = $derived(lastTime(week, item));
   const rest = $derived(isRecommended(exercise) ? '' : restText(item.target)); // theirs is in the description
   const sub = $derived([
-    formatShort(item.type, log?.done ? performed(item.target, log.actual) : item.target),
+    formatShort(item.type, log?.done ? performed(target, log.actual) : target),
     exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items, firstWeekday(week.started))}/${exercise.sessions_per_week}` : '',
   ].filter(Boolean).join(' · '));
 </script>

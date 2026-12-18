@@ -1,4 +1,4 @@
-import { fit, tracksFor, type ExType, type NumberField, type SetField, type SetValues, type Sortable, type Track, type Values } from 'coach-core';
+import { fit, setsOf, SIDES, onlySide, tracksFor, withSides, type ExType, type NumberField, type SetField, type SetValues, type Sortable, type Track, type Values } from 'coach-core';
 
 export const FIELDS = [
   'sets', 'reps', 'seconds', 'added_kg', 'edge_mm', 'minutes', 'on_s', 'off_s', 'reps_per_set', 'distance_m', 'rest_s',
@@ -13,6 +13,7 @@ export function readValues(row: Record<string, unknown>, prefix: Prefix): Values
     if (x !== null && x !== undefined) v[f] = Number(x);
   }
   if (row[`${prefix}max`]) v.max = true;
+  if (row[`${prefix}each_side`]) v.each_side = true;
   if (row[`${prefix}by_set`]) v.by_set = row[`${prefix}by_set`] as SetValues[];
   return v;
 }
@@ -23,6 +24,7 @@ export function writeValues(v: Values, prefix: Prefix): Columns {
   // Rest and "max" are only planned: logs have no column for them.
   for (const f of FIELDS) if (f !== 'rest_s' || prefix !== 'actual_') out[prefix + f] = v[f] ?? null;
   if (prefix !== 'actual_') out[`${prefix}max`] = !!v.max;
+  out[`${prefix}each_side`] = !!v.each_side;
   out[`${prefix}by_set`] = v.by_set?.length ? v.by_set : null;
   return out;
 }
@@ -35,12 +37,12 @@ export const LABEL: Record<SetField, string> = {
 export function performed(target: Values, actual: Values | null | undefined): Values {
   if (!actual || !Object.keys(actual).length) return target;
   const counted = actual.reps ?? actual.reps_per_set ?? actual.seconds ?? actual.minutes;
-  return { ...target, ...actual, by_set: actual.by_set ?? null, max: target.max && counted == null };
+  return { ...target, ...actual, by_set: actual.by_set ?? null, each_side: !!actual.each_side, max: target.max && counted == null };
 }
 
 /** An exercise's numbers as it tracks them now: its ticks may have changed since they were planned. */
 export const asTracked = (e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Values =>
-  (e.tracks ? fit(v, tracksFor(e, v)) : v);
+  (e.tracks ? fit(v, tracksFor(e, v)) : withSides(v, tracksFor(e, v)));
 
 const signed = (kg: number) => `${kg < 0 ? '−' : '+'}${Math.abs(kg)}`;
 const metres = (m: number) => (m >= 1000 ? `${Math.round(m / 10) / 100} km` : `${m} m`);
@@ -52,25 +54,38 @@ function one(v: Values, prefix = '', word = ''): string {
   const far = v.distance_m ? metres(v.distance_m) : '';
   const count = v.on_s != null ? `${reps ? `${reps}×` : ''}${v.on_s}s` : v.max ? 'max' : reps != null ? `${reps}${far ? '' : word}` : time;
   const main = !far ? count : !count ? far : count === time ? `${far} in ${time}` : `${count}×${far}`;
-  return `${main ? prefix + main : ''}${v.added_kg ? ` ${signed(v.added_kg)}kg` : ''}${v.edge_mm ? ` @${v.edge_mm}mm` : ''}`.trim();
+  return `${main ? prefix + main : ''}${main && v.each_side ? ' per side' : ''}${v.added_kg ? ` ${signed(v.added_kg)}kg` : ''}${v.edge_mm ? ` @${v.edge_mm}mm` : ''}`.trim();
 }
 
 const UNIT: Partial<Record<SetField, string>> = { reps: ' reps', reps_per_set: ' reps', seconds: 's', minutes: ' min' };
 const COUNTED = ['reps', 'reps_per_set', 'seconds', 'minutes'] as const;
 /** When only one number differs: "12, 10, 9 reps +5kg". Otherwise every set. */
 function each(v: Values): string {
-  const rows = v.by_set!, fields = [...new Set(rows.flatMap((r) => Object.keys(r) as SetField[]))];
+  const rows = v.by_set!.map(({ side: _, ...r }) => r), side = v.each_side ? ' per side' : '', fields = [...new Set(rows.flatMap((r) => Object.keys(r) as SetField[]))];
   const differ = fields.filter((f) => rows.some((r) => (r[f] ?? null) !== (rows[0][f] ?? null)));
   const f = COUNTED.find((x) => x === differ[0]);
-  if (differ.length === 1 && f && rows[0].on_s == null && !rows[0].distance_m) return `${rows.map((r) => r[f] ?? '–').join(', ')}${UNIT[f]} ${one({ added_kg: rows[0].added_kg, edge_mm: rows[0].edge_mm })}`.trim();
-  return rows.map((r) => one({ ...r, max: v.max }, '', ' reps')).join(' · ');
+  if (differ.length === 1 && f && rows[0].on_s == null && !rows[0].distance_m) return `${rows.map((r) => r[f] ?? '–').join(', ')}${UNIT[f]}${side} ${one({ added_kg: rows[0].added_kg, edge_mm: rows[0].edge_mm })}`.trim();
+  return `${side ? 'Per side: ' : ''}${rows.map((r) => one({ ...r, max: v.max }, '', ' reps')).join(' · ')}`;
+}
+
+/** Left and right apart (the letter never ends a line): "L 3×8 +10kg · R 3×8 +7.5kg", "Left only: 3×8 +10kg". */
+function bySide(type: ExType, v: Values): string {
+  const only = onlySide(v);
+  return SIDES.flatMap((side) => {
+    const sets = setsOf(v, side)!.map(({ side: _, ...r }) => r);
+    if (!sets.length) return [];
+    const same = sets.every((s) => JSON.stringify(Object.entries(s).sort()) === JSON.stringify(Object.entries(sets[0]).sort()));
+    const text = formatTarget(type, { ...v, each_side: false, ...(same ? { ...sets[0], by_set: null } : { by_set: sets }), sets: sets.length });
+    return [only ? `${side === 'left' ? 'Left' : 'Right'} only: ${text}` : `${side === 'left' ? 'L' : 'R'}\u00a0${text}`];
+  }).join(' · ');
 }
 
 /** "5×10s +12kg @20mm", "3×3 −10kg", "7/3s ×6 ×3 +5kg @20mm", "20 min", "12, 10, 9 reps". */
 export function formatTarget(type: ExType, v: Values): string {
+  if (v.by_set?.some((s) => s.side)) return bySide(type, v);
   if (v.by_set?.length) return each(v);
   // Repeaters: short rests between reps.
-  if (v.on_s != null && v.off_s != null && v.off_s < 20) return `${v.on_s}/${v.off_s}s ×${v.reps_per_set}${v.sets ? ` ×${v.sets}` : ''} ${one({ added_kg: v.added_kg, edge_mm: v.edge_mm })}`.trim();
+  if (v.on_s != null && v.off_s != null && v.off_s < 20) return `${v.on_s}/${v.off_s}s ×${v.reps_per_set}${v.sets ? ` ×${v.sets}` : ''}${v.each_side ? ' per side' : ''} ${one({ added_kg: v.added_kg, edge_mm: v.edge_mm })}`.trim();
   const unnamed = v.sets && !one({ ...v, added_kg: null, edge_mm: null });
   if (unnamed) return `${type === 'REPS' || type === 'HANG' ? `${v.sets}×?` : `${v.sets} set${v.sets === 1 ? '' : 's'}`} ${one(v)}`.trim();
   return one(v, v.sets ? `${v.sets}×` : '', v.sets ? '' : ' reps') || (type === 'SESSION' ? 'session' : '');
@@ -79,11 +94,14 @@ export function formatTarget(type: ExType, v: Values): string {
 /** For a closed card: "5 sets · 5–10s" instead of every set. */
 export function formatShort(type: ExType, v: Values): string {
   const full = formatTarget(type, v);
-  if (!v.by_set?.length || !full.includes(' · ')) return full;
+  // Left and right that each fit in "3×8 +10kg" are shown whole.
+  const apart = SIDES.map((s) => setsOf(v, s)), only = onlySide(v);
+  if (!v.by_set?.length || !full.includes(' · ') || (apart[0] && full.split(' · ').length <= 2)) return full;
   const f = COUNTED.find((x) => v.by_set!.some((r) => r[x] != null));
   const all = f ? v.by_set.map((r) => r[f]).filter((x) => x != null) : [];
   const [lo, hi] = [Math.min(...all), Math.max(...all)];
-  return `${v.by_set.length} sets${f ? ` · ${lo === hi ? lo : `${lo}–${hi}`}${UNIT[f]}` : ''}`;
+  const count = apart[0] ? Math.max(...apart.map((l) => l!.length)) : v.by_set.length;
+  return `${only ? (only === 'left' ? 'Left only: ' : 'Right only: ') : ''}${count} sets${v.each_side && !only ? ' per side' : ''}${f ? ` · ${lo === hi ? lo : `${lo}–${hi}`}${UNIT[f]}` : ''}`;
 }
 
 const span = (s: number) => (s < 60 || s % 30 ? `${s} s` : `${s / 60} min`);

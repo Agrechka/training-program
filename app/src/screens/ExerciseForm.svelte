@@ -63,14 +63,15 @@
 
   function toggle(t: Track) {
     d.tracks = TRACKS.filter((x) => (x === t ? !d.tracks.includes(x) : d.tracks.includes(x)));
+    if (!d.tracks.includes('sets')) d.tracks = d.tracks.filter((x) => x !== 'sides');
     if (t === 'edge') d.grip = d.tracks.includes('edge') ? old?.grip ?? 'half_crimp' : null;
   }
   /** How the ticks work together, in a line. */
   const ticked = $derived.by(() => {
-    const has = (t: Track) => d.tracks.includes(t), rest = d.tracks.filter((t) => t !== 'sets' && !(t === 'time' && has('reps')));
+    const has = (t: Track) => d.tracks.includes(t), rest = d.tracks.filter((t) => t !== 'sets' && t !== 'sides' && !(t === 'time' && has('reps')));
     if (!d.tracks.length) return 'Nothing to count: you log how hard it was, and a note.';
     const names = rest.map((t, i) => (i ? TRACK_LABEL[t].toLowerCase() : TRACK_LABEL[t])).join(', ');
-    return [has('sets') && rest.length ? `${names}: for each set.` : '', has('time') && has('reps') ? 'Time: for each rep.' : '', has('sets') ? '' : 'Done in one go, without sets.'].filter(Boolean).join(' ');
+    return [has('sets') && rest.length ? `${names}: for each set${has('sides') ? ', on each side' : ''}.` : '', has('time') && has('reps') ? 'Time: for each rep.' : '', has('sets') ? '' : 'Done in one go, without sets.'].filter(Boolean).join(' ');
   });
 
   const group = $derived(groupOf(shown));
@@ -140,6 +141,9 @@
     {#each TICKS as t}<button class="pill" class:on={d.tracks.includes(t)} aria-pressed={d.tracks.includes(t)} onclick={() => toggle(t)}>{TRACK_LABEL[t]}</button>{/each}
   </div>
   <p class="muted hint" aria-live="polite" data-testid="ticked">{ticked}</p>
+  {#if d.tracks.includes('sets') && !d.discipline}
+    <label class="row sides"><input type="checkbox" style="width:auto" checked={d.tracks.includes('sides')} onchange={() => toggle('sides')} /> <span><span class="word">Each side:</span> one arm or leg at a time</span></label>
+  {/if}
   {#if d.tracks.includes('edge')}
     <label for="ex-kind">Grip</label>
     <select id="ex-kind" bind:value={d.grip}>
@@ -150,7 +154,7 @@
 
   <p class="label" id="body-label">What does it train?</p>
   <div class="row" role="group" aria-labelledby="body-label" style="gap:6px">
-    <button class="pill" class:on={d.discipline} aria-pressed={!!d.discipline} onclick={() => (d.discipline = d.discipline ? null : old?.discipline ?? 'bouldering')}><span class="dot" style="background:var(--red)"></span>Climbing</button>
+    <button class="pill" class:on={d.discipline} aria-pressed={!!d.discipline} onclick={() => { d.discipline = d.discipline ? null : old?.discipline ?? 'bouldering'; if (d.discipline) d.tracks = d.tracks.filter((t) => t !== 'sides'); }}><span class="dot" style="background:var(--red)"></span>Climbing</button>
     {#each BODY_TAGS as f}<button class="pill" class:on={d.focus.includes(f)} aria-pressed={d.focus.includes(f)} onclick={() => toggleFocus(f)}><span class="dot" style={`background:var(--${colorOf(groupOf({ type: 'REPS', focus: [f] }))})`}></span>{FOCUS_LABEL[f]}</button>{/each}
   </div>
   {#if d.discipline}
@@ -208,6 +212,8 @@
   .ticks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .ticks .pill { min-height: 44px; padding: 6px 4px; border-radius: 22px; font-size: 14px; }
   .label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  .sides { font-size: 14px; color: var(--muted); min-height: 44px; margin: 0; flex-wrap: nowrap; }
+  .sides .word { color: var(--text); }
   .hint { margin: 6px 0; font-size: 13px; }
   .pill { padding: 6px 12px; min-height: 36px; font-size: 13px; font-weight: 400; border-radius: 18px; }
   .pill.on { background: var(--text); color: #fff; }

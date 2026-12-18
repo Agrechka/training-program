@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 
-export const DB = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
-export const MAIL = 'http://127.0.0.1:54324';
+// DB_PORT, MAIL_PORT: a second local stack, so a new migration can be tested without touching the shared database.
+export const DB = `postgresql://postgres:postgres@127.0.0.1:${process.env.DB_PORT ?? 54322}/postgres`;
+export const MAIL = `http://127.0.0.1:${process.env.MAIL_PORT ?? 54324}`;
 export const sql = (q: string) => execFileSync('psql', [DB, '-qtAc', q], { encoding: 'utf8' }).trim();
 
 export async function latestCode(email: string): Promise<string> {

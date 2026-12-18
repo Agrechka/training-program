@@ -1,14 +1,16 @@
-// What people track in an exercise: any of six ticks. They decide which numbers are asked, shown and
+// What people track in an exercise: any of six ticks, and whether it's done on each side. They decide which numbers are asked, shown and
 // suggested. `type` is only a fixed label from when the exercise was made: part of its identity.
 
+import { perSide } from './duration.ts';
 import { inCatalog, type Sortable } from './order.ts';
-import type { ExType, SetValues, Values } from './types.ts';
+import type { ExType, SetValues, Side, Values } from './types.ts';
 
-export const TRACKS = ['sets', 'reps', 'edge', 'time', 'weight', 'distance'] as const;
+export const TRACKS = ['sets', 'reps', 'edge', 'time', 'weight', 'distance', 'sides'] as const;
 export type Track = (typeof TRACKS)[number];
 export const TRACK_LABEL: Record<Track, string> = {
-  sets: 'Sets', reps: 'Reps', edge: 'Edge size', time: 'Time', weight: 'Weight', distance: 'Distance',
+  sets: 'Sets', reps: 'Reps', edge: 'Edge size', time: 'Time', weight: 'Weight', distance: 'Distance', sides: 'Each side',
 };
+export const SIDES = ['left', 'right'] as const satisfies readonly Side[];
 export const MAX_SETS = 20;
 /** The numbers that can differ from set to set. */
 export const SET_FIELDS = ['reps', 'reps_per_set', 'seconds', 'on_s', 'minutes', 'distance_m', 'added_kg', 'edge_mm'] as const satisfies readonly (keyof SetValues)[];
@@ -20,12 +22,27 @@ export function tracksOf(type: ExType, v: Values = {}): Track[] {
     type === 'REPS' ? ['sets', 'reps', 'weight']
       : type === 'HANG' ? ['sets', ...(v.on_s != null ? ['reps' as const] : []), 'edge', 'time', 'weight']
         : v.seconds != null ? ['sets', 'time'] : ['time'];
-  return v.distance_m != null ? [...t, 'distance'] : t;
+  return [...t, ...(v.distance_m != null ? ['distance' as const] : []), ...(v.each_side ? ['sides' as const] : [])];
 }
 
 /** What a block's exercise tracks. Recommended ones can't be changed, so they ignore the entry. */
-export const tracksFor = (e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Track[] =>
-  (!inCatalog(e) && e.tracks) || tracksOf(e.type, v);
+export function tracksFor(e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Track[] {
+  const c = inCatalog(e);
+  if (!c) return e.tracks || tracksOf(e.type, v);
+  return tracksOf(e.type, { ...v, each_side: perSide(c.id) });
+}
+
+/** A plan made before its exercise was marked "Each side" (or after it no longer is) follows the exercise. */
+export function withSides(v: Values, tracks: readonly Track[]): Values {
+  const { each_side: _, ...rest } = v;
+  return tracks.includes('sides') ? { ...rest, each_side: true } : rest;
+}
+/** The sets of one side, or null when the sets don't say their side. */
+export const setsOf = (v: Values, side: Side): SetValues[] | null =>
+  (v.by_set?.some((s) => s.side) ? v.by_set.filter((s) => s.side === side) : null);
+/** The only side there is, when the other was left out. */
+export const onlySide = (v: Values): Side | null =>
+  SIDES.find((s) => { const sets = setsOf(v, s); return !!sets && sets.length === v.by_set!.length; }) ?? null;
 
 /** The fixed label of a new exercise, from its first ticks. */
 export const typeFor = (tracks: readonly Track[], discipline?: string | null): ExType =>
@@ -70,6 +87,7 @@ export function startTarget(tracks: readonly Track[]): Values {
   if (has('distance')) v.distance_m = has('sets') || has('reps') ? 50 : 5000;
   if (has('weight')) v.added_kg = 0;
   if (has('edge')) v.edge_mm = 20;
+  if (has('sides')) v.each_side = true;
   return v;
 }
 
@@ -92,12 +110,15 @@ export function fit(v: Values, tracks: readonly Track[]): Values {
     return out;
   };
   const max = !!v.max && maxOf(tracks) != null;
-  const out: Values = { ...one(v, max), ...(max && { max }) };
+  const sides = tracks.includes('sides');
+  const out: Values = { ...one(v, max), ...(max && { max }), ...(sides && { each_side: true }) };
   if (!tracks.includes('sets')) return out;
   out.sets = v.sets ?? start.sets;
   if (v.rest_s != null || v.sets == null) out.rest_s = v.rest_s ?? start.rest_s;
   if (both && v.off_s != null) out.off_s = v.off_s;
-  if (v.by_set?.length) out.by_set = v.by_set.map((s) => one(s, max) as SetValues);
+  // No longer on each side: the left sets stay, or the only ones there are.
+  const kept = sides ? v.by_set : SIDES.map((s) => setsOf(v, s)).find((l) => l?.length) ?? v.by_set;
+  if (kept?.length) out.by_set = kept.map((s) => ({ ...one(s, max), ...(sides && s.side && { side: s.side }) }) as SetValues);
   return out;
 }
 
@@ -109,21 +130,26 @@ const main = (tracks: readonly Track[], s: SetValues) => {
 /**
  * Ready to save. Sets that turn out equal are kept as one line; for sets that differ, the line holds how many,
  * the lowest reps or time (a short set is a missed target) and the first set's weight and edge.
- * In a log (done), sets left empty weren't done.
+ * In a log (done), sets left empty weren't done. Left and right are only kept apart when they differ, or when one was
+ * left out; the line then counts the sets of the side with fewer, so the weaker side is what next week goes on from.
  */
 export function tidy(v: Values, tracks: readonly Track[], done = false): Values {
-  const { by_set, ...rest } = v;
+  const { by_set, ...rest } = withSides(v, tracks);
   if (!by_set?.length) return rest;
   let rows = by_set.map((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x != null)) as SetValues);
   const filled = rows.filter((s) => main(tracks, s) != null);
-  if (done && filled.length) rows = filled;
-  const line: Values = { ...rest, sets: rows.length };
+  if ((done || rows.some((s) => s.side)) && filled.length) rows = filled;
+  const [left, right] = SIDES.map((side) => rows.filter((s) => s.side === side).map(({ side: _, ...s }) => s as SetValues));
+  const equal = (a: SetValues, b: SetValues) => SET_FIELDS.every((f) => (a[f] ?? null) === (b[f] ?? null));
+  if (left.length && left.length === right.length && left.every((s, i) => equal(s, right[i]))) rows = left;
+  const sided = rows.some((s) => s.side);
+  const line: Values = { ...rest, sets: !sided ? rows.length : Math.min(...[left.length, right.length].filter(Boolean)) };
   for (const f of SET_FIELDS) {
     const all = rows.map((s) => s[f]).filter((x) => x != null);
     if (!all.length) delete line[f];
     else line[f] = f === 'added_kg' || f === 'edge_mm' ? rows[0][f] ?? all[0] : Math.min(...all);
   }
   if (done && filled.length) delete line.max;
-  const same = rows.every((s) => SET_FIELDS.every((f) => (s[f] ?? null) === (rows[0][f] ?? null)));
+  const same = !sided && rows.every((s) => equal(s, rows[0]));
   return same ? line : { ...line, by_set: rows };
 }
