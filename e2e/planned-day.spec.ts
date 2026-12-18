@@ -180,3 +180,45 @@ test('done on its planned day: a long week, an earlier log, a week to come', asy
   expect(logged()).toBe('');
   expect(errors).toEqual([]);
 });
+
+test('done on its planned day: Auto-plan never changes when something was done', async ({ page }) => {
+  const email = `planned-day3+${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.setFixedTime(new Date('2026-12-17T10:00')); // a Thursday
+  await signUpWithBlock(page, email, 'Goal');
+  const P = `(select p.id from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}')`;
+  const logged = () => sql(`select string_agg(to_char(l.logged_at at time zone 'UTC', 'YYYY-MM-DD'), ',' order by w.session_no)
+    from public.logs l join public.week_items w on w.id = l.week_item_id join public.exercises e on e.id = w.exercise_id
+    where w.program_id = ${P} and e.name = 'Running'`);
+  const planned = () => sql(`select count(*) from public.week_items where program_id = ${P} and day is not null`);
+  const synced = () => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
+
+  // A late week (started Monday 7): a run done today, not planned, then Auto-plan. It stays on the 17th.
+  sql(`update public.programs set start_date = '2026-12-07' where id = ${P}`);
+  sql(`update public.week_items set day = null, day_order = null where program_id = ${P}`);
+  await page.reload();
+  const loose = page.getByRole('group', { name: 'Not planned', exact: true }).locator('.card', { hasText: 'Running' }).first();
+  await loose.getByRole('button', { name: 'Mark Running done' }).click();
+  await synced();
+  await expect.poll(logged).toBe('2026-12-17');
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect.poll(planned).not.toBe('0');
+  await synced();
+  expect(logged()).toBe('2026-12-17');
+
+  // Done before this week began (logged before the rule): Auto-plan still plans the week, and the date stays.
+  sql(`delete from public.logs l using public.week_items w where w.id = l.week_item_id and w.program_id = ${P}`);
+  sql(`update public.programs set start_date = '2026-12-14' where id = ${P}`);
+  sql(`update public.week_items set day = null, day_order = null where program_id = ${P}`);
+  sql(`insert into public.logs (week_item_id, exercise_id, user_id, done, logged_at)
+    select w.id, w.exercise_id, p.user_id, true, '2026-12-12T11:00Z' from public.week_items w join public.programs p on p.id = w.program_id
+    join public.exercises e on e.id = w.exercise_id where w.program_id = ${P} and e.name = 'Running' and w.session_no = 1`);
+  await page.reload();
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect(page.getByText(/hasn’t come/)).toHaveCount(0);
+  await expect.poll(planned).not.toBe('0');
+  await synced();
+  expect(logged()).toBe('2026-12-12');
+  expect(errors).toEqual([]);
+});

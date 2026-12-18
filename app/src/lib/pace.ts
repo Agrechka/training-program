@@ -45,7 +45,6 @@ export function weekStart(weekOne: string, weekNo: number): string {
   d.setDate(d.getDate() + 7 * (weekNo - 1));
   return dayOf(d);
 }
-/** Where today is for a week: before its day 1, in its 7 days, in the next 7 (it can still be finished), or past them. */
 /** The calendar day (YYYY-MM-DD) of a weekday (1 = Monday) planned in the week whose day 1 is `started`: what is
     done is logged on the day it's planned for (owner, report e3bbf859). Weeks are 7 days, so it's one of them. */
 export function dateOfDay(started: string | undefined, day: number | null | undefined): string | null {
@@ -55,6 +54,7 @@ export function dateOfDay(started: string | undefined, day: number | null | unde
   return dayOf(d);
 }
 
+/** Where today is for a week: before its day 1, in its 7 days, in the next 7 (it can still be finished), or past them. */
 export function stateOf(started: string, today = dayOf(new Date())): 'waiting' | 'running' | 'late' | 'inactive' {
   const day = days(noon(started), noon(today)) + 1;
   return day < 1 ? 'waiting' : day <= 7 ? 'running' : day <= 14 ? 'late' : 'inactive';

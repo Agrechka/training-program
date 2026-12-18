@@ -48,7 +48,8 @@
   const doneOn = () => (picks() ? day || today() : log?.done ? dayOf(log.logged_at) : plannedOn()!);
   let notYet = $state(false); // the circle or an RPE was tapped before the planned day
   /** A day picked before this week began: an exercise of this week is done in it (owner, 2026-12-18). */
-  const tooEarly = () => picks() && !waiting() && !!week.started && !!day && day < week.started;
+  // A date already logged before the week (the old app had no limit) can stay: only a new one is checked.
+  const tooEarly = () => picks() && !waiting() && !!week.started && !!day && day < week.started && !(log && dayOf(log.logged_at) === day);
 
   function expand() {
     if (open) flush(); // closing: what was typed is saved now

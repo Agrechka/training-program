@@ -106,13 +106,14 @@
   /** A move that can't be made, for a few seconds: "Not yet: Friday hasn't come". */
   let refused = $state('');
   let refusedTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Saves a new plan; with `offer`, the change can be undone for a few seconds. */
-  async function save(changes: Change[], offer?: { text: string; id?: string }) {
+  /** Saves a new plan; with `offer`, the change can be undone for a few seconds. With `byHand` false (Auto-plan),
+      no log changes date: only a move someone makes moves what they did (review of report e3bbf859). */
+  async function save(changes: Change[], offer?: { text: string; id?: string }, byHand = true) {
     // What is done is logged on its planned day, so it follows the card; a later day can't be done yet (owner, report e3bbf859).
     const now = dayOf(new Date());
     const redate = changes.flatMap((c) => {
       const i = week!.items.find((x) => x.id === c.id)!, date = dateOfDay(week!.started, c.day);
-      return date && (i.day ?? null) !== c.day ? [{ c, date }] : [];
+      return byHand && date && (i.day ?? null) !== c.day ? [{ c, date }] : [];
     });
     const tooSoon = redate.find((r) => week!.logs[r.c.id]?.done && r.date > now);
     clearTimeout(refusedTimer);
@@ -178,7 +179,7 @@
       open: [0, 1, 2, 3, 4, 5, 6].filter((k) => k >= from),
       current: Object.fromEntries(w.items.map((i) => [i.id, i.day ? place(i.day) : null])),
     });
-    void save(w.items.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })), { text: 'Week planned' });
+    void save(w.items.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })), { text: 'Week planned' }, false);
   }
 
   // ------------------------------------------------------------ dragging a card by its grip, to a day or a place in one
