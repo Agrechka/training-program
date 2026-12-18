@@ -73,6 +73,6 @@ About 1 in 4 passed in bulk, against about 1 in 2 in the small tests: reading 10
 ## Adding more lines later
 
 1. Start a session in the project folder so the three agents load.
-2. Give the writers the current `app/src/lib/quotes.json` so they don't repeat it; run steps 2 to 4 of the method on the new lines only.
+2. Give the writers the current `app/src/lib/quotes.json` and the lines the owner removed (`data/removed-by-owner.json`, written by `/deletequote`) so they don't repeat them; run steps 2 to 4 of the method on the new lines only.
 3. Show the owner 20 random lines before anything goes in. Append the kept lines to `quotes.json`; `app/test/quote.test.ts` checks they are unique and at most 160 characters.
 4. Adding lines changes which line shows on which day.
