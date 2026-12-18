@@ -19,6 +19,7 @@
   let comments = $state<Record<string, Comment[]>>({});
   let myId = $state('');
   let loaded = $state(false);
+  let wholeGoal = $state(false);
   let error = $state('');
 
   onMount(async () => {
@@ -179,11 +180,11 @@
   <button class="primary wide" onclick={() => (location.hash = '/program')}>Create a training program</button>
 {:else}
   <section>
-    <div class="spread">
-      <span><button class="program" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}>{week.program.cycle.name}</button> · {#if deload}End of your {THEME_LABEL[week.program.theme].toLowerCase()} block{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span>
+    <div class="spread" class:open={wholeGoal}>
+      <span class="top"><button class="program" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}>{week.program.cycle.name}</button>{#if week.program.cycle.goal?.trim()}<span class="dot">·</span><button class="goal" class:whole={wholeGoal} aria-expanded={wholeGoal} aria-label={`Goal: ${week.program.cycle.goal}`} onclick={() => (wholeGoal = !wholeGoal)}>{week.program.cycle.goal}</button>{/if}</span>
       {#if !deload}<button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>{/if}
     </div>
-    <div class="title"><h1>{deload ? 'Deload week' : THEME_LABEL[week.program.theme]}</h1>{#if !deload}<BlockGuide theme={week.program.theme} />{/if}</div>
+    <div class="title"><h1>{deload ? 'Deload week' : THEME_LABEL[week.program.theme]}</h1>{#if !deload}<BlockGuide theme={week.program.theme} />{/if}<span class="when">{#if deload}End of your {THEME_LABEL[week.program.theme].toLowerCase()} block{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span></div>
     {#if deload}<p class="about">{DELOAD_TEXT}</p>{/if}
     {#if week.items.length}
       <p class="label">Trained this week</p>
@@ -269,7 +270,14 @@
   section .spread { font-size: 14px; color: #c9cbd3; }
   section .icon { color: #fff; margin-right: -10px; }
   section .about { font-size: 14px; margin: 4px 0 10px; }
-  .program { all: unset; cursor: pointer; }
+  .program { all: unset; cursor: pointer; flex: none; }
+  .top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .goal { all: unset; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .goal.whole { white-space: normal; }
+  .spread.open { align-items: flex-start; }
+  .spread.open .icon { margin-top: -10px; }
+  .goal:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+  .title .when { margin-left: auto; font-size: 14px; color: #c9cbd3; white-space: nowrap; padding-left: 10px; }
   .program:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
   .label { margin: 14px 0 0; font-size: 12.5px; color: #c9cbd3; }
   .trained { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }

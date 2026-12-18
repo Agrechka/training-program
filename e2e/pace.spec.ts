@@ -13,8 +13,25 @@ test('the home page says how much I trained this week, and whether I keep up', a
   const fill = (n: number) => card.locator('.seg i').nth(n).evaluate((e) => parseFloat((e as HTMLElement).style.width));
 
   await on('2026-12-14');
-  await expect(card.getByText('Winter · Week 1 of 5')).toBeVisible();
-  await expect(card).not.toContainText('Goal:'); // one tap away
+  await expect(card.locator('.top')).toHaveText('Winter·Send my 7C project'); // the program and its goal on top
+  await expect(card.locator('.when')).toHaveText('Week 1 of 5');
+  // A long goal is cut short with "…"; a tap shows it whole, another cuts it again.
+  const goal = card.getByRole('button', { name: /^Goal:/ });
+  const long = 'Send my 7C project in Fontainebleau before the spring, and climb 8a on rope by the end of the summer';
+  sql(`update public.cycles set goal = '${long}' where name = 'Winter' and user_id = (select id from auth.users where email = '${email}')`);
+  await page.reload();
+  await expect(goal).toHaveText(long);
+  expect(await goal.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  const short = (await goal.boundingBox())!.height;
+  await card.screenshot({ path: 'test-results/goal-short.png' });
+  await goal.click();
+  await expect(goal).toHaveAttribute('aria-expanded', 'true');
+  expect((await goal.boundingBox())!.height).toBeGreaterThan(short * 1.5);
+  await card.screenshot({ path: 'test-results/goal-whole.png' });
+  await goal.click();
+  expect((await goal.boundingBox())!.height).toBe(short);
+  sql(`update public.cycles set goal = 'Send my 7C project' where name = 'Winter' and user_id = (select id from auth.users where email = '${email}')`);
+  await page.reload();
   await expect(card.getByText('Trained this week')).toBeVisible();
   await expect(card.locator('.big')).toHaveText('0 min of 2 h 30');
   await expect(card.locator('.status')).toHaveText('On schedule');
