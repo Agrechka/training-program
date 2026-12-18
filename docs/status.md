@@ -50,7 +50,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Built recently
 
-- 🟡 The RPE to aim for comes from the block, in hangs and weighted pull-ups (2026-12-19, owner, `decisions/2026-12-19-aim-per-block-and-missed-sets.md`, built, not live, no migration): "Aim: RPE 9–10" in Strength, where RPE 8–9 adds 1 kg and 10 holds. Some sets missed: next week takes the heaviest weight that worked; all missed: 2 kg below the lightest used (Strength).
+- ✅ The RPE to aim for comes from the block, in hangs and weighted pull-ups (2026-12-19, owner, `decisions/2026-12-19-aim-per-block-and-missed-sets.md`, live 2026-12-19, no migration): "Aim: RPE 9–10" in Strength, where RPE 8–9 adds 1 kg and 10 holds. Some sets missed: next week takes the heaviest weight that worked; all missed: 2 kg below the lightest used (Strength).
 - ✅ Left and right (2026-12-18, owner, `decisions/2026-12-18-left-and-right.md`, migration `20261218190000_each_side.sql`, live 2026-12-18): "Different for each side" where numbers are planned or logged, for own exercises with sets and the recommended ones that can be done on one side; "Each side" on an exercise that always is, on by itself for 19 recommended ones. The time counts both sides' work and the rest once.
 - ✅ The same exercise up to 35 times a week, so up to 5 times on a day (2026-12-18, was 7): "Times a week" in the block editor, the check on `exercises.sessions_per_week` (migration `20261218140000_times_a_week.sql`), `LIMITS.maxTimesAWeek`. Auto-plan spreads them (10 a week: 1 or 2 a day). `decisions/2026-12-18-same-exercise-several-times-a-day.md`.
 

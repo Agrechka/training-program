@@ -1,6 +1,6 @@
 ---
 date: 2026-12-19T00:40
-status: proposed
+status: accepted
 superseded_by:
 affects: [coach-core/src/aim.ts, coach-core/src/limits.ts, coach-core/src/suggest.ts, coach-core/src/catalog.ts, coach-core/src/guide.ts, app/src/screens/Aim.svelte]
 ---
