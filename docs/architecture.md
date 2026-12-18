@@ -91,7 +91,7 @@ The app keeps on the phone: the waiting logs (IndexedDB), the last copy of the w
 4. **A live migration is never edited**: add a new one. Live data is backed up first when an update removes or rewrites anything.
 5. **Updates keep working with the old app** for the few minutes between the database push and the new app going live, when possible.
 6. **No secret in the repository or the app.** Server-only keys live in Supabase secrets, entered by the owner.
-7. **Every block ends with the same deload week**; `programs.weeks` counts training weeks only.
+7. **Every block ends with a deload week that starts the same** (`deload.ts`); it can be changed in that week, like any week (owner, 2026-12-18). `programs.weeks` counts training weeks only.
 8. **Blocks can repeat a phase or go forward, never back.** The same exercise = same `movement_key` + `type` + `grip`. The type is a hidden label, set once (`typeFor`). What an exercise tracks is `exercise_library.tracks` (null: worked out by `tracksOf`), read through `tracksFor` in `coach-core/src/tracks.ts`. Changing it never rewrites a log. Sets that differ are a list on the same row, checked by `valid_sets()` (`decisions/2026-12-17-track-numbers-instead-of-type.md`).
 9. **Negative weight is never suggested**, unless the person's own weight is already below 0: if a hang is too hard, the hold gets bigger. People can enter it themselves (a pulley).
 10. **Logs can be sent twice safely** (`logs.week_item_id` is unique).

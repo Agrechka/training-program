@@ -29,6 +29,8 @@
   // New block
   let cycle = $state<Cycle | null>(null);
   let theme = $state<Theme>('general');
+  // The deload week can be changed too (the owner's choice, 2026-12-18); swaps then come from light exercises.
+  const deloadWeek = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
   let weeks = $state(4);
   let startDate = $state(dayOf(new Date()));
   let exercises = $state<NewExercise[]>([]);
@@ -52,7 +54,6 @@
   onMount(async () => {
     try {
       week = await loadWeek();
-      if (week && isDeload(week.weekNo, week.program.weeks)) return void (location.hash = '/'); // always the same
       if (week) {
         library = await myExercises();
         exercises = week.exercises.map((e) => ({
@@ -177,7 +178,7 @@
     const mine = library.filter((l) => !isRecommended(l));
     const ownOf = (e: NewExercise) => mine.find((m) => isSame(m, { ...e, grip: e.grip ?? null }));
     const current = catalogOf(ex)?.id ?? ownOf(ex);
-    return current ? swapFor(week?.program.theme ?? theme, current, exercises.flatMap((e) => catalogOf(e)?.id ?? ownOf(e)?.id ?? []), mine) : null;
+    return current ? swapFor(deloadWeek ? 'general' : week?.program.theme ?? theme, current, exercises.flatMap((e) => catalogOf(e)?.id ?? ownOf(e)?.id ?? []), mine) : null;
   }
   /** Another exercise of the same kind, in the same place and as often. */
   const swap = (ex: NewExercise) => attempt(async () => {
@@ -385,12 +386,12 @@
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if week}
-  <h1>Edit week {week.weekNo}</h1>
-  <p class="muted">From this week on. Past weeks don’t change.</p>
+  <h1>{deloadWeek ? 'Edit deload week' : `Edit week ${week.weekNo}`}</h1>
+  <p class="muted">{deloadWeek ? 'Only this week: keep it light. Past weeks don’t change.' : 'From this week on. Past weeks don’t change.'}</p>
   <h2>Exercises <span class="time">{blockWeekTotal(exercises)}</span></h2>
   {@render list()}
   <Danger actions={[
-    { label: 'End block', ask: 'End the training of this block now? Your logs stay, and your deload week starts.', run: () => startDeload(week!.program.id) },
+    ...deloadWeek ? [] : [{ label: 'End block', ask: 'End the training of this block now? Your logs stay, and your deload week starts.', run: () => startDeload(week!.program.id) }],
     { label: 'Delete block', ask: 'Delete this block with everything you logged in it, and its comments?', run: () => deleteBlock(week!.program.id) },
   ]} />
   <div class="bottom"><div><button class="primary" disabled={busy} onclick={saveWeek}>Save this week</button></div></div>

@@ -141,15 +141,24 @@ test('every block ends with the same deload week', async ({ page }) => {
   await expect(page.getByText('7 exercises left', { exact: true })).toBeVisible();
   await expect(page.locator('section').first().getByText('of 3 h 45')).toBeVisible();
   await page.locator('section').first().screenshot({ path: 'test-results/d-week.png' });
-  // It can be planned and logged, but not changed.
-  await expect(page.getByRole('button', { name: 'Edit week' })).toHaveCount(0);
-  await page.goto('/#/editor');
-  await expect(page.getByText('7 exercises left', { exact: true })).toBeVisible();
+  // It starts the same for everyone, and can be changed: this week only, without "End block".
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit deload week' })).toBeVisible();
+  await expect(page.getByText('Only this week: keep it light.')).toBeVisible();
+  await page.getByRole('button', { name: /^Remove Easy run/ }).click();
+  await page.locator('[data-ex]', { hasText: 'Easy run' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'End block' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete block' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/d-edit.png', fullPage: true });
+  await page.getByRole('button', { name: 'Save this week' }).click();
+  await expect(page.getByText('5 exercises left', { exact: true })).toBeVisible(); // 2 easy runs fewer
+  await expect(page.getByText('Easy run')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible();
   const fun = page.locator('.card', { hasText: 'No pressure climbing' }).first();
   await fun.locator('button.body').click();
   await expect(fun.getByText(/Just have fun/)).toBeVisible();
   await fun.getByRole('button', { name: 'RPE 3', exact: true }).click();
-  await expect(page.getByText('6 exercises left', { exact: true })).toBeVisible();
+  await expect(page.getByText('4 exercises left', { exact: true })).toBeVisible();
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   await finishDeload(page);
 

@@ -1,5 +1,5 @@
-// Every block ends with the same light week, to recover before the next one. Not configurable:
-// the owner's decision. programs.weeks counts training weeks; the deload is the week after them.
+// Every block ends with the same light week, to recover before the next one. Its start isn't
+// configurable (the owner's decision); in that week, Edit week can change it (2026-12-18). programs.weeks counts training weeks; the deload is the week after them.
 
 import { catalogById } from './catalog.ts';
 import type { ProtocolExercise } from './protocol.ts';

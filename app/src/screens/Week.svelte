@@ -204,7 +204,7 @@
   <section>
     <div class="spread" class:open={wholeGoal}>
       <span class="top"><button class="program" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}>{week.program.cycle.name}</button>{#if week.program.cycle.goal?.trim()}<span class="dot">·</span><button class="goal" class:whole={wholeGoal} aria-expanded={wholeGoal} aria-label={`Goal: ${week.program.cycle.goal}`} onclick={() => (wholeGoal = !wholeGoal)}>{week.program.cycle.goal}</button>{/if}</span>
-      {#if !deload}<button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>{/if}
+      <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>
     </div>
     <div class="title"><h1>{deload ? 'Deload' : THEME_LABEL[week.program.theme]}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">{#if deload}After {THEME_LABEL[week.program.theme].toLowerCase()}{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span></div>
     {#if week.items.length}
