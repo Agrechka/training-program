@@ -168,18 +168,23 @@
     const w = week!;
     // What is logged (done or skipped) stays on its day; the rest goes from today to the week's end.
     const loggedDay = (i: Item) => i.day ?? (new Date(w.logs[i.id].logged_at).getDay() + 6) % 7 + 1;
+    // Logged outside the week's 7 days (late, or before the week by the old app), not planned: no day of the plan has
+    // its date, so it stays "Not planned" and the plan never disagrees with the LogBook (owner, 2026-12-18).
+    const last = w.started ? dayOf(new Date(new Date(`${w.started}T12:00`).getTime() + 6 * 86_400_000)) : undefined;
+    const outside = (i: Item) => !i.day && !!w.logs[i.id] && !!w.started && (dayOf(w.logs[i.id].logged_at) < w.started || dayOf(w.logs[i.id].logged_at) > last!);
+    const placed = w.items.filter((i) => !outside(i));
     const from = pace && pace.day <= 7 ? pace.day - 1 : 0;
     const plan = autoplan({
       theme: deload ? 'deload' : w.program.theme,
-      items: w.items.map((i) => {
+      items: placed.map((i) => {
         const ex = nameOf(i.exercise_id)!;
         return { id: i.id, exercise_id: i.exercise_id, minutes: itemMinutes(w, i), role: roleOf({ ...ex, focus: ex.library?.focus }),
           rank: rank(i.exercise_id) * 10 + i.session_no, fixed: w.logs[i.id] ? place(loggedDay(i)) : undefined };
       }),
       open: [0, 1, 2, 3, 4, 5, 6].filter((k) => k >= from),
-      current: Object.fromEntries(w.items.map((i) => [i.id, i.day ? place(i.day) : null])),
+      current: Object.fromEntries(placed.map((i) => [i.id, i.day ? place(i.day) : null])),
     });
-    void save(w.items.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })), { text: 'Week planned' }, false);
+    void save(placed.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })), { text: 'Week planned' }, false);
   }
 
   // ------------------------------------------------------------ dragging a card by its grip, to a day or a place in one
