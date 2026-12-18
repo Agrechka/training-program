@@ -79,6 +79,11 @@ for (const [n, vis, asks] of [['Lena Demo', 'private', true], ['Marco Demo', 'pu
 cycle('Spring trip', 'Climb my first 8a', 'sport', at('2026-11-30'));
 const fp = block('power', at('2026-11-30'), 4, 2, 'sport', false, 6);
 send(fp, at('2026-12-12'), 'route', 'Friend Route', '7c+', 'redpoint', 'So happy with this one');
+// Their week is planned, all but the last exercise, so their page shows the days as their home page does.
+sql(`with items as (select wi.id, row_number() over (order by e.sort_order, wi.session_no) k, count(*) over () n from public.week_items wi
+    join public.exercises e on e.id = wi.exercise_id where wi.program_id = '${fp}' and wi.week_no = (select max(week_no) from public.week_items where program_id = '${fp}'))
+  update public.week_items wi set day = case when k < n then (array[1,1,2,4,4,6,6,7,3,5,5,7])[((k - 1) % 12) + 1] end, day_order = case when k < n then k end
+    from items where wi.id = items.id`);
 // New comments, for the red dot on Friends.
 sql(`${as} insert into public.comments (achievement_id, body) select id, 'Congrats, you earned this one! 🔥' from public.achievements where user_id = '${mineId}' and name = 'Demo Boulder'`);
 sql(`${as} insert into public.comments (week_item_id, body) select w.id, 'So strong! What edge is this?' from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = '${st}' and w.week_no = 4 and e.type = 'HANG' limit 1`);
