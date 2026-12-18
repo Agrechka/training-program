@@ -12,6 +12,7 @@
   import Comments from './Comments.svelte';
   import Danger from './Danger.svelte';
   import FriendButtons from './FriendButtons.svelte';
+  import Icon from './Icon.svelte';
   import Avatar from './Avatar.svelte';
   import Mantra from './Mantra.svelte';
   import { loadPictures } from '../lib/pictures.svelte.ts';
@@ -78,7 +79,12 @@
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
 {#if who}
-  <div class="spread"><div class="head"><Avatar {id} size={64} zoom name={who.name} /><div class="who"><h1>{who.name}</h1><Mantra {id} lines={3} /></div></div><FriendButtons person={who} onchange={load} /></div>
+  <!-- The relation sits under the name, so the mantra has the whole width; buttons (add, accept…) get their own row. -->
+  <div class="head"><Avatar {id} size={64} zoom name={who.name} />
+    <div class="who"><h1>{who.name}</h1>
+      {#if who.relation === 'friend'}<span class="tag"><Icon name="check" size={13} />Friend</span>{/if}
+      <Mantra {id} lines={3} /></div></div>
+  {#if who.relation !== 'friend' && who.relation !== 'me'}<div class="actions"><FriendButtons person={who} onchange={load} /></div>{/if}
 {/if}
 {#if hidden}
   <p class="muted">{!who ? 'This profile isn’t available.' : who.relation === 'blocked' ? 'You blocked this person. You don’t see each other’s profiles, activity or comments.'
@@ -127,7 +133,9 @@
 {#if error}<p class="error">{error}</p>{/if}
 
 <style>
-  .head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .tag { display: inline-flex; align-items: center; gap: 3px; margin: 3px 0 4px; padding: 2px 8px 2px 6px; border-radius: 10px; background: var(--field); font-size: 12px; font-weight: 500; color: var(--muted); }
+  .actions { margin-top: 10px; }
   .head h1 { margin: 0; overflow-wrap: anywhere; }
   .who { min-width: 0; }
   .day h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 17px; }

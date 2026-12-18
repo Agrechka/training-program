@@ -264,5 +264,12 @@ test('a friend sees my week as I do: not planned, then the days, in my order', a
   await expect(friend.getByText('Rest', { exact: true }).first()).toBeVisible();
   await expect(friend.locator('.card', { hasText: 'Max hangs' }).first()).toContainText(/1\/2/);
   await friend.screenshot({ path: 'test-results/friend-week.png', fullPage: true });
+  // "Friend" sits under the name; the mantra has the whole width beside the picture.
+  const tag = friend.locator('.who .tag');
+  await expect(tag).toHaveText('Friend');
+  const name = (await friend.locator('.who h1').boundingBox())!, t = (await tag.boundingBox())!, mantra = (await friend.locator('.who .line').boundingBox())!;
+  expect(t.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+  expect(mantra.y).toBeGreaterThanOrEqual(t.y + t.height - 1);
+  await friend.locator('.head').screenshot({ path: 'test-results/friend-head.png' });
   await other.close();
 });
