@@ -64,6 +64,9 @@ export const LIMITS = {
   aiCeiling: { kg: 1, sets: 1, reps: 1 },
   /** RPE bands. */
   rpe: { easyMax: 6, moderateMax: 8, hardMax: 9 },
+  /** Auto-plan (autoplan.ts), from the blocks' planning tips in guide.ts: the fewest days from one to the next
+      (2 = a day between them). */
+  plan: { hardDays: 2, hangs: 3, pumpy: 3, projects: 2 },
 } as const;
 
 /** Plain-text limits block for the AI prompt; overrides any number in the principles (D4). */

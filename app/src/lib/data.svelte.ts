@@ -30,6 +30,8 @@ export interface Item {
   target: Values; reason: string | null;
   /** Planned day, 1 = Monday. */
   day?: number | null;
+  /** Place in that day, 0 first. Null: the usual order. */
+  day_order?: number | null;
 }
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export interface Log {
@@ -103,7 +105,7 @@ function toItem(r: Record<string, unknown>): Item {
   return {
     id: r.id as string, exercise_id: r.exercise_id as string, week_no: r.week_no as number,
     session_no: r.session_no as number, type: r.type as ExType, target: readValues(r, 'target_'),
-    reason: (r.reason as string) ?? null, day: (r.day as number) ?? null,
+    reason: (r.reason as string) ?? null, day: (r.day as number) ?? null, day_order: (r.day_order as number) ?? null,
   };
 }
 function toLog(r: Record<string, unknown>): Log {
@@ -225,11 +227,12 @@ export async function clearLog(week: Week, weekItemId: string) {
 }
 
 let planning: Promise<unknown> = Promise.resolve();
-/** Plans a session for a day (null: no day). Saved in order, so the last move wins. */
-export function planDay(week: Week, itemId: string, day: number | null): Promise<void> {
+/** Plans sessions: their day (null: none) and place in it. Saved in order, so the last move wins. */
+export function savePlan(week: Week, changes: { id: string; day: number | null; day_order: number | null }[]): Promise<void> {
   const save = planning.then(async () => {
-    const { error } = await supabase.from('week_items').update({ day }).eq('id', itemId);
-    if (error) throw error;
+    const results = await Promise.all(changes.map((c) => supabase.from('week_items').update({ day: c.day, day_order: c.day_order }).eq('id', c.id)));
+    const failed = results.find((r) => r.error);
+    if (failed) throw failed.error;
     localStorage.setItem(CACHE_KEY, JSON.stringify(week));
   });
   planning = save.catch(() => {});
@@ -424,7 +427,7 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
     Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => ({
       exercise_id: e.id, program_id: week.program.id, type: e.type, week_no: week.weekNo, session_no: from + i,
       ...writeValues(e.target, 'target_'), reason: 'added by you',
-      day: week.items.find((x) => x.exercise_id === (e.replaces ?? e.id) && x.session_no === from + i)?.day ?? null,
+      ...(({ day = null, day_order = null }: Partial<Item>) => ({ day, day_order }))(week.items.find((x) => x.exercise_id === (e.replaces ?? e.id) && x.session_no === from + i) ?? {}),
     }));
 
   // Removed or swapped away, then back again: the same exercise, not a second one.

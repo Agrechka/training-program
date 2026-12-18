@@ -4,6 +4,7 @@
   import { saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
+  import { firstWeekday } from '../lib/pace.ts';
   import { effort, formatShort, performed, reasonText, restText } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -16,8 +17,9 @@
   import type { Comment } from '../lib/social.ts';
 
   // comments and myId are missing while offline.
-  let { week, item, exercise, lastNote, myId, comments = $bindable() }: {
-    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[];
+  // ondrag: the grip on the right was pressed, to move the card (Week.svelte).
+  let { week, item, exercise, lastNote, myId, comments = $bindable(), ondrag }: {
+    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[]; ondrag?: (e: PointerEvent) => void;
   } = $props();
 
   const log = $derived(week.logs[item.id]);
@@ -138,7 +140,7 @@
   const rest = $derived(isRecommended(exercise) ? '' : restText(item.target)); // theirs is in the description
   const sub = $derived([
     formatShort(item.type, log?.done ? performed(item.target, log.actual) : item.target),
-    exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items)}/${exercise.sessions_per_week}` : '',
+    exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items, firstWeekday(week.started))}/${exercise.sessions_per_week}` : '',
   ].filter(Boolean).join(' · '));
 </script>
 
@@ -157,6 +159,7 @@
     {:else if adaptive && !open}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
   {#if !log && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
+  {#if ondrag}<span class="grip" title="Drag to move" aria-hidden="true" onpointerdown={ondrag}><Icon name="grip-vertical" size={20} /></span>{/if}
   </div>
   {#if needsRpe && !(log && !log.done)}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises require an RPE</p>{/if}
 
@@ -223,6 +226,8 @@
   .text strong { font-weight: 500; }
   .rpe { background: var(--green); border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 500; white-space: nowrap; }
   .top { display: flex; align-items: center; }
+  /* Pressed and moved, it drags the card; a finger anywhere else scrolls. */
+  .grip { flex: none; align-self: stretch; display: grid; place-items: center; width: 30px; margin: -10px -10px -10px 2px; color: #b3b5bd; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* The circle as a button: 44 px to tap, the same 22 px circle to see. */
   .tick { all: unset; flex: none; width: 44px; height: 44px; margin: -11px -7px -11px 0; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
   .tick::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; box-sizing: border-box; }

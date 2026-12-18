@@ -16,114 +16,136 @@ async function swipe(page: Page, from: Locator, to: Locator) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('plan the week on My week, by dragging or tapping; export it to Excel', async ({ page }) => {
+test('auto-plan the week from the block\'s tips, drag to change it; export it to Excel', async ({ page }) => {
   const email = `plan+${Date.now()}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.setFixedTime(new Date('2026-12-14T10:00')); // a Monday
   await signUpWithBlock(page, email, 'Goal');
+  const P = `(select p.id from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}')`;
+  sql(`update public.programs set start_date = '2026-12-14' where id = ${P}`);
+  await page.reload();
   const day = (name: string) => page.getByRole('group', { name, exact: true });
-  await expect(page.locator('section').first().getByText('of 2 h 30')).toBeVisible(); // time and count, done of the week
+  const plan = () => sql(`select string_agg(e.name || ' ' || w.day || '.' || w.day_order, ', ' order by w.day, w.day_order) from public.week_items w
+    join public.exercises e on e.id = w.exercise_id where w.program_id = ${P} and w.week_no = (select max(week_no) from public.week_items where program_id = ${P})`);
+  const rows = () => sql(`select e.name || '|' || coalesce(w.day::text, '') || '|' || coalesce(w.day_order::text, '') from public.week_items w
+    join public.exercises e on e.id = w.exercise_id where w.program_id = ${P} and w.week_no = 1`).split('\n').map((r) => r.split('|'));
+  await expect(page.locator('section').first().getByText('of 2 h 30')).toBeVisible();
   await page.screenshot({ path: 'test-results/t-home.png' });
-  // Climbing, then what the block is for, then mobility and cardio.
+  // Not planned yet: one list, climbing first, then what the block is for, then mobility and cardio.
   const order = await page.locator('.card strong').allInnerTexts();
   expect([...new Set(order)]).toEqual(['Bouldering', 'Rope climbing', 'Max hangs', 'Weighted pull-ups', 'Stretching', 'Running']);
-  await page.getByRole('button', { name: 'Plan your week' }).click();
-  const tray = day('Not planned');
-  await expect(tray.locator('.item')).toHaveCount(11);
-  // 2 max hangs of 5×(10 s + 3 min), pull-ups, 2×30 min running, 3×15 min stretching, and 2 climbing exercises we can't estimate.
-  await expect(page.getByText('Total: 11 exercises · about 2 h 30')).toBeVisible();
-  await expect(page.getByText('2 exercises without a known time count as 1 min.')).toBeVisible();
-  await page.screenshot({ path: 'test-results/plan-start.png' });
+  await expect(page.getByRole('button', { name: 'Plan your week' })).toHaveCount(0); // no separate screen
 
-  // A finger on the icon drags to the bar; a finger on the name scrolls the page.
-  const hang = tray.getByRole('button', { name: 'Max hangs 1/2' });
-  await hang.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-  await swipe(page, hang.locator('.grab').first(), page.getByRole('button', { name: 'Move to Monday' }));
-  await expect(day('Monday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
-  await expect(tray.locator('.item')).toHaveCount(10);
-  const before = await page.evaluate(() => scrollY);
-  await swipe(page, tray.getByRole('button', { name: 'Rope climbing' }).locator('.text'), page.getByRole('button', { name: 'Done', exact: true }));
-  await expect(tray.locator('.item')).toHaveCount(10);
-  expect(await page.evaluate(() => scrollY)).not.toBe(before);
+  // One tap plans every day, Monday to Sunday, following the strength block's tips.
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect.poll(() => rows().every(([, d, o]) => d && o)).toBe(true);
+  const groups = () => page.locator('main [role=group] > h2').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0]));
+  await expect.poll(groups).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  const check = () => {
+    const r = rows();
+    const climbing = r.filter(([n]) => n === 'Bouldering' || n === 'Rope climbing').map(([, d]) => Number(d)).sort();
+    for (let k = 1; k < climbing.length; k++) expect(climbing[k] - climbing[k - 1]).toBeGreaterThanOrEqual(2); // a day between hard days
+    const hangs = r.filter(([n]) => n === 'Max hangs');
+    expect(Math.abs(Number(hangs[0][1]) - Number(hangs[1][1]))).toBeGreaterThanOrEqual(3); // two days between hang sessions
+    for (const [, d, o] of hangs) { // right before climbing, the same day
+      const climb = r.find(([n, dd]) => (n === 'Bouldering' || n === 'Rope climbing') && dd === d);
+      expect(climb).toBeTruthy();
+      expect(Number(o)).toBeLessThan(Number(climb![2]));
+    }
+  };
+  check();
+  await expect(page.getByText('Rest', { exact: true }).first()).toBeVisible(); // at least one rest day
+  await page.screenshot({ path: 'test-results/plan-auto.png', fullPage: true });
 
-  // Mouse into the list, then tap + tap.
-  await day('Monday').scrollIntoViewIfNeeded();
-  const last = tray.getByRole('button', { name: 'Stretching 3/3' });
-  // The page still glides from the swipe above: wait until it stands still.
-  await page.evaluate(async () => { for (let y = NaN, same = 0; same < 10;) { await new Promise(requestAnimationFrame); same = scrollY === y ? same + 1 : 0; y = scrollY; } });
-  await last.evaluate((e) => { e.scrollIntoView({ block: 'start' }); scrollBy(0, -90); });
-  const a = await center(last), b = await center(day('Monday'));
+  // Each tap, another week.
+  const first = plan();
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect.poll(plan).not.toBe(first);
+  check();
+
+  // Drag by the grip: Running to another day, at its end.
+  const running = page.locator('[data-item]', { hasText: 'Running' }).first();
+  const id = (await running.getAttribute('data-item'))!;
+  const from = await running.evaluate((e) => e.closest<HTMLElement>('[data-day]')!.getAttribute('aria-label'));
+  const to = from === 'Thursday' ? 'Friday' : 'Thursday';
+  await running.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const grip = running.locator('.grip');
+  const a = await center(grip);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps: 8 });
+  const target = day(to).locator('h2');
+  await target.evaluate((e) => e.scrollIntoView({ block: 'center' })); // the page may scroll while dragging
+  const b = await center(target);
+  await page.mouse.move(b.x, b.y + 4, { steps: 10 });
+  await page.screenshot({ path: 'test-results/plan-drag.png' });
   await page.mouse.up();
-  await expect(day('Monday').locator('.item')).toHaveCount(2);
-  // It was made as the third, but Monday's is the first of the week now, and the others follow.
-  await expect(day('Monday').getByRole('button', { name: 'Stretching 1/3' })).toBeVisible();
-  await expect(tray.getByRole('button', { name: /^Stretching/ })).toHaveCount(2);
-  for (const n of ['2/3', '3/3']) await expect(tray.getByRole('button', { name: `Stretching ${n}` })).toBeVisible();
-  await page.screenshot({ path: 'test-results/plan-number.png' });
-  await tray.getByRole('button', { name: 'Weighted pull-ups' }).click();
-  await page.getByRole('button', { name: 'Move to Thursday' }).click();
-  await expect(day('Thursday').locator('.item')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Move to Monday' })).toHaveText(/2\s*30m/); // hangs 16 + stretching 15
-  // And back off the plan.
-  await day('Monday').getByRole('button', { name: 'Stretching 1/3' }).click();
-  await page.getByRole('button', { name: 'Remove from the plan' }).click();
-  await expect(day('Monday').locator('.item')).toHaveCount(1);
-  await page.screenshot({ path: 'test-results/plan.png' });
+  await expect(day(to).locator('[data-item]').last()).toHaveAttribute('data-item', id);
 
-  await expect.poll(() => sql(`select string_agg(e.name || ' ' || w.day, ', ' order by w.day) from public.week_items w join public.exercises e on e.id = w.exercise_id
-    join public.programs p on p.id = w.program_id join auth.users u on u.id = p.user_id where u.email = '${email}' and w.day is not null`)).toBe('Max hangs 1, Weighted pull-ups 4');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-
-  // The second max hangs moved before the first: My week numbers them by day too.
-  await page.getByRole('button', { name: 'Change the plan' }).click();
-  await tray.getByRole('button', { name: 'Max hangs 2/2' }).click();
-  await page.getByRole('button', { name: 'Move to Thursday' }).click();
-  await day('Monday').getByRole('button', { name: 'Max hangs 1/2' }).click();
-  await page.getByRole('button', { name: 'Move to Saturday' }).click();
-  await expect(day('Thursday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
-  await expect(day('Saturday').getByRole('button', { name: 'Max hangs 2/2' })).toBeVisible();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(day('Thursday').locator('.card', { hasText: 'Max hangs' })).toContainText('1/2');
-  await expect(day('Saturday').locator('.card', { hasText: 'Max hangs' })).toContainText('2/2');
-  await page.screenshot({ path: 'test-results/plan-renumbered.png', fullPage: true });
-  await page.getByRole('button', { name: 'Change the plan' }).click();
-  await day('Thursday').getByRole('button', { name: 'Max hangs 1/2' }).click();
-  await page.getByRole('button', { name: 'Remove from the plan' }).click();
-  await day('Saturday').getByRole('button', { name: 'Max hangs 1/2' }).click();
-  await page.getByRole('button', { name: 'Move to Monday' }).click();
-  await expect(day('Monday').getByRole('button', { name: 'Max hangs 1/2' })).toBeVisible();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-
-  // The exercises to check off are now arranged by day, the rest last.
-  const groups = () => page.locator('main [role=group] > h2').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0]));
+  // And within a day: the last card of a day to the top of it.
+  const busy = day(to);
+  const cards = busy.locator('[data-item]');
+  const names = async () => (await cards.locator('strong').allInnerTexts());
+  const before = await names();
+  expect(before.length).toBeGreaterThan(1);
+  await busy.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const g = await center(cards.last().locator('.grip'));
+  const top = (await cards.first().boundingBox())!;
+  await page.mouse.move(g.x, g.y);
+  await page.mouse.down();
+  await page.mouse.move(g.x, top.y + 6, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(names).toEqual([before.at(-1), ...before.slice(0, -1)]);
   await page.reload();
-  await expect.poll(groups).toEqual(['Monday', 'Thursday', 'Any day']);
-  await expect(day('Thursday').locator('.card')).toHaveCount(1);
-  await expect(day('Any day').locator('.card')).toHaveCount(9);
-  await expect(day('Monday').getByRole('heading')).toContainText('15 min');
-  await expect(day('Thursday').getByRole('heading')).toContainText('10 min');
-  await expect(page.locator('section').first().getByText('of 2 h 30')).toBeVisible(); // still there once planned
-  await day('Monday').locator('.card button.body').click();
-  await page.getByRole('button', { name: 'RPE 7', exact: true }).click();
-  await expect(day('Monday').getByText('RPE 7')).toBeVisible();
+  await expect.poll(names).toEqual([before.at(-1), ...before.slice(0, -1)]); // saved
+
+  // A finger on the grip drags; on the card, it scrolls the page.
+  const scroll = await page.evaluate(() => scrollY);
+  await swipe(page, cards.first().locator('strong'), page.locator('section').first());
+  expect(await page.evaluate(() => scrollY)).not.toBe(scroll);
+  await expect.poll(names).toEqual([before.at(-1), ...before.slice(0, -1)]);
+
+  // Done on Monday; on Wednesday, auto-plan leaves it there and fills only the days left.
+  sql(`update public.week_items set day = 1, day_order = 0 where id = (select w.id from public.week_items w join public.exercises e on e.id = w.exercise_id
+    where w.program_id = ${P} and e.name = 'Weighted pull-ups')`);
+  await page.reload();
+  const monday = day('Monday').locator('[data-item]', { hasText: 'Weighted pull-ups' });
+  const done = 'Weighted pull-ups';
+  await monday.locator('button.body').click();
+  await monday.getByRole('button', { name: 'RPE 7', exact: true }).click();
+  await expect(monday.locator('.rpe')).toHaveText('RPE 7');
+  await expect.poll(() => sql(`select count(*) from public.logs l join public.week_items w on w.id = l.week_item_id where w.program_id = ${P}`), { timeout: 10000 }).toBe('1');
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00'));
+  await page.reload();
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect.poll(() => rows().filter(([, d]) => d === '1' || d === '2').map(([n]) => n)).toEqual([done]);
+  await expect(day('Wednesday').getByText('Today')).toBeVisible();
   await page.screenshot({ path: 'test-results/week-days.png', fullPage: true });
 
   // What the block is for.
   await page.getByRole('button', { name: 'About the strength block' }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Plan your week' })).toBeVisible();
-  await page.screenshot({ path: 'test-results/guide.png' });
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Next week starts from the same plan.
+  // Next week starts from the same plan, days and places.
+  const last = plan();
   await page.getByRole('button', { name: 'Finish week' }).click();
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await expect(page.getByText('Week 2 of')).toBeVisible();
-  await expect.poll(groups).toEqual(['Monday', 'Thursday', 'Any day']);
+  expect(plan()).toBe(last);
+  expect(errors).toEqual([]);
+});
 
+test('export the block to Excel, with its plan', async ({ page }) => {
+  const email = `excel+${Date.now()}@example.com`;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUpWithBlock(page, email, 'Goal');
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect(page.getByRole('group', { name: 'Monday', exact: true })).toBeVisible();
+  await page.locator('.card button.body').first().click();
+  await page.getByRole('button', { name: 'RPE 7', exact: true }).first().click();
   // Excel: a sheet per week of the block, even those to come, and the exercises.
   await page.goto('/#/logbook/programs');
   const download = page.waitForEvent('download');
@@ -140,7 +162,7 @@ test('plan the week on My week, by dragging or tapping; export it to Excel', asy
   expect(names[5]).toMatch(/^Week 6 - /);
   expect(names[6]).toBe('Exercises');
   const text = part('xl/sharedStrings.xml');
-  for (const t of ['Max hangs', 'Monday', 'Thursday', 'Weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
+  for (const t of ['Max hangs', 'Monday', 'Weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
   expect(text).not.toContain('RPE 7<'); // no results
   expect(errors).toEqual([]);
 });

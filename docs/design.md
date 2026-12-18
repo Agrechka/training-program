@@ -41,7 +41,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 | Pattern | How it looks | Where |
 |---|---|---|
 | Primary action | black button, white text, full width (`button.primary.wide`), one per screen | "Finish week", "Start block", "Save" |
-| Other buttons | gray (`--field`), rounded 12 px | "Plan your week", choices |
+| Other buttons | gray (`--field`), rounded 12 px | "Auto-plan week", choices |
 | Link buttons | no background, muted 14 px (`button.link`) | "‹ Back", "+ Add", "Later", "Keep" |
 | Icon buttons | 44 px, no background (`button.icon`) | pencil, trophy |
 | Card | white, radius 16, soft shadow, 12 px padding (`.card`) | exercises, achievements, Feed |
@@ -64,6 +64,8 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 **Icons.** Interface icons are lines on a 24 × 24 grid, stroke 2, from Tabler, in `app/src/lib/icons.ts`; the climbing figures are our own. The fist bump and comment icons are our own solid drawings, made for small sizes: gray, and gold once given. Don't add an icon whose licence asks for a visible credit.
 
 **Pictures.** People have a round picture: a drawn character (`avatar-art.ts`, our own drawings) or their photo. A tap on a big picture shows it full screen with the mantra.
+
+**Moving a card**: press its grip (six dots, on the right) and drag; a black line shows where it goes. A finger elsewhere on the card scrolls the page.
 
 **No Save button where something is filled in** (an exercise's numbers, note, day): it saves itself a moment after the last change, and when the card closes, with a small grey "Saved".
 

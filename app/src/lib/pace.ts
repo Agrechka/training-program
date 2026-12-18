@@ -31,6 +31,13 @@ export interface Pace {
 const noon = (day: string) => new Date(`${day}T12:00`);
 const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86_400_000);
 
+/** Day 1's weekday (0 = Monday) of a week started on `started`: a week started at the weekend begins on Monday. */
+export function firstWeekday(started?: string): number {
+  if (!started) return 0;
+  const weekday = (noon(started).getDay() + 6) % 7;
+  return weekday > 4 ? 0 : weekday;
+}
+
 export function paceOf({ items, logs, started, today = dayOf(new Date()), deload = false }: PaceInput): Pace | null {
   if (!items.length) return null;
   const first = noon(started);

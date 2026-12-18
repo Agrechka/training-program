@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, syncState, outbox, type Cycle, type Week } from '../lib/data.svelte.ts';
+  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
   import BlockGuide from './BlockGuide.svelte';
   import Welcome from './Welcome.svelte';
-  import Plan from './Plan.svelte';
   import CycleCard from './CycleCard.svelte';
   import { commentsFor, type Comment } from '../lib/social.ts';
   import Nav from './Nav.svelte';
@@ -13,7 +12,7 @@
   import { sessionPlace } from '../lib/order.ts';
   import { paceOf } from '../lib/pace.ts';
   import { itemMinutes, minutesOf } from '../lib/time.ts';
-  import { DELOAD_TEXT, formatMinutes, isDeload, THEME_LABEL } from 'coach-core';
+  import { autoplan, DELOAD_TEXT, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
   let cycle = $state<Cycle | null>(null);
@@ -45,7 +44,6 @@
   const minutes = $derived(week ? { done: minutesOf(week, expected.filter((i) => week!.logs[i.id]?.done)), total: minutesOf(week, expected) } : { done: 0, total: 0 });
   const canFinish = $derived(syncState.pending === 0 && !syncState.offline);
   const nameOf = (id: string) => week?.exercises.find((e) => e.id === id);
-  let planning = $state(false);
   const deload = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
   const pace = $derived(week?.started ? paceOf({ items: week.items.map((i) => ({ id: i.id, minutes: itemMinutes(week!, i) })), logs: week.logs, started: week.started, deload }) : null);
   /** "1 h 30", "20 min", "0 min". */
@@ -64,13 +62,109 @@
   }
   /** A day's exercises in the block's order: climbing first, cardio last (coach-core/src/order.ts). */
   const rank = (id: string) => week!.exercises.findIndex((e) => e.id === id);
+  /** A day's exercises: in the place they were given, else in the block's order (climbing first, cardio last: coach-core/src/order.ts). */
   const on = (day: number | null) => week!.items.filter((i) => (i.day ?? null) === day)
-    .sort((a, b) => rank(a.exercise_id) - rank(b.exercise_id) || a.session_no - b.session_no);
+    .sort((a, b) => (a.day_order ?? 999) - (b.day_order ?? 999) || rank(a.exercise_id) - rank(b.exercise_id) || a.session_no - b.session_no);
   const planned = $derived(week?.items.some((i) => i.day) ?? false);
   const today = (new Date().getDay() + 6) % 7 + 1; // 1 = Monday
+  /** The 7 days in the week's order, from its day 1 (1 = Monday). */
+  const firstWeekday = $derived(pace?.firstWeekday ?? 0);
+  const weekDays = $derived(Array.from({ length: 7 }, (_, k) => ((firstWeekday + k) % 7) + 1));
+  const place = (day: number) => (day - 1 - firstWeekday + 7) % 7; // 0 to 6 in the week's order
+
+  // ------------------------------------------------------------ auto-plan: the block's tips, a new week each tap
+  let planError = $state('');
+  async function save(changes: { id: string; day: number | null; day_order: number | null }[]) {
+    const before = changes.map((c) => { const i = week!.items.find((x) => x.id === c.id)!; return { i, day: i.day ?? null, day_order: i.day_order ?? null }; });
+    for (const c of changes) Object.assign(week!.items.find((x) => x.id === c.id)!, { day: c.day, day_order: c.day_order });
+    planError = '';
+    try {
+      await savePlan($state.snapshot(week) as Week, changes);
+    } catch {
+      for (const b of before) Object.assign(b.i, { day: b.day, day_order: b.day_order });
+      planError = 'Couldn’t save the plan. Check your connection and try again.';
+    }
+  }
+  function planWeek() {
+    const w = week!;
+    // What is logged (done or skipped) stays on its day; the rest goes from today to the week's end.
+    const loggedDay = (i: Item) => i.day ?? (new Date(w.logs[i.id].logged_at).getDay() + 6) % 7 + 1;
+    const from = pace && pace.day <= 7 ? pace.day - 1 : 0;
+    const plan = autoplan({
+      theme: deload ? 'deload' : w.program.theme,
+      items: w.items.map((i) => {
+        const ex = nameOf(i.exercise_id)!;
+        return { id: i.id, exercise_id: i.exercise_id, minutes: itemMinutes(w, i), role: roleOf({ ...ex, focus: ex.library?.focus }),
+          rank: rank(i.exercise_id) * 10 + i.session_no, fixed: w.logs[i.id] ? place(loggedDay(i)) : undefined };
+      }),
+      open: [0, 1, 2, 3, 4, 5, 6].filter((k) => k >= from),
+      current: Object.fromEntries(w.items.map((i) => [i.id, i.day ? place(i.day) : null])),
+    });
+    void save(w.items.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })));
+  }
+
+  // ------------------------------------------------------------ dragging a card by its grip, to a day or a place in one
+  let drag = $state<{ id: string; x: number; y: number; to: { day: number | null; before: string | null } | null } | null>(null);
+  let start: { id: string; x: number; y: number } | null = null;
+  function grab(e: PointerEvent, id: string) {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault();
+    start = { id, x: e.clientX, y: e.clientY };
+    addEventListener('pointermove', moved);
+    addEventListener('pointerup', dropped);
+    addEventListener('pointercancel', stop);
+  }
+  function targetAt(x: number, y: number) {
+    const el = document.elementFromPoint(x, y);
+    const card = el?.closest<HTMLElement>('[data-item]');
+    const group = el?.closest<HTMLElement>('[data-day]');
+    if (!group) return drag?.to ?? null;
+    const day = Number(group.dataset.day) || null;
+    if (!card || card.dataset.item === drag?.id) return { day, before: card ? drag!.to?.before ?? null : null };
+    const list = on(day).filter((i) => i.id !== drag?.id);
+    const r = card.getBoundingClientRect();
+    const k = list.findIndex((i) => i.id === card.dataset.item);
+    return { day, before: y < r.top + r.height / 2 ? card.dataset.item! : list[k + 1]?.id ?? null };
+  }
+  function moved(e: PointerEvent) {
+    if (!start) return;
+    if (!drag && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+    drag = { id: start.id, x: e.clientX, y: e.clientY, to: null };
+    drag.to = targetAt(e.clientX, e.clientY);
+  }
+  function dropped() {
+    const d = drag;
+    stop();
+    if (!d?.to) return;
+    const item = week!.items.find((i) => i.id === d.id)!;
+    const from = item.day ?? null;
+    const list = on(d.to.day).filter((i) => i.id !== d.id);
+    const at = d.to.before ? list.findIndex((i) => i.id === d.to!.before) : list.length;
+    list.splice(at < 0 ? list.length : at, 0, item);
+    const changes = list.map((i, k) => ({ id: i.id, day: d.to!.day, day_order: d.to!.day ? k : null }));
+    if (from !== d.to.day) changes.push(...on(from).filter((i) => i.id !== d.id).map((i, k) => ({ id: i.id, day: from, day_order: from ? k : null })));
+    void save(changes);
+  }
+  function stop() {
+    start = null;
+    drag = null;
+    removeEventListener('pointermove', moved);
+    removeEventListener('pointerup', dropped);
+    removeEventListener('pointercancel', stop);
+  }
+  // Near the top or the bottom of the screen, the page scrolls.
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (!drag) return;
+      const by = drag.y < 80 ? -10 : drag.y > innerHeight - 110 ? 10 : 0;
+      if (by) { scrollBy(0, by); drag.to = targetAt(drag.x, drag.y); }
+    }, 16);
+    return () => { clearInterval(timer); stop(); };
+  });
+  const dragged = $derived(drag ? week?.items.find((i) => i.id === drag!.id) : undefined);
 </script>
 
-{#if !planning}<Nav current="week" /><Me />{/if}
+<Nav current="week" /><Me />
 {#if loaded && !week}<Welcome />{/if}
 {#if !loaded}
   <p class="muted">Loading…</p>
@@ -109,12 +203,11 @@
     {/if}
   </section>
 
-  {#if !planning}
   <div class="tools">
-    <button class="plan" onclick={() => (planning = true)}>{planned ? 'Change the plan' : 'Plan your week'}</button>
+    <button class="plan" onclick={planWeek}><Icon name="shuffle" size={18} />Auto-plan week</button>
     <button class="round" aria-label="Add achievement" title="Add achievement" onclick={() => (location.hash = '/achievement')}><Icon name="trophy" size={20} /></button>
   </div>
-  {/if}
+  {#if planError}<p class="error" role="alert">{planError}</p>{/if}
 
   {#if syncState.pending > 0}
     <p class="muted">⏳ {syncState.pending} log{syncState.pending === 1 ? '' : 's'} waiting to sync{syncState.offline ? ' (no connection)' : ''}
@@ -123,19 +216,24 @@
     <p class="muted">Offline: last saved copy.</p>
   {/if}
 
-  {#if planning}
-    <Plan bind:week {on} ondone={() => { planning = false; scrollTo(0, 0); }} />
-  {:else}
-  {#each [1, 2, 3, 4, 5, 6, 7, null].filter((d) => on(d).length) as d (d)}
-  <div role="group" aria-label={d ? DAYS[d - 1] : 'Any day'}>
-  {#if planned}<h2>{d ? DAYS[d - 1] : 'Any day'}{#if d === today}<span class="tag">Today</span>{/if}<span class="time">{formatMinutes(minutesOf(week, on(d)))}</span></h2>
-  {/if}
-  {#each on(d) as item (item.id)}
-    {@const ex = nameOf(item.exercise_id)!}
-    <ItemCard {week} {item} exercise={ex} lastNote={sessionPlace(item, week.items) === 1 ? week.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} />
-  {/each}
-  </div>
-  {/each}
+  {#snippet day(d: number | null)}
+    {@const items = on(d)}
+    <div class="day" class:over={drag?.to?.day === d} role="group" aria-label={d ? DAYS[d - 1] : 'Not planned'} data-day={d ?? 0}>
+      {#if planned || drag}<h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>{/if}
+      {#each items as item (item.id)}
+        {@const ex = nameOf(item.exercise_id)!}
+        <div data-item={item.id} class="slot" class:lifted={drag?.id === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
+          <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} />
+        </div>
+      {:else}
+        {#if d}<p class="rest">Rest</p>{/if}
+      {/each}
+      {#if drag?.to?.day === d && !drag?.to?.before}<div class="end" aria-hidden="true"></div>{/if}
+    </div>
+  {/snippet}
+  {#if on(null).length || drag}{@render day(null)}{/if}
+  {#if planned || drag}{#each weekDays as d (d)}{@render day(d)}{/each}{/if}
+  {#if drag && dragged}<div class="ghost" style:left={`${drag.x}px`} style:top={`${drag.y}px`}>{nameOf(dragged.exercise_id)?.name}</div>{/if}
 
   {#if ending}
     <div class="card">
@@ -148,12 +246,19 @@
     {!canFinish ? 'Sync logs to finish the week' : deload ? 'Finish deload week' : 'Finish week'}
   </button>
   {/if}
-  {/if}
 {/if}
 
 <style>
   .tools { display: flex; gap: 10px; }
-  .plan { flex: 1; }
+  .plan { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .day h2 .time { margin-left: auto; }
+  .rest { margin: 0 2px 4px; font-size: 13px; color: #9a9ca6; }
+  .slot { position: relative; }
+  .slot.lifted { opacity: 0.35; }
+  /* Where the card will go: a line before this card, or at the end of the day. */
+  .slot.before::before, .end { content: ''; display: block; height: 3px; border-radius: 2px; background: var(--text); margin: 6px 0 -2px; }
+  .ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-90%, -50%); background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 500;
+    box-shadow: 0 14px 30px rgb(23 24 28 / 0.22); white-space: nowrap; }
   .round { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; display: grid; place-items: center; }
   section { background: var(--text); color: #fff; border-radius: 22px; padding: 12px 18px 18px; margin-bottom: 18px; box-shadow: 0 12px 28px rgb(23 24 28 / 0.18); }
   .title { display: flex; align-items: center; }

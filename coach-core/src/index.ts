@@ -13,3 +13,4 @@ export * from './swap.ts';
 export * from './order.ts';
 export * from './tracks.ts';
 export * from './rpe.ts';
+export * from './autoplan.ts';

@@ -79,6 +79,8 @@ input: a tap on an exercise card (done, values, RPE, note, flexibility)
 
 Tables (all in `public`, all with row-level security): `profiles`, `cycles` (training programs), `programs` (blocks), `plan_blocks`, `week_items`, `logs`, `week_reviews`, `pauses`, `exercises`, `exercise_library`, `achievements`, `friendships`, `user_blocks`, `fist_bumps`, `comments`, `stokes_seen`, `messages`, `problem_reports`, `allowed_emails`, `founder`. View: `feed`. Buckets: `profile-photos` (private), `report-screenshots` (private), exercise images. Names in the app vs the code: `reference/words.md`.
 
+`week_items.day` and `day_order` are the week's plan: the day (1 = Monday) and the place in it, set by "Auto-plan week" (`coach-core/src/autoplan.ts`) or by dragging, copied to the next week.
+
 The app keeps on the phone: the waiting logs (IndexedDB), the last copy of the week, and small choices in `localStorage` (`getstrong:*` keys, like "Later" on the name question).
 
 ## 5. Invariants
