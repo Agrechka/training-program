@@ -18,6 +18,7 @@
   let over = $state(false); // a file is dragged over the page
   let depth = 0;
   let shots = $state<HTMLDivElement>();
+  const PASTE_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘V' : 'Ctrl+V';
 
   onMount(async () => { mine = await myReports().catch(() => []); });
 
@@ -125,7 +126,8 @@
       {#each photos as p, i (p.url)}
         <span class="shot"><img src={p.url} alt={`Screenshot ${i + 1}`} /><button type="button" class="x" aria-label={`Remove screenshot ${i + 1}`} onclick={() => drop(i)}>✕</button></span>
       {/each}
-      {#if photos.length < 3}<label class="addshot" class:over>{#if over}Drop here{:else}+ Add<small class="paste">or paste</small>{/if}<input type="file" accept="image/*" multiple onchange={add} aria-label="Add a screenshot" /></label>{/if}
+      {#if photos.length < 3}<label class="addshot" class:over>{#if over}Drop here{:else}+ Add{/if}<input type="file" accept="image/*" multiple onchange={add} aria-label="Add a screenshot" /></label>
+        <p class="paste muted">or paste one ({PASTE_KEY}), or drag it here</p>{/if}
     </div>
     {#if note}<p class="note muted">{note}</p>{/if}
     <p class="sr" aria-live="polite">{live}</p>
@@ -162,9 +164,8 @@
   .shot img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; }
   .x { position: absolute; top: -8px; right: -8px; min-height: 0; width: 28px; height: 28px; padding: 0; border-radius: 14px; background: var(--text); color: #fff; font-size: 13px; }
   .addshot { color: var(--muted); font-size: 14px; display: grid; place-items: center; width: 84px; height: 84px; margin: 0; border-radius: 12px; background: var(--field); font-weight: 500; cursor: pointer; }
-  .addshot { align-content: center; gap: 2px; }
   .addshot.over { outline: 2px solid var(--text); outline-offset: -2px; color: var(--text); }
-  .paste { display: none; font-size: 12px; font-weight: 400; }
+  .paste { display: none; align-self: center; margin: 0; font-size: 14px; max-width: 200px; }
   @media (hover: hover) and (pointer: fine) { .paste { display: block; } }
   .note { font-size: 13px; margin: 8px 0 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

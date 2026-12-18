@@ -16,7 +16,7 @@ test('a problem is reported in the app, with a few questions and a screenshot', 
 
   const send = page.getByRole('button', { name: 'Send' });
   await expect(send).toBeDisabled();
-  await expect(page.getByText('or paste')).toBeHidden(); // a phone: pasting works but isn't advertised
+  await expect(page.getByText(/or paste one/)).toBeHidden(); // a phone: pasting works but isn't advertised
   await page.getByLabel('What went wrong?').fill(`The weight didn’t save ${t}`);
   await page.getByRole('button', { name: 'Logging' }).click();
   await page.getByLabel('What did you expect instead?').fill('To see 12 kg');
@@ -51,7 +51,7 @@ test('a screenshot can be pasted or dropped; text pasted in a field stays text',
   await signUp(page, `paste+${Date.now()}@example.com`);
   await page.goto('/#/report');
   await expect(page.getByRole('heading', { name: 'Report a problem' })).toBeVisible();
-  await expect(page.getByText('or paste')).toBeVisible(); // a computer: the hint shows
+  await expect(page.getByText(/or paste one/)).toBeVisible(); // a computer: the hint shows
 
   // Fires a paste (or a drop) holding a picture, and text if given, on an element.
   const fire = (kind: 'paste' | 'drop', on: string, o: { text?: string; file?: 'png' | 'txt' }) =>
