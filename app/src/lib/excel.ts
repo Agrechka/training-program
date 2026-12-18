@@ -61,7 +61,7 @@ export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[
     const info = p.blocks.find((x) => x.id === b.id)!;
     const list = allWeeks(b, info.weeks);
     return list.map((entries, i) => {
-      const date = new Date(`${info.start_date}T12:00`);
+      const date = new Date(`${info.week_one ?? info.start_date}T12:00`); // weeks of 7 days from week 1
       date.setDate(date.getDate() + 7 * i);
       return { entries, date, no: i + 1, of: info.weeks, theme: blockLabel(b), from: b.weeks.length };
     });

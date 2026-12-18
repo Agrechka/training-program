@@ -52,12 +52,12 @@ export async function month(year: number, m: number): Promise<{ entries: Entry[]
 
 export interface PastProgram {
   id: string; name: string; goal: string; climbing: Climbing; status: string; created_at: string;
-  blocks: { id: string; theme: Theme; name: string | null; weeks: number; start_date: string; status: string }[];
+  blocks: { id: string; theme: Theme; name: string | null; weeks: number; start_date: string; week_one?: string | null; status: string }[];
 }
 /** My training programs with their blocks, newest first. */
 export async function programs(): Promise<PastProgram[]> {
   const { data, error } = await supabase.from('cycles')
-    .select('id, name, goal, climbing, status, created_at, blocks:programs(id, theme, name, weeks, start_date, status, created_at)')
+    .select('id, name, goal, climbing, status, created_at, blocks:programs(id, theme, name, weeks, start_date, week_one, status, created_at)')
     .eq('user_id', await me()).order('created_at', { ascending: false }).order('created_at', { referencedTable: 'programs' });
   if (error) throw error;
   return (data ?? []) as PastProgram[];
