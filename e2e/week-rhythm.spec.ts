@@ -55,6 +55,7 @@ test('weeks of 7 days: to come, finished early, late, inactive and restarted', a
   await expect(page.getByRole('button', { name: 'Edit week' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark Running done' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect(page.locator('.day .tag', { hasText: 'Today' })).toHaveCount(0); // today belongs to week 1, not this one
   await expect(page.getByRole('group', { name: 'Monday', exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/rhythm-early.png', fullPage: true });
   // On Monday, week 2 can be ticked.

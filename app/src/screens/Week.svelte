@@ -253,7 +253,7 @@
   <section>
     <div class="title"><h1>{deload ? 'Deload' : blockLabel(week.program)}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">Stopped in {deload ? 'the deload week' : `week ${week.weekNo}`}</span></div>
     <p class="line">It’s been a while.</p>
-    <p class="small">{deload ? 'Choose your next block.' : 'Start again from week 1, today. Your logs stay in your LogBook.'}</p>
+    <p class="small">{deload ? 'Your logs stay in your LogBook.' : 'Start again from week 1, today. Your logs stay in your LogBook.'}</p>
   </section>
   <button class="primary wide" style="margin-top:12px" disabled={restarting} onclick={deload ? endDeload : restart}>{deload ? 'Choose your next block' : `Restart ${blockLabel(week.program)}`}</button>
   {#if failed}<p class="error" role="alert">{failed}</p>{/if}
@@ -299,7 +299,7 @@
   {#snippet day(d: number | null)}
     {@const items = on(d)}
     <div class="day" class:over={drag?.to?.day === d} role="group" aria-label={d ? DAYS[d - 1] : 'Not planned'} data-day={d ?? 0}>
-      <h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>
+      <h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today && when !== 'waiting'}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>
       {#each items as item (item.id)}
         {@const ex = nameOf(item.exercise_id)!}
         <div data-item={item.id} class="slot" class:lifted={moving === item.id} class:landed={landed === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
@@ -321,7 +321,7 @@
       <div class="row7">
         {#each weekDays as d (d)}
           {@const items = on(d).filter((i) => i.id !== movingItem.id)}
-          <button data-drop={d} class:here={movingItem.day === d} class:over={drag?.to?.square && drag.to.day === d} class:today={d === today}
+          <button data-drop={d} class:here={movingItem.day === d} class:over={drag?.to?.square && drag.to.day === d} class:today={d === today && when !== 'waiting'}
             aria-label={DAYS[d - 1]} onclick={() => moveTo(movingItem.id, d)}>
             <b>{DAYS[d - 1][0]}</b><small>{items.length ? formatMinutes(minutesOf(week!, items)) : 'Rest'}</small>
           </button>
