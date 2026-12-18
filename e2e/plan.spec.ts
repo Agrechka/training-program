@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { signUpWithBlock, sql } from './helpers.ts';
+import { befriend, signUp, signUpWithBlock, sql } from './helpers.ts';
 
 const center = async (l: Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 
@@ -233,4 +233,36 @@ test('by hand: the day squares come up while moving a card; drop on one, or tap 
   await page.keyboard.press('Escape');
   await expect(squares).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('a friend sees my week as I do: not planned, then the days, in my order', async ({ page, browser }) => {
+  const a = `planned+${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
+  const b = `friend+${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
+  await signUpWithBlock(page, a, 'Goal');
+  const groupsOf = (p: Page, sel: string) => p.locator(sel).evaluateAll((gs) => gs.map((g) =>
+    `${g.getAttribute('aria-label')}: ${[...g.querySelectorAll('.card')].map((c) => c.querySelector('strong')!.textContent).join(', ')}`));
+  await page.getByRole('button', { name: 'Auto-plan week' }).click();
+  await expect(page.getByRole('group', { name: 'Monday', exact: true })).toBeVisible();
+  // One left unplanned, and one moved to the top of its day.
+  const run = page.locator('[data-item]', { hasText: 'Running' }).first();
+  await run.getByRole('button', { name: 'Move Running' }).click();
+  await page.getByRole('group', { name: /^Move .* to$/ }).getByRole('button', { name: 'Not planned' }).click();
+  await expect(page.getByRole('group', { name: 'Not planned', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('group', { name: 'Not planned', exact: true }).locator('.card')).toHaveCount(1);
+  const mine = (await groupsOf(page, 'main [data-day]')).filter((g) => !g.endsWith(': '));
+
+  const other = await browser.newContext();
+  const friend = await other.newPage();
+  await signUp(friend, b);
+  befriend(a, b);
+  const id = sql(`select id from auth.users where email = '${a}'`);
+  await friend.goto(`/#/person/${id}`);
+  await expect(friend.getByRole('group', { name: 'Not planned', exact: true })).toBeVisible();
+  const theirs = (await groupsOf(friend, 'main .day')).filter((g) => !g.endsWith(': '));
+  expect(theirs).toEqual(mine);
+  await expect(friend.getByText('Rest', { exact: true }).first()).toBeVisible();
+  await expect(friend.locator('.card', { hasText: 'Max hangs' }).first()).toContainText(/1\/2/);
+  await friend.screenshot({ path: 'test-results/friend-week.png', fullPage: true });
+  await other.close();
 });

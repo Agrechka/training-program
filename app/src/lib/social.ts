@@ -1,5 +1,5 @@
 import { howTo } from './library.ts';
-import { inOrder, type ExType, type Focus, type Theme, type Track, type Values } from 'coach-core';
+import { estimateMinutes, inOrder, type ExType, type Focus, type Theme, type Track, type Values } from 'coach-core';
 import { me, supabase } from './data.svelte.ts';
 import { readValues } from './values.ts';
 
@@ -100,15 +100,17 @@ export async function deleteComment(id: string) {
 
 // ------------------------------------------------------------------ a friend's current block
 export interface FriendWeek {
-  program: { id: string; theme: Theme; name: string | null; weeks: number; cycle: { name: string; goal: string } } | null;
+  program: { id: string; theme: Theme; name: string | null; weeks: number; start_date: string; cycle: { name: string; goal: string } } | null;
   weekNo: number;
+  /** Their plan, as on their home page: day (1 = Monday, null: not planned) and place in it. */
   items: { id: string; name: string; movement_key: string; discipline: string | null; grip: string | null; type: ExType; session_no: number; target: Values;
+           exercise_id: string; day: number | null; day_order: number | null; minutes: number;
            library: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null; tracks?: Track[] | null } | null;
            log: { id: string; done: boolean; rpe: number | null; note: string | null; actual: Values } | null }[];
 }
 
 export async function friendWeek(userId: string): Promise<FriendWeek> {
-  const { data: program } = await supabase.from('programs').select('id, theme, name, weeks, cycle:cycles(name, goal)')
+  const { data: program } = await supabase.from('programs').select('id, theme, name, weeks, start_date, cycle:cycles(name, goal)')
     .eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (!program) return { program: null, weekNo: 0, items: [] };
   const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, focus, tracks))').eq('program_id', program.id);
@@ -124,6 +126,8 @@ export async function friendWeek(userId: string): Promise<FriendWeek> {
         const l = (logs ?? []).find((x) => x.week_item_id === i.id);
         return {
           id: i.id, name: i.exercises.name, type: i.type, session_no: i.session_no, target: readValues(i, 'target_'),
+          exercise_id: i.exercise_id, day: i.day ?? null, day_order: i.day_order ?? null,
+          minutes: estimateMinutes({ type: i.type, movement_key: i.exercises.movement_key, grip: i.exercises.grip }, readValues(i, 'target_')).minutes,
           library: i.exercises.library && { ...i.exercises.library, ...howTo({ movement_key: i.exercises.movement_key, type: i.type, grip: i.exercises.grip }, i.exercises.library) }, movement_key: i.exercises.movement_key, discipline: i.exercises.discipline, grip: i.exercises.grip,
           log: l ? { id: l.id, done: l.done, rpe: l.rpe, note: l.note, actual: readValues(l, 'actual_') } : null,
         };

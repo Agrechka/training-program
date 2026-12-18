@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { blockLabel, isDeload } from 'coach-core';
+  import { blockLabel, formatMinutes, isDeload } from 'coach-core';
+  import { DAYS } from '../lib/data.svelte.ts';
+  import { firstWeekday } from '../lib/pace.ts';
+  import { sessionPlace } from '../lib/order.ts';
   import { me } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
   import { effort, formatTarget, performed } from '../lib/values.ts';
@@ -40,7 +43,38 @@
     }
   }
   const run = (a: 'remove' | 'block') => async () => { await act(a, id); };
+
+  // Their week as on their home page: what isn't planned, then the 7 days from their week's first day.
+  // Later weeks' first day is private (week_reviews): the block's start day stands in for it.
+  type It = FriendWeek['items'][number];
+  const on = (day: number | null) => (week?.items ?? []).map((it, k) => ({ it, k })).filter(({ it }) => it.day === day)
+    .sort((a, b) => (a.it.day_order ?? 999) - (b.it.day_order ?? 999) || a.k - b.k).map(({ it }) => it);
+  const first = $derived(week?.program ? firstWeekday(week.program.start_date) : 0);
+  const days = $derived(Array.from({ length: 7 }, (_, k) => ((first + k) % 7) + 1));
+  const planned = $derived(week?.items.some((i) => i.day) ?? false);
+  const today = (new Date().getDay() + 6) % 7 + 1;
+  const minutes = (items: It[]) => items.reduce((n, i) => n + i.minutes, 0);
 </script>
+
+{#snippet item(it: It)}
+  {@const of = week!.items.filter((x) => x.exercise_id === it.exercise_id).length}
+  <div class="card">
+    <div class="row" style="flex-wrap:nowrap;gap:12px">
+      <ExerciseIcon of={{ ...it, ...it.library }} />
+      <div style="flex:1;min-width:0"><strong>{it.name}</strong>
+        <div class="muted">{[formatTarget(it.type, performed(it.target, it.log?.actual)), of > 1 ? `${sessionPlace(it, week!.items, first)}/${of}` : ''].filter(Boolean).join(' · ')}</div></div>
+      <span class="muted">{it.log ? (it.log.done ? effort(it.log.rpe) : 'skipped') : ''}</span>
+    </div>
+    {#if sessionPlace(it, week!.items, first) === 1 && (it.library?.description || it.library?.image_path)}
+      <details>
+        <summary class="muted">How to</summary>
+        <ExerciseInfo name={it.name} {...it.library} />
+      </details>
+    {/if}
+    {#if it.log?.note}<div class="muted">“{it.log.note}”</div>{/if}
+    <Comments target={{ week_item_id: it.id }} ownerId={id} {myId} bind:comments={comments[it.id]} />
+  </div>
+{/snippet}
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
 {#if who}
@@ -54,24 +88,19 @@
     <h2>{week.program.cycle.name}</h2>
     <p><strong>Goal:</strong> {week.program.cycle.goal}</p>
     <p class="muted">{blockLabel(week.program)} · {isDeload(week.weekNo, week.program.weeks) ? 'deload week' : `week ${week.weekNo} of ${week.program.weeks}`}</p>
-    {#each week.items as it (it.id)}
-      <div class="card">
-        <div class="row" style="flex-wrap:nowrap;gap:12px">
-          <ExerciseIcon of={{ ...it, ...it.library }} />
-          <div style="flex:1;min-width:0"><strong>{it.name}</strong>
-            <div class="muted">{formatTarget(it.type, performed(it.target, it.log?.actual))}</div></div>
-          <span class="muted">{it.log ? (it.log.done ? effort(it.log.rpe) : 'skipped') : ''}</span>
-        </div>
-        {#if it.session_no === 1 && (it.library?.description || it.library?.image_path)}
-          <details>
-            <summary class="muted">How to</summary>
-            <ExerciseInfo name={it.name} {...it.library} />
-          </details>
+    {#if planned}
+      {#each [null, ...days] as d (d ?? 0)}
+        {@const items = on(d)}
+        {#if d || items.length}
+          <div class="day" role="group" aria-label={d ? DAYS[d - 1] : 'Not planned'}>
+            <h3>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutes(items))}</span>{/if}</h3>
+            {#each items as it (it.id)}{@render item(it)}{:else}<p class="rest">Rest</p>{/each}
+          </div>
         {/if}
-        {#if it.log?.note}<div class="muted">“{it.log.note}”</div>{/if}
-        <Comments target={{ week_item_id: it.id }} ownerId={id} {myId} bind:comments={comments[it.id]} />
-      </div>
-    {/each}
+      {/each}
+    {:else}
+      {#each on(null) as it (it.id)}{@render item(it)}{/each}
+    {/if}
   {:else}
     <p class="muted">No active block right now.</p>
   {/if}
@@ -101,4 +130,8 @@
   .head { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .head h1 { margin: 0; overflow-wrap: anywhere; }
   .who { min-width: 0; }
+  .day h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 17px; }
+  .day .time { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }
+  .day .tag { font-size: 12px; font-weight: 500; background: var(--field); border-radius: 8px; padding: 2px 8px; }
+  .rest { margin: 0 2px 4px; font-size: 13px; color: #9a9ca6; }
 </style>
