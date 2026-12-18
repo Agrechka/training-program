@@ -111,7 +111,7 @@
     <button class:on={isPublic} aria-pressed={isPublic} onclick={() => (goingPublic = !isPublic)}><strong>Public</strong><span class="muted">Everyone in the app</span></button>
   </div>
   {#if goingPublic}
-    <p>Let everyone in the app see your training, notes and achievements?</p>
+    <p>Let everyone in the app see your training, notes and achievements, and find you under “Find climbers”?</p>
     <div class="row"><button class="primary" onclick={() => setPublic(true)}>Make public</button><button class="link" onclick={() => (goingPublic = false)}>Keep private</button></div>
   {/if}
   <p class="muted">{isPublic ? 'Everyone except people you block' : 'Only your friends'} can see and comment on your training, notes and achievements, and copy your exercises. Your weekly reviews stay yours. Anyone can find your name to ask to be your friend.</p>

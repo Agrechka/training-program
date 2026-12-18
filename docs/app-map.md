@@ -43,7 +43,8 @@ flowchart TD
   exapp -- make my version --> excopy["#/exercise/new/‹recommended id›"]
   excom --> person
 
-  friends --> flist["Friends + find  #/friends/list"]
+  friends --> flist["Friends  #/friends/list"]
+  flist --> ffind["Find climbers  #/friends/find"]
   friends --> stokes["Stokes  #/friends/stokes"]
   friends --> person["A person  #/person/‹id›"]
   flist --> person
@@ -79,7 +80,8 @@ The **bottom bar** (`Nav.svelte`) shows on the five tab screens, with the curren
 | `#/exercises/community` | `Exercises.svelte` | Exercises | Exercises made by friends and public climbers, with who made them (→ their page) and "n climbers do this" | tab |
 | `#/exercise/<id>`, `#/exercise/new`, `#/exercise/new/<recommended id>` | `ExerciseForm.svelte` | — | Name, "What do you track?" (six ticks in two rows: sets, reps, edge size, time, weight, distance; grip with edge size), "What does it train?" (Climbing, with bouldering or rope, and body parts), icon (its colour follows the body part), description, image; "Save"; "Delete exercise" asks first in the page | Exercises, an exercise card |
 | `#/friends` | `Friends.svelte` | Friends | Tabs "Feed" / "Friends" / "Stokes". **Feed:** one card per person per day, picture and name first, exercises as small rows; a tap shows the result, note, fist bumps and comments (`Comments.svelte`, `FistBump.svelte`) | the tab |
-| `#/friends/list` | `Friends.svelte` → `FriendList.svelte` | Friends | Find a friend by name or whole email address; friend requests (accept / decline, `FriendButtons.svelte`); my friends | tab, "Find friends" |
+| `#/friends/find` | `FindPeople.svelte` | Find climbers | One box: empty, public climbers A–Z; letters, anyone whose name or a word of it starts with them (private ones with a lock); a whole email address. More as you scroll. "+ Add" or "✓ Friend" on each | "Find climbers" on Friends |
+| `#/friends/list` | `Friends.svelte` → `FriendList.svelte` | Friends | "Find climbers" button; friend requests (accept / decline, `FriendButtons.svelte`); my friends; requests sent; blocked | tab, "Find friends" |
 | `#/friends/stokes` | `Friends.svelte` → `StokeList.svelte` | Friends | Fist bumps and comments I got; new ones on a pale yellow card; "Show older" | tab, red dot |
 | `#/person/<id>` | `Person.svelte` | — | Their picture (tap: full screen with the mantra), name, a small "✓ Friend" tag under it (other relations: their buttons on a row under the header), mantra, their current week as on their home page ("Not planned", then the 7 days with "Today", time per day, "Rest"; one list before anything is planned) and "How to" on the first session of each exercise, "Achievements", and under "More": "Remove friend" and "Block", each asking first in the page | Feed, Friends, Community, comments, reports |
 | `#/profile` | `Profile.svelte` | Profile | My picture with a pencil → `#/picture`, my mantra (tap to write), "My name", "Who can see my training?" Private / Public (asks first), "My achievements" "+ Add" → `#/achievement`, then **Help and contact** (`Contact.svelte`): Report a problem, Share your thoughts, Reported problems (founder only, with a count), Support GetStrong; then **Account** (`Account.svelte`): download my data, log out, delete my account (type DELETE) | the tab |

@@ -71,7 +71,7 @@ input: a tap on an exercise card (done, values, RPE, note, flexibility)
 
 **Logging in.** Email → Supabase Auth sends a 6-digit code (template `supabase/templates/code.html`, through Brevo). `before_user_created_hook` refuses addresses not in `allowed_emails`. `handle_new_user` creates the profile; the founder sends a friend request (`founder_befriend`).
 
-**Who sees what.** Every table has row-level security. Whether one person may see another's training is decided in one place, `can_view()`: friends, or a public profile, and never between people who blocked each other. Pictures follow `pictures()`: the drawn character for everyone, the photo only for whoever can see the profile.
+**Who sees what.** Every table has row-level security. Whether one person may see another's training is decided in one place, `can_view()`: friends, or a public profile, and never between people who blocked each other. Pictures follow `pictures()`: the drawn character for everyone, the photo only for whoever can see the profile. Finding people goes through `find_people()` (security definer): names only, public profiles listed A–Z, private ones only by the first letters of their name or a whole email address, never anyone blocked either way.
 
 **Publishing.** Database first (`npx supabase db push`), then `git push origin main` → GitHub Actions tests and builds → GitHub Pages. Each build has its own script name; `version.ts` notices a newer one and `Update.svelte` offers to reload.
 

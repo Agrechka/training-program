@@ -9,6 +9,7 @@
   import Editor from './screens/Editor.svelte';
   import Friends from './screens/Friends.svelte';
   import Person from './screens/Person.svelte';
+  import FindPeople from './screens/FindPeople.svelte';
   import Logbook from './screens/Logbook.svelte';
   import PastBlock from './screens/PastBlock.svelte';
   import Program from './screens/Program.svelte';
@@ -78,6 +79,8 @@
     {#key route}<PastBlock {id} week={Number(week) || undefined} />{/key}
   {:else if route.startsWith('/logbook')}
     {#key route}<Logbook tab={route === '/logbook/programs' ? 'programs' : 'calendar'} />{/key}
+  {:else if route === '/friends/find'}
+    <FindPeople />
   {:else if route.startsWith('/friends')}
     {#key route}<Friends tab={route === '/friends/list' ? 'list' : route === '/friends/stokes' ? 'stokes' : 'feed'} />{/key}
   {:else if route.startsWith('/person/')}

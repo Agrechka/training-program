@@ -19,6 +19,8 @@ test('find, ask, accept; public without being friends; block and unblock', async
   // Bob needs a name before he can ask.
   await bob.goto('/#/friends/list');
   await expect(bob.getByText('Friends can’t find you yet.')).toBeVisible();
+  await bob.getByRole('button', { name: 'Find climbers' }).click();
+  await expect(bob).toHaveURL(/#\/friends\/find$/);
   // Her whole email address finds her too, without showing it; part of it doesn't.
   await bob.getByLabel('Search climbers').fill(`FA+${t}@example.com`);
   await expect(bob.getByRole('button', { name: `Add Ann ${t} as a friend` })).toBeVisible();
@@ -42,9 +44,9 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await expect(name).toBeFocused();
 
   // Private: he sees a name, nothing more, until she accepts.
-  await bob.goto('/#/friends/list');
+  await bob.goto('/#/friends/find');
   await bob.getByLabel('Search climbers').fill(`ann ${t}`);
-  await bob.locator('.person button.who').click();
+  await bob.getByRole('button', { name: new RegExp(`^Ann ${t}`) }).first().click();
   await expect(bob.getByText('This profile is private.')).toBeVisible();
   await expect(bob.getByText('Goal of Ann')).toHaveCount(0);
   await bob.getByRole('button', { name: /^Add Ann/ }).click();
@@ -88,7 +90,7 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await expect(alice.getByText('Saved')).toBeVisible();
   await bob.reload();
   await expect(bob.getByText('This profile isn’t available.')).toBeVisible();
-  await bob.goto('/#/friends/list');
+  await bob.goto('/#/friends/find');
   await bob.getByLabel('Search climbers').fill(`ann ${t}`);
   await expect(bob.getByText('Nobody found.')).toBeVisible();
 
@@ -97,7 +99,7 @@ test('find, ask, accept; public without being friends; block and unblock', async
   await alice.getByRole('button', { name: `Unblock Ben ${t}` }).click();
   await expect(alice.getByRole('heading', { name: 'Blocked' })).toHaveCount(0);
   await bob.getByLabel('Search climbers').fill(`ann ${t} `);
-  await bob.locator('.person button.who').click();
+  await bob.getByRole('button', { name: new RegExp(`^Ann ${t}`) }).first().click();
   await expect(bob.getByText('Goal of Ann')).toBeVisible();
   await bob.goto('/#/friends');
   await expect(bob.getByText('Nothing in your feed yet.')).toBeVisible();
@@ -167,4 +169,64 @@ test('who made the app asks new people, who accept or decline', async ({ browser
   } finally {
     sql(`delete from public.founder where user_id = '${id}'`);
   }
+});
+
+test('find climbers: public ones A–Z, any name by its first letters, more as I scroll', async ({ browser }) => {
+  const t = `${Date.now()}`;
+  const me = await (await browser.newContext()).newPage();
+  const errors: string[] = [];
+  me.on('pageerror', (e) => errors.push(e.message));
+  const person = (who: string, name: string, vis: string) => {
+    const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), '${who}+${t}@example.com') returning id`);
+    sql(`update public.profiles set display_name = '${name}', visibility = '${vis}' where id = '${id}'`);
+  };
+  // "0…" sorts before the made-up people already in the local database.
+  person('pub', `0 Pub ${t}`, 'public');
+  person('priv', `0 Priv ${t}`, 'private');
+  person('word', `Anna Q${t}`, 'public');
+  await signUp(me, `browse+${t}@example.com`);
+  sql(`update public.profiles set display_name = 'Me ${t}' where id = (select id from auth.users where email = 'browse+${t}@example.com')`);
+  await me.goto('/#/friends/list');
+  await expect(me.getByLabel('Search climbers')).toHaveCount(0); // the search is on its own page now
+  await me.getByRole('button', { name: 'Find climbers' }).click();
+  await expect(me.getByLabel('Search climbers')).toBeFocused();
+  const rows = me.locator('.person');
+
+  // Empty: public ones A–Z, never private ones.
+  await expect(me.getByText('Public climbers, A–Z. Type a name to find anyone.')).toBeVisible();
+  await expect(rows.filter({ hasText: `0 Pub ${t}` })).toHaveCount(1); // "0…" comes among the first
+  await expect(me.getByText(`0 Priv ${t}`)).toHaveCount(0);
+  await expect(me.locator('.private')).toHaveCount(0);
+  await me.screenshot({ path: 'test-results/find-empty.png' });
+  // More load near the bottom, without a button.
+  const first = await rows.count();
+  expect(first).toBeGreaterThanOrEqual(20); // the local database has many
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => rows.count()).toBeGreaterThan(first);
+  await expect(me.getByRole('button', { name: 'Show more' })).toHaveCount(0);
+
+  // Letters: names that start with them, then names with a word that does; private ones with a lock.
+  await me.getByLabel('Search climbers').fill(`0 p`);
+  await expect(rows.filter({ hasText: `0 Priv ${t}` })).toContainText('Private');
+  await expect(rows.filter({ hasText: `0 Pub ${t}` })).not.toContainText('Private');
+  await me.getByLabel('Search climbers').fill(`q${t}`);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(`Anna Q${t}`);
+  await me.getByLabel('Search climbers').fill(`0 Priv ${t}`);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(`0 Priv ${t}`);
+  await me.screenshot({ path: 'test-results/find-private.png' });
+  // A private one: their page shows only that it's private.
+  await rows.first().locator('button.who').click();
+  await expect(me.getByText('This profile is private.')).toBeVisible();
+  await me.goBack();
+
+  // Added from here: under "Requests sent" on Friends.
+  await me.getByLabel('Search climbers').fill(`0 pub ${t}`);
+  await me.getByRole('button', { name: `Add 0 Pub ${t} as a friend` }).click();
+  await expect(rows.first()).toContainText('Request sent');
+  await me.goto('/#/friends/list');
+  await expect(me.getByRole('heading', { name: 'Requests sent' })).toBeVisible();
+  await expect(me.getByText(`0 Pub ${t}`)).toBeVisible();
+  expect(errors).toEqual([]);
 });

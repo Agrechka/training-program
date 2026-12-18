@@ -20,6 +20,9 @@ async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 }
 
 export const searchPeople = (q: string) => call<Person[]>('search_people', { q });
+/** Find climbers: empty, public ones A–Z; letters, names starting with them; a whole email address. `PAGE` at a time. */
+export const PAGE = 20;
+export const findPeople = (q: string, skip: number) => call<(Person & { public: boolean })[]>('find_people', { q, skip, n: PAGE });
 /** Friends, requests both ways, and the people I blocked. */
 export async function myPeople(): Promise<Person[]> {
   const list = await call<Person[]>('my_people');
