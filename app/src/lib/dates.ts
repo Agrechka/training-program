@@ -29,3 +29,10 @@ export const when = (iso: string) => {
   const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
   return days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : d.toLocaleDateString();
 };
+
+/** "today", "tomorrow", else "Monday 21 December". */
+export function dayWords(day: string, now = new Date()): string {
+  const t = dayOf(now), next = new Date(now);
+  next.setDate(next.getDate() + 1);
+  return day === t ? 'today' : day === dayOf(next) ? 'tomorrow' : longDay(day);
+}

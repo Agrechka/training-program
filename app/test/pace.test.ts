@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paceOf } from '../src/lib/pace.ts';
+import { paceOf, stateOf, weekStart } from '../src/lib/pace.ts';
 
 // 14 December 2026 is a Monday. Seven exercises of 20 min: 140 min, 20 min a day.
 const items = (minutes: number[]) => minutes.map((m, i) => ({ id: String(i), minutes: m }));
@@ -46,18 +46,37 @@ describe('the pace of a week, in time', () => {
     expect(at(17, seven, [0])).toMatchObject({ short: '40 min behind', firstWeekday: 0 });
     expect(at(17, seven, first(4)).short).toBe('On schedule');
     expect(at(17, seven, [], { started: '2026-12-16' })).toMatchObject({ short: '20 min behind', firstWeekday: 2 });
-    expect(at(23, seven, []).short).toBe('7 days over');
+    expect(at(23, seven, []).short).toBe('Finish by Sunday'); // day 14 is Sunday 27
   });
-  it('started at the weekend: day 1 is Monday', () => {
-    expect(at(13, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on', firstWeekday: 0 });
-    expect(at(14, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on' });
+  it('started at the weekend: day 1 is that day, like any other (decision 2026-12-18-weeks-of-seven-days)', () => {
+    expect(at(13, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on', firstWeekday: 6 });
+    expect(at(14, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 2 });
   });
-  it('after 7 days it says so, and a deload never hurries', () => {
-    expect(at(23, seven, first(3))).toMatchObject({ day: 10, state: 'over', goal: 1 });
+  it('after 7 days the next week has started: finish this one by day 14', () => {
+    expect(at(23, seven, first(3), { weekNo: 3 })).toMatchObject({ day: 10, state: 'late', goal: 1, short: 'Finish by Sunday',
+      text: 'Week 4 has started. Finish week 3 by Sunday to keep your block going' });
+    expect(at(27, seven, first(3)).short).toBe('Finish today');
+    expect(at(23, seven, [], { deload: true }).state).toBe('late');
     expect(at(19, seven, [], { deload: true }).state).toBe('easy');
   });
   it('across the change of the clock', () => {
     expect(paceOf({ items: items(seven), logs: {}, started: '2026-10-19', today: '2026-10-26' })!.day).toBe(8);
     expect(paceOf({ items: items(seven), logs: {}, started: '2026-03-23', today: '2026-03-30' })!.day).toBe(8);
+  });
+});
+
+describe('weeks of 7 days on a fixed rhythm (decision 2026-12-18-weeks-of-seven-days)', () => {
+  it('week n starts 7 × (n − 1) days after week 1', () => {
+    expect(weekStart('2026-12-13', 1)).toBe('2026-12-13');
+    expect(weekStart('2026-12-13', 3)).toBe('2026-12-27');
+    expect(weekStart('2026-10-19', 2)).toBe('2026-10-26'); // across the change of the clock
+  });
+  it('to come, running, late until day 14, then inactive', () => {
+    expect(stateOf('2026-12-14', '2026-12-13')).toBe('waiting');
+    expect(stateOf('2026-12-14', '2026-12-14')).toBe('running');
+    expect(stateOf('2026-12-14', '2026-12-20')).toBe('running');
+    expect(stateOf('2026-12-14', '2026-12-21')).toBe('late');
+    expect(stateOf('2026-12-14', '2026-12-27')).toBe('late');
+    expect(stateOf('2026-12-14', '2026-12-28')).toBe('inactive');
   });
 });

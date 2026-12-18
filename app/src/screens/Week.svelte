@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
+  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, restartBlock, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
   import BlockGuide from './BlockGuide.svelte';
@@ -11,7 +11,8 @@
   import Nav from './Nav.svelte';
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
-  import { paceOf } from '../lib/pace.ts';
+  import { paceOf, stateOf } from '../lib/pace.ts';
+  import { dayWords, longDay } from '../lib/dates.ts';
   import { itemMinutes, minutesOf } from '../lib/time.ts';
   import { autoplan, blockLabel, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
 
@@ -47,7 +48,30 @@
   const canFinish = $derived(syncState.pending === 0 && !syncState.offline);
   const nameOf = (id: string) => week?.exercises.find((e) => e.id === id);
   const deload = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
-  const pace = $derived(week?.started ? paceOf({ items: week.items.map((i) => ({ id: i.id, minutes: itemMinutes(week!, i) })), logs: week.logs, started: week.started, deload }) : null);
+  const pace = $derived(week?.started ? paceOf({ items: week.items.map((i) => ({ id: i.id, minutes: itemMinutes(week!, i) })), logs: week.logs, started: week.started, weekNo: week.weekNo, deload }) : null);
+  // Weeks of 7 days (decision 2026-12-18-weeks-of-seven-days): before its day 1 (it can be planned, not ticked), running, late, or inactive (past day 14).
+  const when = $derived(!week?.started ? 'running' : stateOf(week.started));
+  /** "Week 4", or "Deload week". */
+  const nameOfWeek = (n: number) => (isDeload(n, week!.program.weeks) ? 'Deload week' : `Week ${n}`);
+  const weekday = (day: string) => { const w = dayWords(day); return w === 'today' || w === 'tomorrow' ? w : new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'long' }); };
+  // Before its 7 days are over, a week is finished only once everything is logged, done or skipped (owner, 2026-12-18).
+  const open = $derived(week ? week.items.some((i) => !week!.logs[i.id]) : false);
+  const notYet = $derived(when === 'running' && open);
+  /** Day 8's weekday: "Monday". */
+  const dayEight = $derived(week?.started ? new Date(new Date(`${week.started}T12:00`).getTime() + 7 * 86_400_000).toLocaleDateString('en-GB', { weekday: 'long' }) : '');
+  let restarting = $state(false);
+  async function restart() {
+    restarting = true;
+    failed = '';
+    try {
+      await restartBlock(week!);
+      deletedCache();
+      location.reload();
+    } catch (e) {
+      failed = (e as Error).message;
+      restarting = false;
+    }
+  }
   /** "1 h 30", "20 min", "0 min". */
   const hm = (m: number) => (m < 0.5 ? '0 min' : formatMinutes(m));
   let ending = $state(false);
@@ -224,6 +248,15 @@
   <h1>No training program yet</h1>
   <p class="muted">Set your goal first. Then build it up, block by block.</p>
   <button class="primary wide" onclick={() => (location.hash = '/program')}>Create a training program</button>
+{:else if when === 'inactive'}
+  <!-- Past day 14 without finishing the week: the block starts again (owner, decision 2026-12-18-weeks-of-seven-days). -->
+  <section>
+    <div class="title"><h1>{deload ? 'Deload' : blockLabel(week.program)}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">Stopped in {deload ? 'the deload week' : `week ${week.weekNo}`}</span></div>
+    <p class="line">It’s been a while.</p>
+    <p class="small">{deload ? 'Choose your next block.' : 'Start again from week 1, today. Your logs stay in your LogBook.'}</p>
+  </section>
+  <button class="primary wide" style="margin-top:12px" disabled={restarting} onclick={deload ? endDeload : restart}>{deload ? 'Choose your next block' : `Restart ${blockLabel(week.program)}`}</button>
+  {#if failed}<p class="error" role="alert">{failed}</p>{/if}
 {:else}
   <section>
     <div class="spread" class:open={wholeGoal}>
@@ -235,17 +268,18 @@
       <p class="label">Trained this week</p>
       <div class="trained">
         <span class="big">{hm(minutes.done)} <span>of {hm(minutes.total)}</span></span>
-        {#if pace}<span class="status" class:late={pace.state === 'behind'} class:over={pace.state === 'over'} title={pace.text}>{pace.short}</span>{/if}
+        {#if when === 'waiting'}<span class="status" title={`${nameOfWeek(week.weekNo)} starts ${dayWords(week.started!)}`}>Starts {weekday(week.started!)}</span>
+        {:else if pace}<span class="status" class:late={pace.state === 'behind' || pace.state === 'late'} title={pace.text}>{pace.short}</span>{/if}
       </div>
       <div class="days" role="img" aria-label={`${hm(minutes.done)} of ${hm(minutes.total)} trained${pace ? `, day ${pace.day}${pace.day <= 7 ? ' of 7' : ''}. ${pace.text}` : ''}`}>
         {#each Array.from({ length: 7 }, (_, d) => d) as d (d)}
-          <span class="seg"><i class:late={pace?.state === 'behind' || pace?.state === 'over'} style:width={`${Math.max(0, Math.min(1, minutes.total ? (minutes.done * 7) / minutes.total - d : 0)) * 100}%`}></i></span>
+          <span class="seg"><i class:late={when !== 'waiting' && (pace?.state === 'behind' || pace?.state === 'late')} style:width={`${Math.max(0, Math.min(1, minutes.total ? (minutes.done * 7) / minutes.total - d : 0)) * 100}%`}></i></span>
         {/each}
         {#each Array.from({ length: 7 }, (_, d) => d) as d (d)}
           <span class="letter" class:today={pace?.day === d + 1}>{'MTWTFSS'[((pace?.firstWeekday ?? 0) + d) % 7]}</span>
         {/each}
       </div>
-      <p class="small">{expected.length - done ? `${expected.length - done} exercise${expected.length - done === 1 ? '' : 's'} left` : 'Every exercise done'}</p>
+      {#if when !== 'waiting'}<p class="small">{expected.length - done ? `${expected.length - done} exercise${expected.length - done === 1 ? '' : 's'} left` : 'Every exercise done'}</p>{/if}
     {/if}
   </section>
 
@@ -269,7 +303,7 @@
       {#each items as item (item.id)}
         {@const ex = nameOf(item.exercise_id)!}
         <div data-item={item.id} class="slot" class:lifted={moving === item.id} class:landed={landed === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
-          <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} onpick={() => (picked = item.id)} />
+          <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} onpick={() => (picked = item.id)} closed={when === 'waiting'} />
         </div>
       {:else}
         {#if d && drag?.to?.day !== d}<p class="rest">Rest</p>{/if}
@@ -307,10 +341,13 @@
       <div class="row"><button class="primary" disabled={!canFinish} onclick={endDeload}>Yes, finish</button><button class="link" onclick={() => (ending = false)}>Not yet</button></div>
       {#if failed}<p class="error" role="alert">{failed}</p>{/if}
     </div>
+  {:else if when === 'waiting'}
+    <p class="muted next">{nameOfWeek(week.weekNo)} starts {dayWords(week.started!)}</p>
   {:else}
-  <button class="primary wide" style="margin-top:12px" disabled={!canFinish} onclick={() => { if (deload) ending = true; else location.hash = '/review'; }}>
+  <button class="primary wide" style="margin-top:12px" disabled={!canFinish || notYet} onclick={() => { if (deload) ending = true; else location.hash = '/review'; }}>
     {!canFinish ? 'Sync logs to finish the week' : deload ? 'Finish deload week' : 'Finish week'}
   </button>
+  {#if notYet}<p class="muted next">Log or skip every exercise to finish before {dayEight}</p>{/if}
   {/if}
 {/if}
 
@@ -370,7 +407,8 @@
   .big span { font-size: 14px; font-weight: 400; color: #c9cbd3; }
   .status { font-size: 13px; color: var(--green); white-space: nowrap; }
   .status.late { color: #ffb0b0; }
-  .status.over { color: #c9cbd3; }
+  .line { margin: 14px 0 2px; font-size: 18px; font-weight: 600; }
+  .next { margin: 18px 0 4px; text-align: center; }
   /* The 7 days: each bar is a seventh of the week's time; the letters under them are the days. */
   .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px 4px; }
   .seg { position: relative; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / 0.18); }

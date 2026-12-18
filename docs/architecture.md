@@ -65,9 +65,9 @@ input: a tap on an exercise card (done, values, RPE, note, flexibility)
 5. "Finish week" is refused until every waiting log is sent
 ```
 
-**Finishing a week.** Home → "Finish week" → `#/review`: `stats.ts` sums the week, `suggest.ts` proposes next week's target for each exercise within `limits.ts`, the person adjusts, then `start_next_week()` creates the next week's `week_items`. After the last training week, `start_deload()` starts the deload week (`coach-core/src/deload.ts`); finishing it (`finish_block()`) leads to choosing the next block.
+**Finishing a week.** Home → "Finish week" → `#/review`: `stats.ts` sums the week, `suggest.ts` proposes next week's target for each exercise within `limits.ts`, the person adjusts, then `start_next_week()` creates the next week's `week_items`. Every week is 7 days on a fixed rhythm: week n's day 1 is `programs.week_one` (null: `start_date`) + 7 × (n − 1) (`weekStart` and `stateOf` in `app/src/lib/pace.ts`; `decisions/2026-12-18-weeks-of-seven-days.md`). Before its 7 days are over, a week is finished only when everything is logged; then the next week shows at once and can be planned, not ticked, until its day 1 (`stateOf` = `waiting`, `ItemCard` `closed`). A week can be finished until its day 14; after that the person is inactive and home offers to restart the block from week 1, today (`restartBlock`: the old block ends, a new one with the same exercises and targets). After the last training week, `start_deload()` starts the deload week (`coach-core/src/deload.ts`); finishing it (`finish_block()`) leads to choosing the next block.
 
-**A new block.** Program card → choose a phase → `#/editor/<phase>`: start from the ready-made block (`protocol.ts`, by phase, climbing style and climbing days per week), from the last block, or empty → "Start block" calls `create_program()`.
+**A new block.** Program card → choose a phase → `#/editor/<phase>`: start from the ready-made block (`protocol.ts`, by phase, climbing style and climbing days per week), from the last block, or empty → "Start block" calls `create_program()`. When the last week of the block before it started less than 14 days ago, the new block keeps the rhythm: it starts 7 days after that week did, and its date can't be changed (`rhythmStart`).
 
 **Logging in.** Email → Supabase Auth sends a 6-digit code (template `supabase/templates/code.html`, through Brevo). `before_user_created_hook` refuses addresses not in `allowed_emails`. `handle_new_user` creates the profile; the founder sends a friend request (`founder_befriend`).
 
@@ -97,6 +97,7 @@ The app keeps on the phone: the waiting logs (IndexedDB), the last copy of the w
 8. **Blocks can repeat a phase or go forward, never back.** A custom block (`theme = 'custom'`, named in `programs.name`) fits anywhere and doesn't count in that order (`lastPhase()`; `decisions/2026-12-18-custom-block.md`). The same exercise = same `movement_key` + `type` + `grip`. The type is a hidden label, set once (`typeFor`). What an exercise tracks is `exercise_library.tracks` (null: worked out by `tracksOf`), read through `tracksFor` in `coach-core/src/tracks.ts`. Changing it never rewrites a log. Sets that differ are a list on the same row, checked by `valid_sets()` (`decisions/2026-12-17-track-numbers-instead-of-type.md`).
 9. **Negative weight is never suggested**, unless the person's own weight is already below 0: if a hang is too hard, the hold gets bigger. People can enter it themselves (a pulley).
 10. **Logs can be sent twice safely** (`logs.week_item_id` is unique).
+11. **Every week is 7 days**, on a fixed rhythm from week 1, whatever weekday that is (owner, 2026-12-18). `week_reviews.accepted_at` says when a week was finished, not when the next one starts.
 
 ## 6. Exercises
 

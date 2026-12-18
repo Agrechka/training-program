@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { endBlock, signUpWithBlock, sql } from './helpers.ts';
+import { endBlock, signUpWithBlock, sql, weekPassed } from './helpers.ts';
 
 const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d; };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -68,8 +68,10 @@ test('the logbook shows what I logged, by day and by training program', async ({
 
   // Week 2 and an ended block stay in the book.
   await page.goto('/#/');
+  await weekPassed(page, 7);
   await page.getByRole('button', { name: 'Finish week' }).click();
   await page.getByRole('button', { name: 'Start week 2' }).click();
+  await weekPassed(page);
   await expect(page.getByText('Week 2 of 5')).toBeVisible();
   await endBlock(page);
   await expect(page.getByRole('button', { name: 'Create a power block' })).toBeVisible();

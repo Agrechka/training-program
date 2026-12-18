@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { inOrder, isClimbing, PHASE_ORDER, rulesFor, suggest, tracksFor, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Track, type Values } from 'coach-core';
 import { dayOf } from './dates.ts';
+import { stateOf, weekStart } from './pace.ts';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
 import { asTracked, performed, readValues, writeValues } from './values.ts';
 
@@ -20,6 +21,8 @@ export interface Cycle extends CycleFields {
 /** A block. */
 export interface Program {
   id: string; theme: Theme; name?: string | null; weeks: number; start_date: string; status: string; cycle: CycleFields & { id: string };
+  /** Day 1 of week 1 of the rhythm, when it isn't start_date (blocks running when weeks became 7 days). */
+  week_one?: string | null;
 }
 export interface Exercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
@@ -47,7 +50,7 @@ export interface Week {
   weekNo: number;
   items: Item[];
   logs: Record<string, Log>;
-  /** The day this week was started (YYYY-MM-DD). Missing in an older offline copy. */
+  /** This week's day 1 (YYYY-MM-DD): 7 days after the last one's (decision 2026-12-18-weeks-of-seven-days). Missing in an older offline copy. */
   started?: string;
   /** The last time I did each exercise before this week, by exercise. Missing in an older offline copy. */
   last?: Record<string, Past>;
@@ -132,6 +135,8 @@ export async function loadWeek(): Promise<Week | null> {
       supabase.from('week_items').select('*').eq('program_id', program.id),
     ]);
     if (e1 || e2) throw e1 ?? e2;
+    // The last week, also before its day 1 (finished early): it can be planned, not ticked (owner, 2026-12-18).
+    const weekOne = (program.week_one ?? program.start_date) as string;
     const weekNo = Math.max(...(allItems ?? []).map((i) => i.week_no as number));
     const items = (allItems ?? []).filter((i) => i.week_no === weekNo).map(toItem);
     const lastIds = (allItems ?? []).filter((i) => i.week_no === weekNo - 1).map((i) => i.id as string);
@@ -149,9 +154,7 @@ export async function loadWeek(): Promise<Week | null> {
     const current = inOrder(((exercises ?? []) as Exercise[]).filter((e) => items.some((i) => i.exercise_id === e.id)), program.theme as Theme, (e) => ({ ...e, focus: e.library?.focus }));
     // Extra: the week works without it.
     const last = await lastTimes(current, items.map((i) => i.id)).catch(() => ({}));
-    const { data: before } = weekNo === 1 ? { data: null } : await supabase.from('week_reviews').select('accepted_at')
-      .eq('program_id', program.id).eq('week_no', weekNo - 1).maybeSingle();
-    const started = weekNo === 1 ? program.start_date : before?.accepted_at ? dayOf(before.accepted_at as string) : undefined;
+    const started = weekStart(weekOne, weekNo);
     const week: Week = { program, exercises: current, weekNo, started, items, logs: logMap, last, lastNotes };
     localStorage.setItem(CACHE_KEY, JSON.stringify(week));
     syncState.offline = false;
@@ -359,6 +362,18 @@ export async function finishBlock(programId: string) {
   localStorage.removeItem(CACHE_KEY);
 }
 
+/** Inactive (a week not finished by day 14): the same block again from week 1, today, with this week's
+    exercises and targets. The old block ends; its logs stay (decision 2026-12-18-weeks-of-seven-days). */
+export async function restartBlock(week: Week) {
+  const p = week.program;
+  const exercises: NewExercise[] = week.exercises.map((e) => ({
+    name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
+    coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week, target: targetOf(week, e),
+  }));
+  await finishBlock(p.id);
+  await createProgram({ theme: p.theme, ...(p.theme === 'custom' && p.name ? { name: p.name } : {}), weeks: p.weeks, start_date: dayOf(new Date()), exercises });
+}
+
 /** Deletes the block with its weeks, logs and comments. My exercises stay. */
 export async function deleteBlock(programId: string) {
   const { error } = await supabase.from('programs').delete().eq('id', programId);
@@ -467,6 +482,18 @@ export async function saveWeekExercises(week: Week, list: NewExercise[]) {
   }
   const gone = week.exercises.filter((x) => !list.some((e) => e.id === x.id)).map((x) => x.id);
   if (gone.length) check(await supabase.from('week_items').delete().in('exercise_id', gone).eq('week_no', week.weekNo));
+}
+
+/** A new block keeps the rhythm when the last week of the block before it, in this training program, started less
+    than 14 days ago: it starts 7 days after that week did, and can't be moved. Else null: any day (decision 2026-12-18-weeks-of-seven-days). */
+export async function rhythmStart(cycleId: string): Promise<string | null> {
+  const { data: prog } = await supabase.from('programs').select('id, start_date, week_one').eq('cycle_id', cycleId).eq('status', 'completed')
+    .order('completed_at', { ascending: false }).limit(1).maybeSingle();
+  if (!prog) return null;
+  const { data: last } = await supabase.from('week_items').select('week_no').eq('program_id', prog.id).order('week_no', { ascending: false }).limit(1).maybeSingle();
+  if (!last) return null;
+  const weekOne = (prog.week_one ?? prog.start_date) as string;
+  return stateOf(weekStart(weekOne, last.week_no as number)) === 'inactive' ? null : weekStart(weekOne, (last.week_no as number) + 1);
 }
 
 /** Last block's exercises and their latest targets, to prefill the next block. */

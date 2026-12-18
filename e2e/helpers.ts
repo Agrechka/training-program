@@ -61,16 +61,34 @@ export async function createProgram(page: Page, climbing: 'Bouldering' | 'Sport 
   await expect(page.getByRole('heading', { name: 'New block' })).toBeVisible();
 }
 
+/** Weeks are 7 days on a fixed rhythm (decision 2026-12-18-weeks-of-seven-days): a week finished early waits for the
+    next one's day 1, and is finished early only when everything is logged. This moves my running block back so its latest
+    week started `ago` days ago (7: its 7 days are over, it can be finished as it is), as if the days had passed, and reloads. */
+export async function weekPassed(page: Page, ago = 0) {
+  const uid = await page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.endsWith('-auth-token'))!;
+    return JSON.parse(localStorage.getItem(k)!).user.id as string;
+  });
+  const today = await page.evaluate(() => new Date().toLocaleDateString('sv')); // YYYY-MM-DD, by the page's clock
+  // Back by as many days as its latest week's day 1 is ahead of today.
+  sql(`update public.programs p set start_date = p.start_date - k.d, week_one = p.week_one - k.d
+    from (select x.id, greatest(0, coalesce(x.week_one, x.start_date) + 7 * (max(w.week_no) - 1) - '${today}'::date + ${ago}) as d
+            from public.programs x join public.week_items w on w.program_id = x.id
+           where x.user_id = '${uid}' and x.status = 'active' group by x.id) k where k.id = p.id`);
+  await page.reload();
+}
+
 /** From My week, with a running block. Ending it goes through its deload week. */
 export async function endBlock(page: Page, how: 'End block' | 'Delete block' = 'End block') {
   await page.getByRole('button', { name: 'Edit week' }).click();
   await page.getByRole('button', { name: how, exact: true }).click();
   await page.getByRole('button', { name: `Yes, ${how.toLowerCase()}` }).click();
-  if (how === 'End block') await finishDeload(page);
+  if (how === 'End block') { await expect(page.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible(); await weekPassed(page); await finishDeload(page); }
 }
 
 export async function finishDeload(page: Page) {
   await expect(page.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible();
+  await weekPassed(page, 7);
   await page.getByRole('button', { name: 'Finish deload week' }).click();
   await page.getByRole('button', { name: 'Yes, finish' }).click();
   await expect(page.getByRole('heading', { name: 'Choose your next block' })).toBeVisible();

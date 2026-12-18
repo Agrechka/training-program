@@ -71,7 +71,7 @@ test('the home page says how much I trained this week, and whether I keep up', a
 
   sql(`delete from public.logs where week_item_id in (select id from public.week_items where program_id = ${P})`);
   await on('2026-12-23');
-  await expect(card.locator('.status')).toHaveText('7 days over');
+  await expect(card.locator('.status')).toHaveText('Finish by Sunday'); // week 2 started on the 21st; this one can be finished until day 14
   await expect(card.locator('.letter.today')).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

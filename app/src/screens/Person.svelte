@@ -50,7 +50,7 @@
   type It = FriendWeek['items'][number];
   const on = (day: number | null) => (week?.items ?? []).map((it, k) => ({ it, k })).filter(({ it }) => it.day === day)
     .sort((a, b) => (a.it.day_order ?? 999) - (b.it.day_order ?? 999) || a.k - b.k).map(({ it }) => it);
-  const first = $derived(week?.program ? firstWeekday(week.program.start_date) : 0);
+  const first = $derived(week?.program ? firstWeekday(week.program.week_one ?? week.program.start_date) : 0);
   const days = $derived(Array.from({ length: 7 }, (_, k) => ((first + k) % 7) + 1));
   const planned = $derived(week?.items.some((i) => i.day) ?? false);
   const today = (new Date().getDay() + 6) % 7 + 1;

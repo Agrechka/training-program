@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { createProgram, finishDeload, latestCode, MAIL, signUp, signUpWithBlock, sql, startFixedBlock } from './helpers.ts';
+import { createProgram, finishDeload, latestCode, MAIL, signUp, signUpWithBlock, sql, startFixedBlock, weekPassed } from './helpers.ts';
 
 test('invite-only login, block setup, logging, finish week, start week 2', async ({ page }) => {
   const email = `athlete+${Date.now()}@example.com`;
@@ -64,6 +64,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   await expect(boulder.getByText('Saved', { exact: true })).toBeVisible(); // by itself
 
   // Finish week → review with rules prefill.
+  await weekPassed(page, 7);
   await page.getByRole('button', { name: 'Finish week' }).click();
   await expect(page.getByRole('heading', { name: 'Week 1 review' })).toBeVisible();
   await expect(page.getByText('11 / 11')).toBeVisible();
@@ -76,6 +77,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   // Override pull-ups by hand, then start week 2.
   await pull.getByLabel('kg', { exact: true }).fill('19');
   await page.getByRole('button', { name: 'Start week 2' }).click();
+  await weekPassed(page);
   await expect(page.getByText('Week 2 of 5')).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Max hangs' }).first().getByText('5×10s +11kg @20mm')).toBeVisible();
   await expect(page.locator('.card', { hasText: 'Weighted pull-ups' }).getByText('3×3 +19kg')).toBeVisible();
@@ -126,10 +128,13 @@ test('every block ends with the same deload week', async ({ page }) => {
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('Week 1 of 1')).toBeVisible();
 
+  await weekPassed(page, 7);
+
   await page.getByRole('button', { name: 'Finish week' }).click();
   await expect(page.getByRole('heading', { name: 'Next: your deload week' })).toBeVisible();
   await page.screenshot({ path: 'test-results/d-review.png' });
   await page.getByRole('button', { name: 'Start deload week' }).click();
+  await weekPassed(page);
   const card = page.locator('section').first();
   await expect(card.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible(); // one line, like the other weeks
   await expect(card.locator('.when')).toHaveText('After general fitness');

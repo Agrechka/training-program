@@ -18,11 +18,13 @@
 
   // comments and myId are missing while offline.
   // ondrag: the grip on the right was pressed, to move the card; onpick: it was chosen with the keyboard (Week.svelte).
-  let { week, item, exercise, lastNote, myId, comments = $bindable(), ondrag, onpick }: {
-    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[]; ondrag?: (e: PointerEvent) => void; onpick?: () => void;
+  // closed: nothing new can be logged (a week finished early, or one to come); what is logged can still be changed.
+  let { week, item, exercise, lastNote, myId, comments = $bindable(), ondrag, onpick, closed = false }: {
+    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[]; ondrag?: (e: PointerEvent) => void; onpick?: () => void; closed?: boolean;
   } = $props();
 
   const log = $derived(week.logs[item.id]);
+  const readOnly = $derived(closed && !log);
   const isSession = $derived(isClimbing(exercise));
   const tracks = $derived(tracksOfItem(exercise, item.target));
   let open = $state(false);
@@ -102,6 +104,7 @@
     else save();
   }
   function quickDone() {
+    if (readOnly) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(item.target), note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
   }
   /** Only what is logged: rest is part of the plan. */
@@ -110,6 +113,7 @@
     return tidy(rest, tracks, true);
   }
   function store() {
+    if (readOnly) return;
     if (rpe == null && !rpeOptional) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: logged(actual), note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
   }
@@ -120,6 +124,7 @@
     open = false;
   }
   function saveSkip() {
+    if (readOnly) return;
     void saveLog(week, { week_item_id: item.id, done: false, rpe: null, actual: {}, note: note.trim() || null, flexibility: null, logged_at: loggedAt(day || today(), log?.logged_at) });
   }
   function skip() {
@@ -156,9 +161,9 @@
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
     {#if log?.done}<span class="rpe">{effort(log.rpe)}</span>
     {:else if log}<span class="muted">skipped</span>
-    {:else if adaptive && !open}<span class="todo" aria-hidden="true"></span>{/if}
+    {:else if adaptive && !open && !closed}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
-  {#if !log && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
+  {#if !log && !closed && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
   {#if ondrag}<button class="grip" title="Drag to move, or tap and choose a day" aria-label={`Move ${exercise.name}`} onpointerdown={ondrag} onclick={(e) => { if (e.detail === 0) onpick?.(); }}><Icon name="grip-vertical" size={20} /></button>{/if}
   </div>
   {#if needsRpe && !(log && !log.done)}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises require an RPE</p>{/if}
@@ -171,6 +176,7 @@
 
       {#if rest}<p class="muted">Rest {rest}</p>{/if}
 
+      {#if !readOnly}
       <div class="spread"><span class="muted">How hard was it?{rpeOptional ? ' (optional)' : ''}</span><span class="muted">RPE</span></div>
       <div class="chips" role="group" aria-label="RPE">
         {#each Array.from({ length: 10 }, (_, i) => i + 1) as r}
@@ -201,12 +207,15 @@
       {:else if log?.note}
         <p class="muted">“{log.note}”</p>
       {/if}
+      {/if}
       <div class="row actions">
+        {#if !readOnly}
         {#if !details}<button class="link" onclick={() => (details = true)}>{tracks.length && !(isSession && !item.target.sets) ? 'Numbers & note' : 'Add note'}</button>{/if}
         {#if log && !log.done}<button class="link" onclick={clear}>Undo skip</button>
         {:else}
           <button class="link" onclick={skip}>Skip</button>
           {#if log}<button class="link" onclick={clear}>Clear</button>{/if}
+        {/if}
         {/if}
         {#if exercise.library_id && !isRecommended(exercise)}
           <button class="link edit-ex" aria-label={`Edit ${exercise.name}`} title="Edit exercise"

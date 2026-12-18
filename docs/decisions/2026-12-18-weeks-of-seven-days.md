@@ -1,6 +1,6 @@
 ---
 date: 2026-12-18T16:00
-status: proposed
+status: accepted
 superseded_by:
 affects: [app/src/lib/data.svelte.ts, app/src/lib/pace.ts, app/src/lib/order.ts, app/src/screens/Week.svelte, app/src/screens/Review.svelte, app/src/screens/Editor.svelte, app/src/screens/Person.svelte, coach-core/src/timeline.ts, supabase/migrations/]
 ---
@@ -17,7 +17,7 @@ Problem report e3bbf859 (the calendar should follow the week plan, pull request 
 - Week n starts exactly 7 × (n − 1) days later. Every week, the deload week included, is 7 days.
 - A next block started while a week was still in place (its deload week started less than 14 days ago) starts exactly 7 days after that deload week started: the Editor shows that date and it can't be changed. Otherwise (the first block, or after a break) it starts on the day chosen.
 
-**Finishing early.** "Start week n" after the review creates next week as today, but until its first day comes, home stays on the finished week, with "Next week starts Monday 21 December" instead of "Finish week". Nothing of the next week can be ticked before then.
+**Finishing early.** Before its 7 days are over, a week can be finished only once every exercise is logged, done or skipped (owner, 2026-12-18): until then "Finish week" is greyed out, with "Log or skip every exercise to finish before Monday" (day 8) under it; `#/review` sends back home. Once finished, home shows the next week at once (the owner changed her mind after the demo, 2026-12-18: staying on the finished week left nothing to do): it can be planned (Auto-plan, moves, Edit week) but nothing ticked until its day 1. The card says "Starts Monday", the bottom "Deload week starts Monday 21 December" instead of "Finish week". A block whose start date is later looks the same. The check is in the app: the database would still accept an early finish from an old app.
 
 **Finishing late.** A week can be finished during the next 7 days (days 8 to 14): everything goes on, and the next week has the days it has left (its pace counts from its own day 1, so it may start behind). Not finished by the end of day 14: the person is **inactive**. Home shows one card instead of the week: "You've been away for a while. Restart <phase> from today", with one button. It starts the same block again at week 1, from today (a new block with the same exercises and last targets; the old one ends). What was logged stays in the LogBook.
 
@@ -37,8 +37,9 @@ Problem report e3bbf859 (the calendar should follow the week plan, pull request 
 - **A week started at the weekend begins on Monday** (today's rule): rejected; the first week starts on the real day.
 - **Rewrite `start_date` of active blocks** instead of adding `week_one`: rewrites what people chose, and the LogBook shows that date.
 - **Next week starts as soon as the last is finished**: weeks would have different lengths.
+- **Home stays on the finished week until the next one starts** (the owner's first choice): in the demo, nothing could be planned and "Week done" read wrong.
 - **Inactive offers "go on" or "end block" too**: the owner chose one button, restart.
 
 ## Open
-- Words of the two new home states: to be checked with the designer before building.
+- The words are the designer's (2026-12-18).
 - A pause for a trip or injury (`pauses`, nothing in the app creates one yet) would move the rhythm: not part of this.

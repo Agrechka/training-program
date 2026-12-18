@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProgram, signUp, sql } from './helpers.ts';
+import { createProgram, signUp, sql, weekPassed } from './helpers.ts';
 
 test('a running protocol block can be changed: add, remove, sessions, numbers', async ({ page }) => {
   const email = `edit+${Date.now()}@example.com`;
@@ -92,10 +92,12 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await expect(card('Campus ladders').getByText(/RPE 8 · 4 sets of 1 ladder/)).toBeVisible();
 
   // The next week carries the changes on, and the protocol itself is untouched.
+  await weekPassed(page, 7);
   await page.getByRole('button', { name: 'Finish week' }).click();
   await expect(card('Wrist curls').last()).toContainText('this week');
   await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start week 2' }).click();
+  await weekPassed(page);
   await expect(page.getByText('Week 2 of 4')).toBeVisible();
   await expect(page.getByText('19 exercises left', { exact: true })).toBeVisible();
 

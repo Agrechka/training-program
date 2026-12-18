@@ -4,12 +4,12 @@
     blockLabel, buildProtocol, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
-  import { dayOf } from '../lib/dates.ts';
+  import { dayOf, dayWords, longDay } from '../lib/dates.ts';
   import { startDeload } from '../lib/deload.ts';
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, currentCycle, deleteBlock, renameBlock, lastTimes, loadWeek, previousExercises, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Past, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, currentCycle, deleteBlock, renameBlock, lastTimes, loadWeek, previousExercises, rhythmStart, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Past, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
@@ -37,6 +37,9 @@
   const custom = $derived((week?.program.theme ?? theme) === 'custom');
   let weeks = $state(4);
   let startDate = $state(dayOf(new Date()));
+  /** Set when the block keeps the rhythm of the one before: its fixed day 1 (decision 2026-12-18-weeks-of-seven-days). */
+  let fixedStart = $state<string | null>(null);
+  let about = $state<HTMLDialogElement>();
   let exercises = $state<NewExercise[]>([]);
   let library = $state<LibraryExercise[]>([]);
   let own = $state(false); // without the protocol
@@ -70,6 +73,8 @@
         const [prev, lib, c] = await Promise.all([previousExercises(), myExercises(), currentCycle()]);
         if (!c) return void (location.hash = '/program');
         cycle = c;
+        fixedStart = await rhythmStart(c.id).catch(() => null);
+        if (fixedStart) startDate = fixedStart;
         const last = lastPhase(c.blocks.map((b) => b.theme)); // custom blocks don't count
         theme = wanted === 'custom' ? 'custom' : openPhases(last).find((t) => t === wanted) ?? nextPhase(last, c.climbing) ?? openPhases(last)[0];
         library = lib;
@@ -428,7 +433,19 @@
   {/if}
   <div class="row">
     <span><label for="weeks">Weeks</label><input id="weeks" type="number" min="1" max="12" bind:value={weeks} /></span>
+    {#if fixedStart}
+      <span style="flex:1"><span class="label">Start date</span>
+        <span class="fixed">{fixedStart < dayOf(new Date()) ? `Started ${longDay(fixedStart)}` : dayWords(fixedStart).replace(/^./, (c) => c.toUpperCase())}<button class="icon info" aria-label="About the start date" onclick={() => about?.showModal()}><Icon name="info-circle" size={18} /></button></span></span>
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Escape closes it too) -->
+      <dialog bind:this={about} aria-label="Start date" onclick={(e) => { if (e.target === about) about?.close(); }}>
+<div class="in">
+        <div class="spread"><h1>Start date</h1><button class="icon" aria-label="Close" onclick={() => about?.close()}>✕</button></div>
+        <p>Weeks are 7 days. This block starts the day after your deload week.{fixedStart < dayOf(new Date()) ? ' Week 1 has fewer days left.' : ''}</p>
+        </div>
+      </dialog>
+    {:else}
     <span style="flex:1"><label for="start">Start date</label><input id="start" type="date" bind:value={startDate} /></span>
+    {/if}
   </div>
   <p class="muted" data-testid="deload">{weeks > 0 ? `Week ${weeks + 1} is your deload week` : 'Then comes your deload week'}. {DELOAD_TEXT}</p>
 
@@ -450,6 +467,13 @@
 {/if}
 
 <style>
+  .label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .fixed { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+  dialog { border: 0; padding: 0; width: min(528px, calc(100vw - 24px)); border-radius: 22px; color: var(--text); background: var(--card); text-align: left; }
+  dialog::backdrop { background: rgb(23 24 28 / 0.45); }
+  dialog .in { padding: 14px 18px 24px; font-size: 15px; }
+  dialog h1 { font-size: 20px; margin: 0; }
+  dialog p { margin: 8px 0 0; }
   h2 .time { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 6px; }
   /* "Exercises" and the week's totals on one line: the totals shrink a little if needed. */
   h2.total { display: flex; align-items: baseline; white-space: nowrap; }

@@ -2,6 +2,8 @@
   import { onMount } from 'svelte';
   import { DELOAD_TEXT, isDeload, tidy, type WeekStats } from 'coach-core';
   import { startDeload } from '../lib/deload.ts';
+  import { dayOf } from '../lib/dates.ts';
+  import { stateOf } from '../lib/pace.ts';
   import { loadWeek, openReview, saveDraftEdits, startNextWeek, tracksOfItem, type ProposalRow, type Week } from '../lib/data.svelte.ts';
   import { isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -21,7 +23,10 @@
     try {
       week = await loadWeek();
       // A deload week has nothing to review.
-      if (!week || isDeload(week.weekNo, week.program.weeks)) return void (location.hash = '/');
+      // Nor a week whose day 1 hasn't come (decision 2026-12-18-weeks-of-seven-days).
+      // Nor one finished before its 7 days are over with something not logged (owner, 2026-12-18).
+      const early = week?.started && stateOf(week.started) !== 'late' && week.items.some((i) => !week!.logs[i.id]);
+      if (!week || (week.started && week.started > dayOf(new Date())) || early || isDeload(week.weekNo, week.program.weeks)) return void (location.hash = '/');
       const r = await openReview(week);
       reviewId = r.review.id;
       stats = r.stats;
