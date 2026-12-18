@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    blockLabel, buildProtocol, withSides, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
+    blockLabel, buildProtocol, withSides, canSplit, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
   import { dayOf, dayWords, longDay, nextMonday, weekdayOf } from '../lib/dates.ts';
@@ -381,7 +381,7 @@
       {#if opened === ex}
       <ExerciseInfo name={ex.name} description={info.description} image_path={info.image_path} />
       {#if past[idOf(ex)]}<LastTime past={past[idOf(ex)]!} />{/if}
-      <SetFields id={`n-${i}`} bind:value={ex.target} tracks={tracksOfEx(ex)} own={!isRecommended(ex)}>
+      <SetFields id={`n-${i}`} bind:value={ex.target} tracks={tracksOfEx(ex)} split={canSplit(ex, tracksOfEx(ex))} own={!isRecommended(ex)}>
         <button type="button" class="link" aria-expanded={often} onclick={() => (often = !often)}>{ex.sessions_per_week}× a week</button>
       </SetFields>
       {#if often}<label for={`n-${i}-spw`}>Times a week</label><input id={`n-${i}-spw`} type="number" min="1" max={LIMITS.maxTimesAWeek} bind:value={ex.sessions_per_week} />{/if}

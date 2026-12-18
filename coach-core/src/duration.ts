@@ -8,19 +8,22 @@ export const CLIMB_MINUTES = { rope: 8, bouldering: 1.5 } as const;
 /** An exercise someone made that tracks nothing we can count. */
 export const UNKNOWN_MINUTES = 1;
 /** For an exercise someone made: seconds a rep takes, seconds a max set takes, and the rest between sets when they chose none. */
-const REP_S = 4, MAX_SET_S = 30, REST_S = 120;
+const LONG_S = 60, REP_S = 4, MAX_SET_S = 30, REST_S = 120;
 
 /** Minutes for an exercise someone made, from its sets, reps, times and rest. Null when there's nothing to count. */
 function fromNumbers(v: Values): number | null {
   const sets = v.by_set?.length ? v.by_set : Array.from({ length: v.sets ?? 1 }, () => v);
   // One side rests while the other works: the work counts for both sides, the rest once (owner, 2026-12-18).
-  const sided = sets.some((s) => 'side' in s && s.side), twice = v.each_side && !sided ? 2 : 1;
+  // A long rest between reps is shared too: the other side works in it.
+  const sided = sets.some((s) => 'side' in s && s.side), twice = v.each_side && !sided ? 2 : 1, shared = (v.off_s ?? 0) >= LONG_S;
   const left = sets.filter((s) => 'side' in s && s.side === 'left').length;
   const rests = sided ? Math.max(left, sets.length - left) : sets.length;
   let seconds = 0;
   for (const s of sets) {
     const reps = s.reps_per_set ?? s.reps;
-    const work = s.on_s != null && reps ? reps * s.on_s + (reps - 1) * (v.off_s ?? 0)
+    const off = reps ? (reps - 1) * (v.off_s ?? 0) : 0, right = 'side' in s && s.side === 'right' && left > 0;
+    if (s.on_s != null && reps && shared && !right) seconds += off;
+    const work = s.on_s != null && reps ? reps * s.on_s + (shared ? 0 : off)
       : s.minutes ? s.minutes * 60 : s.seconds ?? (reps ? reps * REP_S : v.max ? MAX_SET_S : null);
     if (work == null) return null;
     seconds += work * twice;
@@ -73,7 +76,10 @@ export const TIMING: Record<string, Timing> = {
   'sport-session': { climbs: 6.5, rests: 5.5, rest: 10 }, 'back-to-back-routes': { climbs: 8, rests: 3, rest: 10 },
 };
 
-/** A recommended exercise done one arm or leg at a time. */
+/** Recommended exercises usually done with both sides together, that can also be done with one at a time. */
+const ONE_SIDED = ['half-crimp-hang', 'open-hand-hang', 'repeaters', 'finger-curl', 'lock-off', 'scapular-pull-up', 'inverted-row', 'hamstring-curl', 'arnold-press', 'bench-press', 'triceps-extension'];
+export const canBeOneSided = (id: string): boolean => perSide(id) || ONE_SIDED.includes(id);
+/** A recommended exercise always done one arm or leg at a time. */
 export const perSide = (id: string): boolean => { const t = TIMING[id]; return !!t && 'sides' in t && t.sides === 2; };
 
 interface Timed { movement_key: string; type: ExType; grip?: string | null }
@@ -95,11 +101,12 @@ export function estimateMinutes(e: Timed, target: Values): { minutes: number; kn
   else if ('climbs' in t) minutes = t.climbs * CLIMB_MINUTES[c.discipline === 'rope' ? 'rope' : 'bouldering'] + t.rests * t.rest;
   else if ('hold' in t) {
     const sets = v.sets ?? 1;
-    const work = v.on_s != null ? (v.reps_per_set ?? 1) * (v.on_s + (v.off_s ?? 0)) : v.seconds ?? 0;
+    const twice = target.each_side ? 2 : 1, off = v.off_s ?? 0;
+    const work = v.on_s != null ? (v.reps_per_set ?? 1) * (off >= LONG_S ? twice * v.on_s + off : twice * (v.on_s + off)) : twice * (v.seconds ?? 0);
     // Long rests after every hang already include the one between sets.
     minutes = sets * (work / 60 + (v.on_s != null && (v.off_s ?? 0) >= 60 ? 0 : t.rest));
   } else {
-    const sides = t.sides ?? 1;
+    const sides = t.sides ?? (target.each_side ? 2 : 1);
     minutes = (v.sets ?? 1) * ((v.reps ?? 1) * t.rep * sides / 60 + t.rest * (t.restEachSide ? sides : 1));
   }
   return { minutes, known: true };

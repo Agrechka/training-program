@@ -119,6 +119,8 @@ export function suggest(input: SuggestInput): Suggestion {
   }
 
   if (onlySide(lastLog.actual)) return { target: { ...lastTarget }, reason: 'one side done: hold' };
+  // One arm says nothing about two. An exercise always done on each side can't be mistaken.
+  if (input.tracks && !tracks('sides') && !!lastLog.actual.each_side !== !!lastTarget.each_side) return { target: { ...lastTarget }, reason: 'not done the same way: hold' };
   if (mixed(lastLog)) return { target: { ...lastTarget }, reason: 'your sets differed: hold' };
 
   // Base for progression: the athlete's targets, but what they actually lifted,

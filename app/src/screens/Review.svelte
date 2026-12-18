@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { DELOAD_TEXT, isDeload, tidy, type WeekStats } from 'coach-core';
+  import { canSplit, DELOAD_TEXT, isDeload, tidy, type WeekStats } from 'coach-core';
   import { startDeload } from '../lib/deload.ts';
   import { dayOf } from '../lib/dates.ts';
   import { stateOf } from '../lib/pace.ts';
@@ -117,7 +117,7 @@
         <ExerciseIcon of={{ ...row, ...exerciseOf(row.exercise_id), ...exerciseOf(row.exercise_id)?.library }} />
         <div style="min-width:0"><strong>{row.name}</strong><div class="muted">this week: {formatTarget(row.type, row.current)}</div>{#if did(row)}<div class="muted">you did: {did(row)}</div>{/if}</div>
       </div>
-      <SetFields id={row.exercise_id} bind:value={row.target} tracks={ticks(row)} own={!isRecommended(exerciseOf(row.exercise_id)!)} onedit={() => edit(row)} />
+      <SetFields id={row.exercise_id} bind:value={row.target} tracks={ticks(row)} split={canSplit(exerciseOf(row.exercise_id)!, ticks(row))} own={!isRecommended(exerciseOf(row.exercise_id)!)} onedit={() => edit(row)} />
       <div class="muted">{row.reason}</div>
       {#if changed(row)}<div class="muted">rules: {formatTarget(row.type, row.baseline.target)} ({row.baseline.reason})</div>{/if}
     </div>

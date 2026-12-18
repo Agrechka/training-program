@@ -1,8 +1,8 @@
-// What people track in an exercise: any of six ticks, and whether it's done on each side. They decide which numbers are asked, shown and
+// What people track in an exercise: any of six ticks, and whether it's always done one side at a time. They decide which numbers are asked, shown and
 // suggested. `type` is only a fixed label from when the exercise was made: part of its identity.
 
-import { perSide } from './duration.ts';
-import { inCatalog, type Sortable } from './order.ts';
+import { canBeOneSided, perSide } from './duration.ts';
+import { inCatalog, isClimbing, type Sortable } from './order.ts';
 import type { ExType, SetValues, Side, Values } from './types.ts';
 
 export const TRACKS = ['sets', 'reps', 'edge', 'time', 'weight', 'distance', 'sides'] as const;
@@ -22,20 +22,26 @@ export function tracksOf(type: ExType, v: Values = {}): Track[] {
     type === 'REPS' ? ['sets', 'reps', 'weight']
       : type === 'HANG' ? ['sets', ...(v.on_s != null ? ['reps' as const] : []), 'edge', 'time', 'weight']
         : v.seconds != null ? ['sets', 'time'] : ['time'];
-  return [...t, ...(v.distance_m != null ? ['distance' as const] : []), ...(v.each_side ? ['sides' as const] : [])];
+  return v.distance_m != null ? [...t, 'distance'] : t;
 }
 
 /** What a block's exercise tracks. Recommended ones can't be changed, so they ignore the entry. */
 export function tracksFor(e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Track[] {
   const c = inCatalog(e);
   if (!c) return e.tracks || tracksOf(e.type, v);
-  return tracksOf(e.type, { ...v, each_side: perSide(c.id) });
+  return perSide(c.id) ? [...tracksOf(e.type, v), 'sides'] : tracksOf(e.type, v);
 }
 
-/** A plan made before its exercise was marked "Each side" (or after it no longer is) follows the exercise. */
+/** Whether left and right can be told apart: what someone made, and the recommended ones where it makes sense. */
+export function canSplit(e: Sortable & { type: ExType }, tracks: readonly Track[]): boolean {
+  const c = inCatalog(e);
+  return tracks.includes('sets') && !isClimbing(e) && (tracks.includes('sides') || !c || canBeOneSided(c.id));
+}
+
+/** An exercise always done on each side says so, also in a plan from before it was marked. Others only where left and right were split. */
 export function withSides(v: Values, tracks: readonly Track[]): Values {
-  const { each_side: _, ...rest } = v;
-  return tracks.includes('sides') ? { ...rest, each_side: true } : rest;
+  const { each_side, ...rest } = v;
+  return each_side || tracks.includes('sides') ? { ...rest, each_side: true } : rest;
 }
 /** The sets of one side, or null when the sets don't say their side. */
 export const setsOf = (v: Values, side: Side): SetValues[] | null =>

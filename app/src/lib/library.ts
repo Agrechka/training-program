@@ -1,7 +1,7 @@
 import { CATALOG, fit, FOCUS_LABEL, isClimbing, isDeload, startTarget, TRACK_LABEL, TRACKS, tracksFor, typeFor, type CatalogExercise, type ExType, type Focus, type ProtocolExercise, type Track, type Values } from 'coach-core';
 import { me, outbox, supabase, syncState, type NewExercise } from './data.svelte.ts';
 import { slug } from './slug.ts';
-import { asTracked, readValues, writeValues } from './values.ts';
+import { asTracked, readValues, sidesToo, writeValues } from './values.ts';
 
 export const BUCKET = 'exercise-images';
 
@@ -94,7 +94,7 @@ export const tracksNow = async (e: LibraryExercise): Promise<Track[]> =>
   e.tracks ?? tracksFor(e, (await lastSettings([e.id])).get(e.id)?.target ?? {});
 
 /** Sessions still to do this week ask for the new numbers. What was logged, and past weeks, stay as they were. */
-async function refit(entry: LibraryExercise, tracks: Track[]) {
+async function refit(entry: LibraryExercise, tracks: Track[], before: Track[]) {
   const { data, error } = await supabase.from('exercises')
     .select('id, programs!inner(status, user_id), week_items(*, logs(done))').eq('library_id', entry.id).eq('programs.status', 'active').eq('programs.user_id', await me());
   if (error) throw error;
@@ -102,7 +102,8 @@ async function refit(entry: LibraryExercise, tracks: Track[]) {
     const week = Math.max(...ex.week_items.map((i) => i.week_no));
     for (const i of ex.week_items) {
       if (i.week_no !== week || [i.logs ?? []].flat().some((l) => l.done)) continue;
-      const { error } = await supabase.from('week_items').update(writeValues(fit(readValues(i, 'target_'), tracks), 'target_')).eq('id', i.id as string);
+      const target = readValues(i, 'target_');
+      const { error } = await supabase.from('week_items').update(writeValues(fit(target, before.includes('sides') ? tracks : sidesToo(tracks, target)), 'target_')).eq('id', i.id as string);
       if (error) throw error;
     }
   }
@@ -112,7 +113,7 @@ async function refit(entry: LibraryExercise, tracks: Track[]) {
 export async function saveExercise(old: LibraryExercise | null, d: Draft, image?: Blob | null): Promise<LibraryExercise> {
   // Recommended exercises stay as they are: mine needs its own name.
   if (CATALOG.some((c) => slug(c.name) === slug(d.name))) throw new Error(`“${d.name.trim()}” is already a GetStrong exercise. Give yours another name.`);
-  const ticks = old ? !sameTicks(await tracksNow(old), d.tracks) : false;
+  const before = old ? await tracksNow(old) : [], ticks = old ? !sameTicks(before, d.tracks) : false;
   if (old && (ticks || old.grip !== d.grip)) {
     if (isRecommended({ ...old, grip: d.grip })) throw new Error('That is already a GetStrong exercise: use that one instead.');
     // A log still on the phone must arrive before its session changes.
@@ -120,7 +121,7 @@ export async function saveExercise(old: LibraryExercise | null, d: Draft, image?
     if (syncState.pending > 0) throw new Error('Some logs haven’t synced yet. Try again when you’re online.');
   }
   // First, and safe to repeat: if saving the entry fails, the sessions still show what they hold.
-  if (old && ticks) await refit(old, d.tracks);
+  if (old && ticks) await refit(old, d.tracks, before);
   const image_path = image ? await upload(image) : image;
   const fields = { tracks: d.tracks, discipline: d.discipline, grip: d.grip, name: d.name.trim(), description: d.description?.trim() || null, icon: d.icon, focus: d.focus, ...(image_path !== undefined && { image_path }) };
   const { data, error } = old

@@ -5,8 +5,10 @@
   import { LABEL, restText } from '../lib/values.ts';
   import NumberField from './NumberField.svelte';
 
-  let { id, value = $bindable(), tracks, log = false, own = false, onedit, children }: {
+  let { id, value = $bindable(), tracks, split: can = false, log = false, own = false, onedit, children }: {
     id: string; value: Values; tracks: readonly Track[];
+    /** Left and right can differ (canSplit). */
+    split?: boolean;
     /** Logging: rest and "max set" are only planned. */
     log?: boolean;
     /** Made by someone: recommended exercises keep the rest and the effort of their description. */
@@ -28,6 +30,10 @@
   const count = $derived(sided ? Math.max(...apart.map((s) => s.rows.length)) : value.by_set?.length ?? value.sets ?? null);
   /** With sides apart, whether a side's sets also differ. Otherwise by_set says it. */
   let perSet = $state(untrack(() => sided && ((log && !!value.max) || apart.some(({ rows }) => (rows.length && rows.length < count!) || rows.some((s) => SET_FIELDS.some((f) => (s[f] ?? null) !== (rows[0][f] ?? null)))))));
+  // Not always done on each side: left and right stay in sight, so "Same on both sides" can bring back the usual line.
+  untrack(() => {
+    if (value.each_side && can && !tracks.includes('sides') && !sided) apartNow();
+  });
   // One side did fewer sets, or none: the missing ones are empty boxes.
   untrack(() => {
     if (sided) value.by_set = apart.flatMap(({ side, rows }) => [...rows, ...Array.from({ length: count! - rows.length }, () => ({ side }))]);
@@ -38,7 +44,7 @@
   let unit = $state<'km' | 'm' | null>(null);
   const km = $derived((unit ?? ((value.distance_m ?? (sets ? 0 : 1000)) >= 1000 ? 'km' : 'm')) === 'km');
 
-  const line = (): SetValues => Object.fromEntries(all.map((f) => [f, value[f] ?? null]));
+  function line(): SetValues { return Object.fromEntries(all.map((f) => [f, value[f] ?? null])); }
   const changed = () => onedit?.();
   function put(f: SetField, v: number | null, i?: number) {
     if (i == null) value[f] = v;
@@ -52,10 +58,14 @@
   }
   const bare = (s: SetValues): SetValues => ({ ...s, side: undefined });
   function split() {
+    apartNow();
+    value.each_side = true;
+    changed();
+  }
+  function apartNow() {
     perSet = !!value.by_set;
     const rows = value.by_set ?? Array.from({ length: value.sets ?? 1 }, line);
     value.by_set = SIDES.flatMap((side) => rows.map((s) => ({ ...s, side })));
-    changed();
   }
   function join() {
     const filled = (s: SetValues) => SET_FIELDS.some((f) => s[f] != null);
@@ -63,6 +73,7 @@
     if (perSet) value.by_set = rows;
     else Object.assign(value, rows[0], { side: undefined, by_set: null });
     value.sets = rows.length;
+    if (!tracks.includes('sides')) value.each_side = false;
     changed();
   }
   function resize(n: number) {
@@ -179,7 +190,7 @@
   <div class="links">
     {#if sided}
       <button type="button" class="link" onclick={join}>Same on both sides</button>
-    {:else if sets && fields.length && tracks.includes('sides')}<button type="button" class="link" onclick={split}>Different for each side</button>{/if}
+    {:else if can && fields.length}<button type="button" class="link" onclick={split}>Different for each side</button>{/if}
     {#if sets && fields.length && (sided ? perSet || count! > 1 : value.by_set || (count ?? 0) > 1)}<button type="button" class="link" onclick={vary}>{(sided ? perSet : value.by_set) ? 'Same for every set' : 'Different for each set'}</button>{/if}
     {#if !log && ((own && sets) || all.includes('on_s'))}<button type="button" class="link" aria-expanded={resting} onclick={() => (resting = !resting)}>{restText(value) ? `Rest: ${restText(value).replace(' between sets', '')}` : 'Add rest'}</button>{/if}
     {@render children?.()}

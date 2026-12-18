@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { canAdapt, isClimbing, rpeText, SIDES, tidy, withSides, type Values } from 'coach-core';
+  import { canAdapt, canSplit, isClimbing, rpeText, SIDES, tidy, withSides, type Values } from 'coach-core';
   import { DAYS, saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt, longDay } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
@@ -63,14 +63,14 @@
       actual = structuredClone($state.snapshot(log?.done ? performed(target, log.actual) : target)) as Values;
       if (actual.max && !actual.by_set) {
         const empty = () => ({ added_kg: actual.added_kg ?? null, edge_mm: actual.edge_mm ?? null }), n = Array.from({ length: actual.sets ?? 1 });
-        actual.by_set = tracks.includes('sides') ? SIDES.flatMap((side) => n.map(() => ({ side, ...empty() }))) : n.map(empty);
+        actual.by_set = actual.each_side ? SIDES.flatMap((side) => n.map(() => ({ side, ...empty() }))) : n.map(empty);
       }
       rpe = log?.rpe ?? null;
       note = log?.note ?? '';
       flexibility = log?.flexibility ?? null;
       day = log ? dayOf(log.logged_at) : today();
       saved = keyOf();
-      plannedNumbers = numbersOf();
+      plannedNumbers = changedNumbers();
     }
   }
 
@@ -83,6 +83,8 @@
   let savedNow = $state(false);
   const keyOf = () => JSON.stringify([numbersOf(), note.trim(), day, flexibility]);
   const numbersOf = () => JSON.stringify(logged(actual));
+  /** Only opening Left and Right isn't a number yet: it doesn't say the exercise was done. */
+  const changedNumbers = () => JSON.stringify({ ...logged(actual), each_side: undefined });
   function autosave() {
     clearTimeout(timer);
     timer = undefined;
@@ -90,7 +92,7 @@
     if (key === saved) return;
     if (tooEarly()) return; // said under the day
     if (log && !log.done) { saveSkip(); saved = key; return; } // a skipped one keeps its note
-    if (!log && rpe == null && !(rpeOptional && numbersOf() !== plannedNumbers)) return;
+    if (!log && rpe == null && !(rpeOptional && changedNumbers() !== plannedNumbers)) return;
     if (rpe == null && !rpeOptional) return; // adaptive: the numbers wait for the RPE
     if (tooSoon()) { notYet = true; return; }
     store();
@@ -218,7 +220,7 @@
       {#if last}<LastTime past={last} />{/if}
 
       {#if details}
-        <SetFields id={item.id} bind:value={actual} {tracks} log />
+        <SetFields id={item.id} bind:value={actual} {tracks} split={canSplit(exercise, tracks)} log />
         {#if item.type === 'TIMED' && !isSession && tracks.every((t) => t === 'time') && item.target.seconds == null}
           <label for={`${item.id}-flex`}>Flexibility (1 stiff, 5 loose)</label>
           <div class="chips five" id={`${item.id}-flex`}>

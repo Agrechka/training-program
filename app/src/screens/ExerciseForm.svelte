@@ -142,7 +142,7 @@
   </div>
   <p class="muted hint" aria-live="polite" data-testid="ticked">{ticked}</p>
   {#if d.tracks.includes('sets') && !d.discipline}
-    <label class="row sides"><input type="checkbox" style="width:auto" checked={d.tracks.includes('sides')} onchange={() => toggle('sides')} /> <span><span class="word">Each side:</span> one arm or leg at a time</span></label>
+    <label class="row sides"><input type="checkbox" style="width:auto" checked={d.tracks.includes('sides')} onchange={() => toggle('sides')} /> <span><span class="word">Each side:</span> always one arm or leg at a time</span></label>
   {/if}
   {#if d.tracks.includes('edge')}
     <label for="ex-kind">Grip</label>

@@ -42,7 +42,9 @@ export function performed(target: Values, actual: Values | null | undefined): Va
 
 /** An exercise's numbers as it tracks them now: its ticks may have changed since they were planned. */
 export const asTracked = (e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Values =>
-  (e.tracks ? fit(v, tracksFor(e, v)) : withSides(v, tracksFor(e, v)));
+  withSides(e.tracks ? fit(v, sidesToo(tracksFor(e, v), v)) : v, tracksFor(e, v));
+/** A plan with left and right split stays split, though its exercise usually isn't. */
+export const sidesToo = (tracks: Track[], v: Values): Track[] => (v.each_side && !tracks.includes('sides') ? [...tracks, 'sides'] : tracks);
 
 const signed = (kg: number) => `${kg < 0 ? '−' : '+'}${Math.abs(kg)}`;
 const metres = (m: number) => (m >= 1000 ? `${Math.round(m / 10) / 100} km` : `${m} m`);

@@ -144,3 +144,55 @@ test('a recommended one-arm exercise of a block from before: per side from the n
   await expect(other.getByText('L 3×8 · R 8, 8, 6 reps')).toBeVisible();
   await other.screenshot({ path: 'test-results/s-feed.png' });
 });
+
+test('an exercise usually done with both arms: no difference until it is split', async ({ page }) => {
+  const email = `split+${Date.now()}@example.com`, mine = query(email);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUp(page, email);
+  sql(`${cycle(email)} select public.create_program('{"theme":"strength","weeks":4,"exercises":[
+    {"name":"Lock-offs at 90°","movement_key":"lock-off-90","type":"TIMED","coach_enabled":false,"sessions_per_week":2,"target":{"sets":4,"seconds":10}},
+    {"name":"Weighted pull-ups","movement_key":"weighted-pullup","type":"REPS","target":{"sets":4,"reps":3,"added_kg":0}}]}')`);
+  await page.reload();
+  const cards = page.locator('.card', { hasText: 'Lock-offs' }), c = cards.first();
+  await expect(c).toContainText('4×10s');
+  await expect(c).not.toContainText('side');
+  await c.locator('button.body').click();
+  await c.getByRole('button', { name: 'Numbers & note' }).click();
+  // Opening left and right doesn't log anything, and can be taken back.
+  await c.getByRole('button', { name: 'Different for each side' }).click();
+  await page.waitForTimeout(1200);
+  await expect(c.locator('.rpe')).toHaveCount(0);
+  await c.getByRole('button', { name: 'Same on both sides' }).click();
+  await expect(c.getByLabel('sec', { exact: true })).toHaveValue('10');
+  await c.getByRole('button', { name: 'Different for each side' }).click();
+  await c.getByLabel('Right sec', { exact: true }).fill('8');
+  await c.getByRole('button', { name: 'RPE 8', exact: true }).click();
+  await c.screenshot({ path: 'test-results/s-split.png' });
+  await c.locator('button.body').click();
+  await expect(c).toContainText('L 4×10s · R 4×8s');
+  await expect(cards.last()).not.toContainText('side'); // only this log
+  await synced(page);
+  await expect.poll(() => mine('select actual_each_side from public.logs where user_id = $ME')).toBe('t');
+  // And back, in a log already saved.
+  await c.locator('button.body').click();
+  await c.getByRole('button', { name: 'Numbers & note' }).click();
+  await c.getByRole('button', { name: 'Same on both sides' }).click();
+  await c.locator('button.body').click();
+  await expect(c).toContainText('4×10s');
+  await synced(page);
+  await expect.poll(() => mine('select actual_each_side from public.logs where user_id = $ME')).toBe('f');
+  const pull = page.locator('.card', { hasText: 'Weighted pull-ups' });
+  await pull.locator('button.body').click();
+  await pull.getByRole('button', { name: 'Numbers & note' }).click();
+  await expect(pull.getByRole('button', { name: 'Different for each side' })).toHaveCount(0);
+
+  // Planned one arm at a time from now on, the same number on both.
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  const row = page.locator('[data-ex]', { hasText: 'Lock-offs' });
+  await row.locator('button.body').click();
+  await row.getByRole('button', { name: 'Different for each side' }).click();
+  await page.getByRole('button', { name: 'Save this week' }).click();
+  await expect(cards.last()).toContainText('4×10s per side');
+  expect(errors).toEqual([]);
+});

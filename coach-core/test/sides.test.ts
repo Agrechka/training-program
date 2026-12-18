@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { CATALOG, canAdapt, estimateMinutes, fit, perSide, suggest, tidy, tracksFor, type SetValues, type Track, type Values } from '../src/index.ts';
+import { CATALOG, canAdapt, canSplit, catalogById, estimateMinutes, fit, perSide, suggest, tidy, tracksFor, type SetValues, type Track, type Values } from '../src/index.ts';
 
 const T: Track[] = ['sets', 'reps', 'weight', 'sides'];
 const both = (l: SetValues[], r: SetValues[]): SetValues[] => [...l.map((s) => ({ ...s, side: 'left' as const })), ...r.map((s) => ({ ...s, side: 'right' as const }))];
@@ -10,6 +10,22 @@ test('19 recommended exercises are done on each side, with sets', () => {
   expect(list).toHaveLength(19);
   for (const c of list) expect(tracksFor(c, c.target)).toEqual(expect.arrayContaining(['sets', 'sides']));
   expect(tracksFor(CATALOG.find((c) => c.id === 'weighted-pull-up')!, {})).not.toContain('sides');
+});
+test('others can be split too: what someone made, and recommended ones that can be done on one side', () => {
+  const can = (id: string) => { const c = catalogById(id); return canSplit(c, tracksFor(c, c.target)); };
+  for (const id of ['half-crimp-hang', 'open-hand-hang', 'repeaters', 'lock-off', 'scapular-pull-up', 'hamstring-curl', 'arnold-press', 'bench-press', 'triceps-extension', 'inverted-row', 'finger-curl', 'split-squat']) expect(can(id), id).toBe(true);
+  for (const id of ['weighted-pull-up', 'ring-dip', 'front-lever', 'easy-run', 'limit-bouldering']) expect(can(id), id).toBe(false);
+  const mine = { movement_key: 'mine', type: 'REPS' as const, discipline: null };
+  expect(canSplit(mine, ['sets', 'reps'])).toBe(true);
+  expect(canSplit(mine, ['reps'])).toBe(false);
+  expect(canSplit({ ...mine, discipline: 'rope' }, ['sets'])).toBe(false);
+  // Split in a plan or log, the choice stays with its numbers.
+  expect(tidy({ sets: 3, each_side: true, by_set: both(x(3, 5), x(3, 5)) }, ['sets', 'reps', 'weight'])).toEqual({ sets: 3, reps: 5, added_kg: 10, each_side: true });
+  expect(tidy({ sets: 3, reps: 5, each_side: false }, ['sets', 'reps', 'weight'])).toEqual({ sets: 3, reps: 5 });
+});
+test('one-arm hangs: the long rest after each hang counts once', () => {
+  const c = catalogById('half-crimp-hang');
+  expect(estimateMinutes(c, { ...c.target, each_side: true }).minutes - estimateMinutes(c, c.target).minutes).toBeCloseTo(9 * 7 / 60);
 });
 test('the same on both sides is one line', () => {
   expect(tidy({ sets: 3, by_set: both(x(3, 8), x(3, 8)) }, T, true)).toEqual({ sets: 3, reps: 8, added_kg: 10, each_side: true });
@@ -46,4 +62,8 @@ test('next week: the weaker side decides; other weights or one side hold', () =>
   expect(next(both(x(3, 5), x(3, 5, 7.5)))).toEqual({ target: lastTarget, reason: 'your sets differed: hold' });
   expect(next(both(x(3, 5), []))).toEqual({ target: lastTarget, reason: 'one side done: hold' });
   expect(next(both(x(3, 5), x(3, 5))).target.each_side).toBe(true);
+  // Planned with both arms, done with one at a time.
+  const two: Values = { sets: 3, reps: 5, added_kg: 10 }, usual: Track[] = ['sets', 'reps', 'weight'];
+  expect(suggest({ theme: 'strength', type: 'REPS', tracks: usual, coachEnabled: true, lastTarget: two, weeksOff: 0,
+    history: [{ done: true, rpe: 7, thisWeek: true, target: two, actual: { ...two, each_side: true } }] })).toEqual({ target: two, reason: 'not done the same way: hold' });
 });

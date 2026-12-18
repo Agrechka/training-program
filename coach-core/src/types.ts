@@ -53,7 +53,7 @@ export interface Values {
   rest_s?: number | null;
   /** Max sets: as many reps, or as long, as possible. */
   max?: boolean | null;
-  /** One arm or leg at a time: the numbers are for each side, and a set is both. */
+  /** Done one arm or leg at a time: the numbers are for each side, and a set is both. Always, or only in this plan or log. */
   each_side?: boolean | null;
   /** Only when the sets differ. The fields above then hold a summary (tidy() in tracks.ts). */
   by_set?: SetValues[] | null;
