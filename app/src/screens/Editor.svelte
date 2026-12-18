@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    blockLabel, buildProtocol, CATALOG, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
+    blockLabel, buildProtocol, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -285,7 +285,7 @@
   }
 
   function valid(): boolean {
-    if (exercises.some((e) => !(e.sessions_per_week >= 1 && e.sessions_per_week <= 7))) error = 'Times a week must be 1 to 7.';
+    if (exercises.some((e) => !(Number.isInteger(e.sessions_per_week) && e.sessions_per_week >= 1 && e.sessions_per_week <= LIMITS.maxTimesAWeek))) error = `Times a week must be 1 to ${LIMITS.maxTimesAWeek}.`;
     else if (!exercises.length) error = 'Add at least one exercise.';
     else return true;
     return false;
@@ -373,7 +373,7 @@
       <SetFields id={`n-${i}`} bind:value={ex.target} tracks={tracksOfEx(ex)} own={!isRecommended(ex)}>
         <button type="button" class="link" aria-expanded={often} onclick={() => (often = !often)}>{ex.sessions_per_week}× a week</button>
       </SetFields>
-      {#if often}<label for={`n-${i}-spw`}>Times a week</label><input id={`n-${i}-spw`} type="number" min="1" max="7" bind:value={ex.sessions_per_week} />{/if}
+      {#if often}<label for={`n-${i}-spw`}>Times a week</label><input id={`n-${i}-spw`} type="number" min="1" max={LIMITS.maxTimesAWeek} bind:value={ex.sessions_per_week} />{/if}
       {#if adapts(ex)}<label class="row adaptive"><input type="checkbox" style="width:auto" bind:checked={ex.coach_enabled} /> <span><span class="word">Adaptive:</span> next week adjusts to your RPE</span></label>{/if}
       <div class="row">
         {#if !isRecommended(ex)}<button disabled={busy} onclick={() => edit(ex)} aria-label={`Edit ${ex.name}`}><span class="with-icon"><Icon name="pencil" size={18} /> Edit exercise</span></button>{/if}

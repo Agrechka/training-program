@@ -47,6 +47,8 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Built recently
 
+- ✅ The same exercise up to 35 times a week, so up to 5 times on a day (2026-12-18, was 7): "Times a week" in the block editor, the check on `exercises.sessions_per_week` (migration `20261218140000_times_a_week.sql`), `LIMITS.maxTimesAWeek`. Auto-plan spreads them (10 a week: 1 or 2 a day). `decisions/2026-12-18-same-exercise-several-times-a-day.md`.
+
 Profile pictures, the home page top, the line of the day, names, invitations, search and the Feed (2026-12-15 to 2026-12-16).
 - ✅ Profile → tap the picture → `#/picture`: "Use my own photo", Woman/Man, 15 drawn characters (5 rows of 3), then two rows of 7 equal circles: 7 hair colours for everyone (a man who taps his colour again goes bald, with a hint; his beard keeps the colour), then skin and small previews of each hairstyle or beard. The big picture opens full screen there too. Hats, glasses and clothes come with the character. Drawings are our own, in `app/src/lib/avatar-art.ts`; the sketch page they came from was a scratch file.
 - ✅ A mantra (`profiles.mantra`, 100 characters at most), written by tapping the line under the picture on the same screen: shown under the picture and full screen, in place of the character's line. Seen, like the photo, only by whoever can see the profile.
