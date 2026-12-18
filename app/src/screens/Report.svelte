@@ -1,6 +1,6 @@
 <script lang="ts">
   // "Report a problem": a few questions, instead of an email. The answers go to the founder.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { when } from '../lib/dates.ts';
   import { myReports, OFTEN, PLACES, sendReport, STATUS, VERSION, type Often, type Place, type Report } from '../lib/reports.ts';
 
@@ -13,19 +13,62 @@
   let error = $state('');
   let sent = $state(false);
   let mine = $state<Report[]>([]);
+  let note = $state(''); // "Up to 3 screenshots." or "Only pictures.", under the pictures
+  let live = $state(''); // for screen readers
+  let over = $state(false); // a file is dragged over the page
+  let depth = 0;
+  let shots = $state<HTMLDivElement>();
 
   onMount(async () => { mine = await myReports().catch(() => []); });
 
+  // The picker, a paste and a drop all come here.
+  async function addFiles(files: File[]) {
+    error = ''; note = '';
+    const before = photos.length;
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) { note = 'Only pictures.'; continue; }
+      if (photos.length >= 3) { note = 'Up to 3 screenshots.'; break; }
+      photos = [...photos, { file, url: URL.createObjectURL(file) }];
+    }
+    if (photos.length === before) return;
+    live = photos.length - before > 1 ? 'Screenshots added' : 'Screenshot added';
+    await tick();
+    shots?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
   function add(e: Event) {
     const input = e.target as HTMLInputElement;
-    error = '';
-    for (const file of input.files ?? []) if (photos.length < 3) photos = [...photos, { file, url: URL.createObjectURL(file) }];
+    addFiles([...(input.files ?? [])]);
     input.value = '';
   }
   function drop(i: number) {
     URL.revokeObjectURL(photos[i].url);
-    error = '';
+    error = ''; note = ''; live = '';
     photos = photos.filter((_, j) => j !== i);
+  }
+
+  // Paste a picture anywhere on the page. In a text field, text wins: copying a spreadsheet cell
+  // puts both text and a picture on the clipboard, and only the text is meant.
+  function paste(e: ClipboardEvent) {
+    const dt = e.clipboardData;
+    if (sent || !dt) return;
+    const files = [...dt.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter((f): f is File => !!f);
+    if (!files.length) return;
+    const t = e.target as HTMLElement | null;
+    const inField = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || !!t?.isContentEditable;
+    if (inField && dt.types.includes('text/plain')) return;
+    e.preventDefault();
+    addFiles(files);
+  }
+  // Drop a file anywhere on the page: a near miss would otherwise open it in the tab and lose the form.
+  const isFiles = (e: DragEvent) => !sent && !!e.dataTransfer?.types.includes('Files');
+  function dragenter(e: DragEvent) { if (isFiles(e)) { depth++; over = true; } }
+  function dragleave(e: DragEvent) { if (isFiles(e) && --depth <= 0) { depth = 0; over = false; } }
+  function dragover(e: DragEvent) { if (isFiles(e)) e.preventDefault(); }
+  function dropped(e: DragEvent) {
+    if (!isFiles(e)) return;
+    e.preventDefault();
+    depth = 0; over = false;
+    addFiles([...(e.dataTransfer?.files ?? [])]);
   }
 
   async function send(e: Event) {
@@ -47,6 +90,8 @@
     busy = false;
   }
 </script>
+
+<svelte:window onpaste={paste} ondragenter={dragenter} ondragleave={dragleave} ondragover={dragover} ondrop={dropped} ondragend={() => { depth = 0; over = false; }} />
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
 <h1>Report a problem</h1>
@@ -76,12 +121,14 @@
     </div>
 
     <p class="q">Screenshots <span class="muted">(optional, up to 3)</span></p>
-    <div class="shots">
+    <div class="shots" bind:this={shots}>
       {#each photos as p, i (p.url)}
         <span class="shot"><img src={p.url} alt={`Screenshot ${i + 1}`} /><button type="button" class="x" aria-label={`Remove screenshot ${i + 1}`} onclick={() => drop(i)}>✕</button></span>
       {/each}
-      {#if photos.length < 3}<label class="addshot">+ Add<input type="file" accept="image/*" multiple onchange={add} aria-label="Add a screenshot" /></label>{/if}
+      {#if photos.length < 3}<label class="addshot" class:over>{#if over}Drop here{:else}+ Add<small class="paste">or paste</small>{/if}<input type="file" accept="image/*" multiple onchange={add} aria-label="Add a screenshot" /></label>{/if}
     </div>
+    {#if note}<p class="note muted">{note}</p>{/if}
+    <p class="sr" aria-live="polite">{live}</p>
 
     <details class="muted">
       <summary>Also sent, to help find the problem</summary>
@@ -115,6 +162,12 @@
   .shot img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; display: block; }
   .x { position: absolute; top: -8px; right: -8px; min-height: 0; width: 28px; height: 28px; padding: 0; border-radius: 14px; background: var(--text); color: #fff; font-size: 13px; }
   .addshot { color: var(--muted); font-size: 14px; display: grid; place-items: center; width: 84px; height: 84px; margin: 0; border-radius: 12px; background: var(--field); font-weight: 500; cursor: pointer; }
+  .addshot { align-content: center; gap: 2px; }
+  .addshot.over { outline: 2px solid var(--text); outline-offset: -2px; color: var(--text); }
+  .paste { display: none; font-size: 12px; font-weight: 400; }
+  @media (hover: hover) and (pointer: fine) { .paste { display: block; } }
+  .note { font-size: 13px; margin: 8px 0 0; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .addshot input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   details { margin: 16px 0 4px; }
   summary { cursor: pointer; }
