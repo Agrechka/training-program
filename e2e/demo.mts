@@ -62,6 +62,13 @@ sql(`${as} insert into public.exercise_library (name, movement_key, type, focus,
   insert into public.week_items (program_id, exercise_id, week_no, session_no, type, target_sets, target_max, target_rest_s) select program_id, id, w, 1, 'REPS', 5, true, 120 from public.exercises, (values (3), (4)) v(w) where program_id = '${st}' and movement_key = 'max-pull-ups';
   insert into public.logs (week_item_id, rpe, note, logged_at, actual_sets, actual_reps, actual_by_set) select w.id, 9, 'Last set was a fight', '${at('2026-12-04')} 18:30', 5, 7, '[{"reps":12},{"reps":10},{"reps":9},{"reps":8},{"reps":7}]'
     from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = '${st}' and w.week_no = 3 and e.movement_key = 'max-pull-ups'`);
+// One leg at a time: last week the right one did less.
+sql(`${as} insert into public.exercise_library (name, movement_key, type, focus, tracks) values ('My split squats', 'my-split-squats', 'REPS', '{legs}', '{sets,reps,weight,sides}');
+  insert into public.exercises (program_id, name, movement_key, type, sort_order, base_sets, base_reps, base_added_kg, base_rest_s, base_each_side) values ('${st}', 'My split squats', 'my-split-squats', 'REPS', 100, 3, 8, 10, 120, true);
+  insert into public.week_items (program_id, exercise_id, week_no, session_no, type, target_sets, target_reps, target_added_kg, target_rest_s, target_each_side) select program_id, id, w, 1, 'REPS', 3, 8, 10, 120, true from public.exercises, (values (3), (4)) v(w) where program_id = '${st}' and movement_key = 'my-split-squats';
+  insert into public.logs (week_item_id, rpe, logged_at, actual_sets, actual_reps, actual_added_kg, actual_each_side, actual_by_set) select w.id, 8, '${at('2026-12-04')} 18:40', 3, 6, 10, true,
+    (select jsonb_agg(jsonb_build_object('side', x.side, 'reps', x.reps, 'added_kg', 10)) from (values ('left', 8), ('left', 8), ('left', 8), ('right', 6), ('right', 6), ('right', 6)) x(side, reps))
+    from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = '${st}' and w.week_no = 3 and e.movement_key = 'my-split-squats'`);
 send(g, at('2026-11-01'), 'boulder', 'Demo Traverse', '7B+', 'flash', 'Easier than it looks');
 send(st, at('2026-12-12'), 'boulder', 'Demo Boulder', '7C+', 'redpoint', 'Third session, finally stuck the crux');
 named(mineId, 'Demo climber');
