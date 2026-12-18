@@ -3,9 +3,9 @@
 // review decisions: sessions per week (D10), grip-keyed history (D11),
 // limits from limits.ts (D4).
 
-import { LIMITS, TABLE, type Step } from './limits.ts';
+import { AIM, LIMITS, stepFor, TABLE, type Step } from './limits.ts';
 import { onlySide, type Track } from './tracks.ts';
-import type { HistoryLog, SuggestInput, Suggestion, NumberField, Values } from './types.ts';
+import type { HistoryLog, SuggestInput, Suggestion, NumberField, SetValues, Values } from './types.ts';
 
 const n = (v: number | null | undefined, fallback = 0) => (v == null ? fallback : v);
 
@@ -21,15 +21,25 @@ function edgeOf(log: HistoryLog): number | null {
   return actualOf(log, 'edge_mm');
 }
 
-/** Rule 4: did the athlete fall short of the target's volume? Extra load or volume is not a miss. */
-export function missedTarget(type: 'REPS' | 'HANG', log: HistoryLog): boolean {
-  const keys: (NumberField)[] =
-    type === 'REPS' ? ['sets', 'reps'] : ['sets', 'seconds', 'reps_per_set'];
-  return keys.some((k) => {
-    const target = log.target[k];
-    const actual = log.actual[k];
-    return target != null && actual != null && actual < target;
-  });
+const COUNT = { REPS: ['reps'], HANG: ['seconds', 'on_s', 'reps_per_set'] } as const;
+
+/**
+ * Rule 4: what the sets say, against the plan (owner, 2026-12-19). Numbers left as planned count as done.
+ * 'all': every set reached the plan, and `kg` is the lightest used. 'some': `kg` is the heaviest whose reps or time
+ * were reached, never above the plan. 'none': no set reached them, and `kg` is the lightest used.
+ */
+export function reached(type: 'REPS' | 'HANG', log: HistoryLog): { sets: 'all' | 'some' | 'none'; kg: number | null } {
+  const { actual, target } = log, line = actual.by_set?.length ? actual.by_set : [actual];
+  const kgOf = (s: SetValues) => s.added_kg ?? target.added_kg ?? null;
+  const done = line.filter((s) => COUNT[type].every((k) => target[k] == null || s[k] == null || s[k]! >= target[k]!));
+  // On another edge, the planned weight says nothing.
+  const sameEdge = (edgeOf(log) ?? null) === (target.edge_mm ?? null), plan = sameEdge ? target.added_kg ?? null : null;
+  const lightest = (l: SetValues[]) => (l.some((s) => kgOf(s) != null) ? Math.min(...l.map((s) => n(kgOf(s)))) : null);
+  if (!done.length) return { sets: 'none', kg: lightest(line) };
+  const enough = target.sets == null || actual.sets == null || actual.sets >= target.sets;
+  if (enough && done.length === line.length && (plan == null || done.every((s) => n(kgOf(s)) >= plan))) return { sets: 'all', kg: lightest(line) };
+  const heaviest = done.some((s) => kgOf(s) != null) ? Math.max(...done.map((s) => n(kgOf(s)))) : null;
+  return { sets: 'some', kg: heaviest != null && plan != null ? Math.min(heaviest, plan) : heaviest };
 }
 
 function clampTarget(t: Values, input: SuggestInput): Values {
@@ -48,8 +58,8 @@ const floorKg = (kg: number, own: number | null | undefined) => (n(own) < 0 ? ro
 /** A step on a number that isn't tracked would change something nobody sees. */
 const TRACKED = { kg: 'weight', sets: 'sets', reps: 'reps', hold: null } as const;
 
-/** Sets done with different weights or edges: there's no single number to go on from. */
-const mixed = (log: HistoryLog) => !!log.actual.by_set?.some((s, _, [first]) => (s.added_kg ?? null) !== (first.added_kg ?? null) || (s.edge_mm ?? null) !== (first.edge_mm ?? null));
+/** Sets done on different edges: there's no single one to go on from. */
+const mixed = (log: HistoryLog) => !!log.actual.by_set?.some((s, _, [first]) => (s.edge_mm ?? null) !== (first.edge_mm ?? null));
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
@@ -75,6 +85,12 @@ function describe(step: Step): string {
   if (step.kind === 'hold') return 'hold';
   const unit = step.kind === 'kg' ? 'kg' : step.kind === 'sets' ? (Math.abs(step.delta) === 1 ? 'set' : 'sets') : Math.abs(step.delta) === 1 ? 'rep' : 'reps';
   return `${step.delta > 0 ? '+' : '−'}${Math.abs(step.delta)} ${unit}`;
+}
+
+/** The weight against last week's, for the reason. */
+function change(t: Values, last: Values): string {
+  const delta = round1(n(t.added_kg) - n(last.added_kg));
+  return describe(delta ? { kind: 'kg', delta } : { kind: 'hold' });
 }
 
 export function suggest(input: SuggestInput): Suggestion {
@@ -121,12 +137,13 @@ export function suggest(input: SuggestInput): Suggestion {
   if (onlySide(lastLog.actual)) return { target: { ...lastTarget }, reason: 'one side done: hold' };
   // One arm says nothing about two. An exercise always done on each side can't be mistaken.
   if (input.tracks && !tracks('sides') && !!lastLog.actual.each_side !== !!lastTarget.each_side) return { target: { ...lastTarget }, reason: 'not done the same way: hold' };
-  if (mixed(lastLog)) return { target: { ...lastTarget }, reason: 'your sets differed: hold' };
+  if (mixed(lastLog)) return { target: { ...lastTarget }, reason: 'different edges: hold' };
 
   // Base for progression: the athlete's targets, but what they actually lifted,
   // on the edge they actually used.
   const base: Values = { ...lastTarget };
-  if (tracks('weight')) base.added_kg = actualOf(lastLog, 'added_kg') ?? lastTarget.added_kg ?? 0;
+  const did = reached(type, lastLog);
+  if (tracks('weight')) base.added_kg = did.kg ?? lastTarget.added_kg ?? 0;
   if (type === 'HANG' && edge != null) base.edge_mm = edge;
 
   const doneAtEdge = history.filter((h) => h.done && atEdge(h));
@@ -140,38 +157,25 @@ export function suggest(input: SuggestInput): Suggestion {
     }
   }
 
-  // 4 + 5. Table by theme, type and RPE.
-  const row = TABLE[input.theme][type];
-  const prevLog = doneAtEdge[1];
-  const rpe = lastLog.rpe;
-  let step: Step;
-  let why: string;
-  if (missedTarget(type, lastLog)) {
-    step = row.backoff;
-    why = 'missed target';
-  } else if (rpe === 10 && prevLog?.rpe === 10) {
-    step = row.backoff;
-    why = 'RPE 10 two sessions running';
-  } else if (rpe <= LIMITS.rpe.easyMax) {
-    step = row.easy;
-    why = `RPE ${rpe}`;
-  } else if (rpe <= LIMITS.rpe.moderateMax) {
-    step = row.moderate;
-    why = `RPE ${rpe}`;
-  } else if (rpe <= LIMITS.rpe.hardMax) {
-    step = row.hard;
-    why = `RPE ${rpe}`;
-  } else {
-    step = row.max;
-    why = `RPE ${rpe}`;
+  // 4. Some sets missed: the weight that worked, whatever the RPE.
+  if (did.sets === 'some') {
+    const target = clampTarget(base, { ...input, lastTarget: base });
+    return { target, reason: `some sets missed: ${change(target, lastTarget)}` };
   }
+
+  // 5. Table by theme, type and RPE.
+  const prevLog = doneAtEdge[1], rpe = lastLog.rpe, aimed = !!input.aimed;
+  const twice = rpe === 10 && prevLog?.rpe === 10 && !(aimed && AIM[input.theme].to === 10); // within the aim, 10 isn't too much
+  const none = did.sets === 'none';
+  let step: Step = none || twice ? TABLE[input.theme][type].backoff : stepFor(input.theme, type, rpe, aimed);
+  const why = none ? 'no set reached the target' : twice ? 'RPE 10 two sessions running' : `RPE ${rpe}`;
 
   const field = TRACKED[step.kind];
   if (field && !tracks(field)) step = { kind: 'hold' };
   // Their own weight is what they used: below 0 also counts when the target wasn't.
   const target = clampTarget(applyStep(base, step), { ...input, lastTarget: base });
-  let reason = `${why}: ${describe(step)}`;
-  if (input.theme === 'power' && step === row.easy && step.kind === 'kg') {
+  let reason = `${why}: ${none && step.kind === 'kg' ? change(target, lastTarget) : describe(step)}`;
+  if (input.theme === 'power' && step.kind === 'kg' && step.delta > 0) {
     reason += ' (or try a harder variant)';
   }
   return { target, reason };

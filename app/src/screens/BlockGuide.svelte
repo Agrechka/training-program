@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tap } from '../lib/taps.ts';
   // The "i" next to a block: what it is for and how to plan its weeks.
-  import { DELOAD_TEXT, GUIDE, progression, THEME_LABEL, type Theme } from 'coach-core';
+  import { AIM, DELOAD_TEXT, GUIDE, progression, THEME_LABEL, type Theme } from 'coach-core';
   import Icon from './Icon.svelte';
 
   // deload: the week after the block's training weeks, with its own few words.
@@ -29,8 +29,9 @@
     <p>{g.avoid}</p>
     <h2>What changes each week</h2>
     <p class="muted">What the app suggests next, from the RPE you log. You can change it.</p>
+    <p class="muted">Aim in hangs and weighted pull-ups: RPE {AIM[theme].from === AIM[theme].to ? AIM[theme].from : `${AIM[theme].from}–${AIM[theme].to}`}.</p>
     <table>
-      <thead><tr><th>You log</th><th>Strength</th><th>Hangs</th></tr></thead>
+      <thead><tr><th>You log</th><th>Strength</th><th>{theme === 'strength' ? 'Hangs, weighted pull-ups' : 'Hangs'}</th></tr></thead>
       <tbody>{#each progression(theme) as r}<tr><td>{r.when}</td><td>{r.lifts}</td><td>{r.hangs}</td></tr>{/each}</tbody>
     </table>
     <h2>When to move on</h2>

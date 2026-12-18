@@ -15,6 +15,7 @@
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
   import { blockWeekTotal, sessionTime } from '../lib/time.ts';
   import Icon from './Icon.svelte';
+  import Aim from './Aim.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import LastTime from './LastTime.svelte';
   import SetFields from './SetFields.svelte';
@@ -379,6 +380,7 @@
         </div>
       {/if}
       {#if opened === ex}
+      {#if theme && !deloadWeek}<Aim of={{ ...ex, tracks: entryOf(ex)?.tracks }} {theme} />{/if}
       <ExerciseInfo name={ex.name} description={info.description} image_path={info.image_path} />
       {#if past[idOf(ex)]}<LastTime past={past[idOf(ex)]!} />{/if}
       <SetFields id={`n-${i}`} bind:value={ex.target} tracks={tracksOfEx(ex)} split={canSplit(ex, tracksOfEx(ex))} own={!isRecommended(ex)}>

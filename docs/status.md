@@ -50,6 +50,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Built recently
 
+- 🟡 The RPE to aim for comes from the block, in hangs and weighted pull-ups (2026-12-19, owner, `decisions/2026-12-19-aim-per-block-and-missed-sets.md`, built, not live, no migration): "Aim: RPE 9–10" in Strength, where RPE 8–9 adds 1 kg and 10 holds. Some sets missed: next week takes the heaviest weight that worked; all missed: 2 kg below the lightest used (Strength).
 - ✅ Left and right (2026-12-18, owner, `decisions/2026-12-18-left-and-right.md`, migration `20261218190000_each_side.sql`, live 2026-12-18): "Different for each side" where numbers are planned or logged, for own exercises with sets and the recommended ones that can be done on one side; "Each side" on an exercise that always is, on by itself for 19 recommended ones. The time counts both sides' work and the rest once.
 - ✅ The same exercise up to 35 times a week, so up to 5 times on a day (2026-12-18, was 7): "Times a week" in the block editor, the check on `exercises.sessions_per_week` (migration `20261218140000_times_a_week.sql`), `LIMITS.maxTimesAWeek`. Auto-plan spreads them (10 a week: 1 or 2 a day). `decisions/2026-12-18-same-exercise-several-times-a-day.md`.
 
@@ -99,8 +100,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - Notifications on the phone itself, when the app is closed. Inside the app, a red dot on Friends shows friend requests and new stokes: fist bumps and comments on your training (`news.svelte.ts`). Answers to a comment you wrote on someone else's training don't count yet.
 
 ## Open questions for the owner
-- The words for each RPE (`coach-core/src/rpe.ts`) are general coaching knowledge. Do they match how you use the numbers? For hangs, RPE 8 now means 8/10 of your longest hold: 7 s is about 2 s before falling, while the recommended hangs say "RPE 8, stop about 3 s before you would fall" (`catalog.ts`). Which one is right?
-- Hangs in Strength blocks: add 1 kg after RPE 7–8 (today), or only up to RPE 7 and hold at 8?
+- The words for each RPE (`coach-core/src/rpe.ts`) are general coaching knowledge. Do they match how you use the numbers? For hangs, RPE 8 means 8/10 of your longest hold: 7 s is about 2 s before falling.
 - The "i" texts about each block were written from general coaching knowledge. Do they match how you train?
 
 ## Fixing reported problems
@@ -128,7 +128,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.
 - The click-through tests share the fake Brevo port and a few rows: run them with `--workers=1` (GitHub does), or `message` and `invite` can fail together. To try a new migration without touching the shared database, start a second stack from a copy of `supabase/` with other ports and set `DB_PORT` and `MAIL_PORT`.
 - On GitHub, `gym-loop.spec.ts` "every tab fills the screen" failed once (the menu bar measured while a tab was loading) and passed when rerun (2026-12-17).
-- `friends.spec.ts` and `social.spec.ts` sometimes fail on clicking "Friends" (2026-12-18): for a moment the menu and the tab both have that name. They pass when rerun.
+- `friends.spec.ts` sometimes fails on clicking "Friends" (2026-12-18): the menu and the tab share that name, and the tab's changes with its red number. It passes when rerun. (`social.spec.ts` had the same, fixed 2026-12-19.)
 - The local test `social.spec.ts` once failed on the order of activities; probably the test database's clock after the Mac slept.
 
 ## getstrong.now

@@ -28,7 +28,8 @@ export interface CatalogExercise {
   /** Only when the tags don't name a body part. */
   group?: Group;
   /** Recommended effort. */
-  rpe: number;
+  /** Null: it depends on the block (AIM in limits.ts). */
+  rpe: number | null;
   target: Values;
   /** false when progress isn't added weight (e.g. a thinner band): the rules would give wrong advice. */
   coach: boolean;
@@ -38,19 +39,19 @@ export interface CatalogExercise {
 // Full rest between single hangs: with short rests these would be repeaters.
 const maxHang = { sets: 3, reps_per_set: 3, on_s: 7, off_s: 180, added_kg: 0, edge_mm: 20 };
 const hangText = (grip: string) =>
-  `RPE 8 · 3 sets of 3 hangs · 7 s each\nStop about 3 s before you would fall.\nRest 3 min after every hang.\n\n${grip}\n\nToo easy? Add weight or use a smaller edge.\nToo hard? Use a bigger edge.`;
+  `3 sets of 3 hangs · 7 s each\nRest 3 min after every hang.\n\n${grip}\n\nToo easy? Add weight or use a smaller edge.\nToo hard? Use a bigger edge.`;
 
 export const CATALOG: CatalogExercise[] = [
   {
     id: 'half-crimp-hang', short: 'Heavy single hangs, fingers bent at 90°, full rest.',
     name: 'Half-crimp max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'half_crimp', discipline: null,
-    focus: ['fingers', 'strength'], icon: 'half-crimp', rpe: 8, target: maxHang, coach: true,
+    focus: ['fingers', 'strength'], icon: 'half-crimp', rpe: null, target: maxHang, coach: true,
     description: hangText('Middle finger joints at about 90°, thumb off, shoulders engaged.'),
   },
   {
     id: 'open-hand-hang', short: 'Heavy single hangs, open fingers, full rest.',
     name: 'Open-hand max dead hangs', movement_key: 'max-hang', type: 'HANG', grip: 'open_hand', discipline: null,
-    focus: ['fingers', 'strength'], icon: 'open-hand', rpe: 8, target: maxHang, coach: true,
+    focus: ['fingers', 'strength'], icon: 'open-hand', rpe: null, target: maxHang, coach: true,
     description: hangText('Fingers open and relaxed over the edge, thumb off, shoulders engaged.'),
   },
   {
@@ -63,9 +64,9 @@ export const CATALOG: CatalogExercise[] = [
   {
     id: 'weighted-pull-up', short: 'Strict pull-ups with extra weight.',
     name: 'Weighted pull-ups', movement_key: 'weighted-pullup', type: 'REPS', grip: null, discipline: null,
-    focus: ['pull', 'strength'], icon: 'weighted-pull-up', rpe: 9, target: { sets: 4, reps: 3, added_kg: 0 }, coach: true,
+    focus: ['pull', 'strength'], icon: 'weighted-pull-up', rpe: null, target: { sets: 4, reps: 3, added_kg: 0 }, coach: true,
     description:
-      'RPE 9 · 4 sets of 3 reps\nRest 3 min between sets.\n\nFull hang to chin over the bar, without swinging. Add weight until the third rep is hard but clean.',
+      '4 sets of 3 reps\nRest 3 min between sets.\n\nFull hang to chin over the bar, without swinging. Add weight until the third rep is hard but clean.',
   },
   {
     id: 'offset-pull-up', short: 'One hand high, one low: the high arm works most.',
@@ -105,9 +106,9 @@ export const CATALOG: CatalogExercise[] = [
   {
     id: 'repeaters', short: 'Hang 7 s, rest 3 s, six times in a row.',
     name: '7/3 repeaters', movement_key: 'repeaters', type: 'HANG', grip: 'half_crimp', discipline: null,
-    focus: ['fingers', 'power_endurance'], icon: 'fingerboard', rpe: 8, target: { sets: 3, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: 0, edge_mm: 20 }, coach: true,
+    focus: ['fingers', 'power_endurance'], icon: 'fingerboard', rpe: null, target: { sets: 3, on_s: 7, off_s: 3, reps_per_set: 6, added_kg: 0, edge_mm: 20 }, coach: true,
     description:
-      'RPE 8 · 3 sets of 6 hangs · 7 s each\nRest 3 s between hangs, 3 min between sets.\n\nHalf crimp. Choose a load you can hold with good form to the last hang.\n\nToo easy? Add weight. Too hard? Use a bigger edge.',
+      '3 sets of 6 hangs · 7 s each\nRest 3 s between hangs, 3 min between sets.\n\nHalf crimp. Choose a load you can hold with good form to the last hang.\n\nToo easy? Add weight. Too hard? Use a bigger edge.',
   },
   {
     id: 'limit-bouldering', short: 'A few very hard problems, with long rests.',

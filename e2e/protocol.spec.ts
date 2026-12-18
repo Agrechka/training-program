@@ -174,7 +174,7 @@ test('bouldering skips power endurance, keeps my names and weights, and ends aft
   await expect(hang).toContainText('3×3×7s +10kg @20mm · 1× a week');
   await page.getByRole('button', { name: 'Start block' }).click();
   await page.locator('.card', { hasText: 'Max hangs' }).locator('button.body').click();
-  await expect(page.getByText(/RPE 8 · 3 sets of 3 hangs/)).toBeVisible();
+  await expect(page.getByText(/3 sets of 3 hangs/)).toBeVisible();
 });
 
 test('edit the training program, then delete it and start from zero', async ({ page }) => {

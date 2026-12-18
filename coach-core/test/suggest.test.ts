@@ -140,7 +140,7 @@ describe('suggest: backoff', () => {
   it('missed REPS target (reps) → −2 kg in strength', () => {
     const r = suggest(input({ type: 'REPS', lastTarget: pullups, history: [log(8, { target: pullups, actual: { reps: 2 } })] }));
     expect(r.target.added_kg).toBe(16);
-    expect(r.reason).toBe('missed target: −2 kg');
+    expect(r.reason).toBe('no set reached the target: −2 kg');
   });
   it('missed HANG target (seconds) → −2 kg', () => {
     const r = suggest(input({ history: [log(8, { target: hang, actual: { seconds: 7 } })] }));

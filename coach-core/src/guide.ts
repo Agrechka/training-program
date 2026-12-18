@@ -1,7 +1,7 @@
 // What each block is for and how to plan its weeks, for the athlete. The progression lines come
 // from the rules table, so they always say what the app really suggests.
 
-import { LIMITS, TABLE, type Step } from './limits.ts';
+import { LIMITS, TABLE, type Step, stepFor } from './limits.ts';
 import type { Theme } from './types.ts';
 
 export interface Guide {
@@ -103,13 +103,18 @@ export const GUIDE: Record<Theme, Guide> = {
 const say = (s: Step) =>
   s.kind === 'hold' ? 'same again' : `${s.delta > 0 ? '+' : '−'}${Math.abs(s.delta)} ${s.kind === 'kg' ? 'kg' : Math.abs(s.delta) === 1 ? s.kind.slice(0, -1) : s.kind}`;
 
-/** What the app suggests for next week, by how hard this week was. */
+/** What the app suggests for next week, by how hard this week was. RPEs with the same steps share a row. */
 export function progression(theme: Theme): { when: string; lifts: string; hangs: string }[] {
+  const { easyMax } = LIMITS.rpe, rows: { from: number; to: number; lifts: string; hangs: string }[] = [];
+  for (let rpe = easyMax; rpe <= 10; rpe++) {
+    const lifts = say(stepFor(theme, 'REPS', rpe, false)), hangs = say(stepFor(theme, 'HANG', rpe, true)), last = rows.at(-1);
+    if (last?.lifts === lifts && last.hangs === hangs) last.to = rpe;
+    else rows.push({ from: rpe, to: rpe, lifts, hangs });
+  }
   const { REPS, HANG } = TABLE[theme];
-  const { easyMax, moderateMax, hardMax } = LIMITS.rpe;
-  const row = (when: string, k: keyof typeof REPS) => ({ when, lifts: say(REPS[k]), hangs: say(HANG[k]) });
   return [
-    row(`RPE ${easyMax} or less`, 'easy'), row(`RPE ${easyMax + 1}–${moderateMax}`, 'moderate'), row(`RPE ${hardMax}`, 'hard'),
-    row('RPE 10', 'max'), row('Missed target', 'backoff'),
+    ...rows.map(({ from, to, ...r }) => ({ when: from === easyMax ? `RPE ${to} or less` : `RPE ${from === to ? from : `${from}–${to}`}`, ...r })),
+    { when: 'Some sets missed', lifts: 'weight that worked', hangs: 'weight that worked' },
+    { when: 'All sets missed', lifts: say(REPS.backoff), hangs: say(HANG.backoff) },
   ];
 }

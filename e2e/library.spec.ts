@@ -48,7 +48,7 @@ test('describe an exercise with an image, find and copy a friend’s, use it in 
   await bob.getByRole('button', { name: 'GetStrong' }).click();
   const preset = bob.locator('.card', { hasText: 'Open-hand max dead hangs' });
   await preset.locator('button.body').click();
-  await expect(preset.getByText(/RPE 8 · 3 sets of 3 hangs/)).toBeVisible();
+  await expect(preset.getByText(/3 sets of 3 hangs/)).toBeVisible();
   await shot(bob, 'search');
   await preset.getByRole('button', { name: 'Add Open-hand max dead hangs to my exercises' }).click();
   await expect(preset.getByLabel('In my exercises')).toBeVisible();
@@ -140,7 +140,7 @@ test('my exercises start empty, and recommended ones are kept or turned into my 
   await page.getByRole('button', { name: 'My exercises', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Saved from GetStrong' })).toBeVisible();
   await pulls.locator('button.body').click();
-  await expect(pulls.getByText(/RPE 9/)).toBeVisible();
+  await expect(pulls.getByText(/4 sets of 3 reps/)).toBeVisible();
   await expect(page.getByText('typo')).toHaveCount(0);
 
   // My own version needs its own name.

@@ -80,6 +80,8 @@ export interface SuggestInput {
   type: ExType;
   /** Only these numbers are changed. Missing: all of them. */
   tracks?: readonly Track[];
+  /** A hang or weighted pull-ups: the steps follow the block's aim (isAimed). */
+  aimed?: boolean;
   coachEnabled: boolean;
   /** The target of the week being reviewed (latest session's target). */
   lastTarget: Values;

@@ -13,9 +13,11 @@ describe('block guides', () => {
   });
   it('the progression says what the rules do', () => {
     expect(progression('strength')).toEqual([
-      { when: 'RPE 6 or less', lifts: '+2 kg', hangs: '+2 kg' }, { when: 'RPE 7–8', lifts: '+1 kg', hangs: '+1 kg' },
-      { when: 'RPE 9', lifts: 'same again', hangs: 'same again' }, { when: 'RPE 10', lifts: 'same again', hangs: 'same again' },
-      { when: 'Missed target', lifts: '−2 kg', hangs: '−2 kg' },
+      { when: 'RPE 6 or less', lifts: '+2 kg', hangs: '+2 kg' }, { when: 'RPE 7', lifts: '+1 kg', hangs: '+2 kg' },
+      { when: 'RPE 8', lifts: '+1 kg', hangs: '+1 kg' }, { when: 'RPE 9', lifts: 'same again', hangs: '+1 kg' },
+      { when: 'RPE 10', lifts: 'same again', hangs: 'same again' },
+      { when: 'Some sets missed', lifts: 'weight that worked', hangs: 'weight that worked' },
+      { when: 'All sets missed', lifts: '−2 kg', hangs: '−2 kg' },
     ]);
     expect(progression('general')[0]).toEqual({ when: 'RPE 6 or less', lifts: '+1 set', hangs: '+1 kg' });
   });

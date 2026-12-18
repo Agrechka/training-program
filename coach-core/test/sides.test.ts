@@ -53,13 +53,14 @@ test('the work counts for both sides, the rest once', () => {
   expect(min({ sets: 3, rest_s: 120, each_side: true, by_set: both(x(3, 10), x(3, 10, 5)) })).toBe(10);
   expect(min({ sets: 3, rest_s: 120, each_side: true, by_set: both(x(3, 10), []) })).toBe(8);
 });
-test('next week: the weaker side decides; other weights or one side hold', () => {
+test('next week: one side short keeps the weight; both short take it down; one side only holds', () => {
   const lastTarget: Values = { sets: 3, reps: 5, added_kg: 10, each_side: true };
   const next = (by_set: SetValues[]) => suggest({ theme: 'strength', type: 'REPS', tracks: T, coachEnabled: true, lastTarget, weeksOff: 0,
     history: [{ done: true, rpe: 7, thisWeek: true, target: lastTarget, actual: tidy({ sets: 3, by_set }, T, true) }] });
   expect(canAdapt(T, false, lastTarget)).toBe(true);
-  expect(next(both(x(3, 5), x(3, 4))).reason).toContain('missed target');
-  expect(next(both(x(3, 5), x(3, 5, 7.5)))).toEqual({ target: lastTarget, reason: 'your sets differed: hold' });
+  expect(next(both(x(3, 5), x(3, 4)))).toEqual({ target: lastTarget, reason: 'some sets missed: hold' });
+  expect(next(both(x(3, 5), x(3, 5, 7.5)))).toEqual({ target: lastTarget, reason: 'some sets missed: hold' });
+  expect(next(both(x(3, 4), x(3, 4, 7.5))).target.added_kg).toBe(5.5);
   expect(next(both(x(3, 5), []))).toEqual({ target: lastTarget, reason: 'one side done: hold' });
   expect(next(both(x(3, 5), x(3, 5))).target.each_side).toBe(true);
   // Planned with both arms, done with one at a time.

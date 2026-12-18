@@ -73,7 +73,7 @@ test('friends see each other’s training and comment; only friends, even when p
   await bob.screenshot({ path: 'test-results/b-feed.png' });
 
   // Bob opens Alice's profile from the friends list: goal and this week's logged hang.
-  await bob.getByRole('button', { name: 'Friends', exact: true }).last().click();
+  await bob.goto('/#/friends/list'); // the tab's name changes with its red number
   await bob.locator('.person button.who', { hasText: `Alice ${t}` }).click();
   bob.on('pageerror', (e) => { throw e; });
   await expect(bob.getByText('Goal: Send my 7C project')).toBeVisible();

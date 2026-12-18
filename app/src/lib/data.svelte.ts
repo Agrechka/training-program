@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { inOrder, isClimbing, PHASE_ORDER, rulesFor, suggest, tracksFor, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Track, type Values } from 'coach-core';
+import { inOrder, isClimbing, PHASE_ORDER, isAimed, rulesFor, suggest, tracksFor, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Track, type Values } from 'coach-core';
 import { dayOf, sameWeekdayNear } from './dates.ts';
 import { stateOf, weekStart } from './pace.ts';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
@@ -310,7 +310,7 @@ export async function openReview(week: Week) {
   for (const ex of week.exercises) {
     const current = targetOf(week, ex), tracks = tracksOfItem(ex, current);
     const baseline = suggest({
-      theme: week.program.theme, type: rulesFor(tracks, isClimbing(ex)), tracks, coachEnabled: ex.coach_enabled, lastTarget: current,
+      aimed: isAimed(tracked(ex)), theme: week.program.theme, type: rulesFor(tracks, isClimbing(ex)), tracks, coachEnabled: ex.coach_enabled, lastTarget: current,
       history: await history(week, ex), weeksOff,
     });
     rows.push({ exercise_id: ex.id, name: ex.name, type: ex.type, current, target: baseline.target, reason: baseline.reason, baseline });

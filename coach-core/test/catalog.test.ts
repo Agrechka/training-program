@@ -20,7 +20,8 @@ describe('catalog', () => {
     expect(e.short.length).toBeLessThanOrEqual(60);
     expect(e.focus.length).toBeGreaterThan(0);
     expect(e.description.length).toBeLessThanOrEqual(2000);
-    expect(e.description).toContain(`RPE ${e.rpe}`);
+    if (e.rpe == null) expect(e.description).not.toContain('RPE'); // the block says it (AIM)
+    else expect(e.description).toContain(`RPE ${e.rpe}`);
     if (e.target.sets && e.target.seconds) expect(e.description).toContain(`${e.target.sets} sets of ${e.target.seconds} s`);
     else if (e.target.sets) expect(e.description).toContain(`${e.target.sets} set${e.target.sets > 1 ? 's' : ''} of ${e.target.reps_per_set ?? e.target.reps}`);
     if (e.target.on_s) expect(e.description).toContain(`${e.target.on_s} s each`);

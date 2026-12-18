@@ -78,7 +78,7 @@
       {#if 'user_id' in e}
         <p class="muted">By <button class="link" onclick={() => (location.hash = `/person/${e.user_id}`)}>{e.owner_name}</button>{e.climbers > 1 ? ` · ${e.climbers} climbers do this` : ''}</p>
       {/if}
-      <ExerciseInfo name={e.name} description={e.description} image_path={image} />
+      <ExerciseInfo name={e.name} description={recommendedOf(e)?.description ?? e.description} image_path={image} />
       {#if !('user_id' in e)}
         <div class="row">
           <button onclick={() => (location.hash = `/exercise/new/${e.id}`)}>Make my own version</button>

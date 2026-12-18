@@ -37,4 +37,4 @@ function fits(c: CatalogExercise, given?: Theme): boolean {
 /** Recommended exercises that can stand in for one someone made. Easy climbing only in General fitness. */
 export const recommendedSwaps = (e: Tagged, given?: Theme): CatalogExercise[] => ((theme) =>
   CATALOG.filter((c) => c.id !== 'no-pressure-climbing' && canSwap(e, c) && (phasesOf(e).length > 0 || fits(c, theme))
-    && (!theme || theme === 'general' || c.type !== 'SESSION' || c.rpe > 6)))(given === 'custom' ? 'general' : given);
+    && (!theme || theme === 'general' || c.type !== 'SESSION' || (c.rpe ?? 0) > 6)))(given === 'custom' ? 'general' : given);

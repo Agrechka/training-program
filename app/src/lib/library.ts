@@ -34,7 +34,7 @@ export const subtitle = (e: Kind & Pick<LibraryExercise, 'focus'>) =>
 /** One line for lists: the first line of my own description, or the recommended exercise's summary. */
 export function shortOf(e: Identity & { description?: string | null }): string {
   const c = CATALOG.find((x) => isSame(x, e));
-  if (c && (!e.description || e.description === c.description)) return c.short;
+  if (c) return c.short; // entries keep the text they were made with, which may be an older one
   const line = (e.description ?? '').trim().split('\n')[0];
   return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
 }

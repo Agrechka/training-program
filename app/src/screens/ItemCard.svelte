@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
-  import { canAdapt, canSplit, isClimbing, rpeText, SIDES, tidy, withSides, type Values } from 'coach-core';
+  import { canAdapt, canSplit, isClimbing, isDeload, rpeText, SIDES, tidy, withSides, type Values } from 'coach-core';
   import { DAYS, saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt, longDay } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
@@ -9,6 +9,7 @@
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
+  import Aim from './Aim.svelte';
   import LastTime from './LastTime.svelte';
   import { fitLine } from '../lib/fit-line.ts';
   import SetFields from './SetFields.svelte';
@@ -202,6 +203,7 @@
     <div class="edit">
       {#if adaptive && item.reason}<p class="muted">{reasonText(item.reason)}</p>{/if}
       {#if lastNote}<p class="muted">Skipped last week: {lastNote}</p>{/if}
+      {#if !isDeload(week.weekNo, week.program.weeks)}<Aim of={{ ...exercise, tracks: exercise.library?.tracks }} theme={week.program.theme} />{/if}
       <ExerciseInfo name={exercise.name} {...howTo(exercise, exercise.library)} />
 
       {#if rest}<p class="muted">Rest {rest}</p>{/if}

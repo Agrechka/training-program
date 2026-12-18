@@ -78,7 +78,7 @@ describe('suggestions follow the ticks', () => {
     expect(at(0, 10)).toBe(0);
     expect(at(-10, 10)).toBe(-12);
     expect(at(-10, 5)).toBe(-9);
-    expect(at(0, 10, { added_kg: -5 })).toBe(-7); // what they used counts
+    expect(at(0, 10, { added_kg: -5 })).toBe(-5); // the weight that worked
     expect(of({ sets: 3, reps: 5, added_kg: -10 }, 7, { weeksOff: 3 }).target.added_kg).toBe(-12);
     const base = { target: { sets: 3, reps: 5, added_kg: -10 }, reason: '' };
     expect(validate({ theme: 'strength', type: 'REPS', coachEnabled: true }, { target: { added_kg: -12 } }, base).status).toBe('ai');
@@ -92,10 +92,10 @@ describe('suggestions follow the ticks', () => {
     expect(of(steps, 5, { weeksOff: 2 }).target.by_set?.map((s) => s.added_kg)).toEqual([3, 8]);
     expect(validate({ theme: 'strength', type: 'REPS', coachEnabled: true }, { target: { reps: 4 } }, { target: max, reason: '' }).target).toEqual(max);
   });
-  it('one short set is a missed target; different weights hold', () => {
+  it('one short set keeps the weight; more than planned is the base', () => {
     const t = { sets: 3, reps: 5, added_kg: 10 };
-    expect(of(t, 8, {}, tidy({ ...t, by_set: [{ reps: 5, added_kg: 10 }, { reps: 5, added_kg: 10 }, { reps: 3, added_kg: 10 }] }, ['sets', 'reps', 'weight'], true)).reason).toBe('missed target: −2 kg');
-    expect(of(t, 8, {}, { ...t, by_set: [{ reps: 5, added_kg: 10 }, { reps: 5, added_kg: 12 }] })).toEqual({ target: t, reason: 'your sets differed: hold' });
+    expect(of(t, 8, {}, tidy({ ...t, by_set: [{ reps: 5, added_kg: 10 }, { reps: 5, added_kg: 10 }, { reps: 3, added_kg: 10 }] }, ['sets', 'reps', 'weight'], true))).toEqual({ target: t, reason: 'some sets missed: hold' });
+    expect(of(t, 8, {}, { ...t, by_set: [{ reps: 5, added_kg: 10 }, { reps: 5, added_kg: 12 }], sets: 3 }).target.added_kg).toBe(11);
   });
 });
 
