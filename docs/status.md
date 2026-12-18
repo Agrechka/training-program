@@ -43,6 +43,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Donations
 - ✅ "Support GetStrong" in Profile opens the owner's Ko-fi page (`DONATE_URL` in `app/src/lib/contact.ts`; empty hides it).
+- ✅ Numbers, for the owner only (2026-12-18, `decisions/2026-12-18-owner-numbers.md`, migration `20261218170000_owner_numbers.sql`, not live yet): Profile → "Numbers" (`#/numbers`): invited, signed up, opened today and this week, the funnel from invitation to a logged session, each of the last 30 days (tap one), training and friends, taps on buttons and screens opened. Worked out live by the database (`owner_numbers()`), without her accounts (the founder's and those in `not_counted`).
 - ✅ Taps are counted (2026-12-18, `decisions/2026-12-18-count-taps.md`, migration `20261218160000_taps.sql`, not live yet): Support GetStrong, Auto-plan week, Undo, moving a card, Download my data, the "i" of a block and of the start date, and which screens are opened (by name only). Table `taps`: only insertable by the person, read by nobody through the app; in "Download my data"; the owner reads the counts with a query on the database, without her own accounts.
 - Keep it a gift: nothing in the app is unlocked by it, otherwise it becomes a sale with other rules.
 - **Owner:** check what donors see about you on Ko-fi, and how donations are taxed.

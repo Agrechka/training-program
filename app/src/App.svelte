@@ -20,6 +20,7 @@
   import AchievementForm from './screens/AchievementForm.svelte';
   import Report from './screens/Report.svelte';
   import Reports from './screens/Reports.svelte';
+  import Numbers from './screens/Numbers.svelte';
   import Message from './screens/Message.svelte';
   import Picture from './screens/Picture.svelte';
   import NameFirst from './screens/NameFirst.svelte';
@@ -99,6 +100,8 @@
     <Message />
   {:else if route === '/reports'}
     <Reports />
+  {:else if route === '/numbers'}
+    <Numbers />
   {:else if route === '/achievement'}
     <AchievementForm />
   {:else}

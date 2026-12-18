@@ -55,6 +55,7 @@ flowchart TD
   profile --> report["Report a problem  #/report"]
   profile --> message["Share your thoughts  #/message"]
   profile -- founder only --> reports["Reported problems  #/reports"]
+  profile -- founder only --> numbers["Numbers  #/numbers"]
   message --> report
   reports --> person
 ```
@@ -89,6 +90,7 @@ The **bottom bar** (`Nav.svelte`) shows on the five tab screens, with the curren
 | `#/achievement` | `AchievementForm.svelte` | — | "New achievement": name, grade, style, type, date, note; "Save" | home trophy, Profile "+ Add" |
 | `#/report` | `Report.svelte` | — | "Report a problem": what went wrong, where, what you expected, how often, up to 3 screenshots (the "+ Add" tile, or paste or drop one anywhere on the page; "or paste one (⌘V), or drag it here" next to it, on computers only), what the app adds; "Your reports" with status and answers | Profile, Share your thoughts |
 | `#/reports` | `Reports.svelte` | — | Founder only: everyone's reports, phone and app details, status, answer, "Show older" | Profile (founder) |
+| `#/numbers` | `Numbers.svelte` | — | For the founder only (others: "Only the owner sees this page."). "Live, without your 2 accounts." 4 tiles (invited, signed up · %, opened today, opened this week), "From invitation to training" (bars), "Each day" (30 columns: opened, darker who did something; a tap shows the day), "Training and friends", "Buttons" (taps · people · this week), "Screens opened". From `owner_numbers()` | "Numbers" in Profile → Help and contact (founder only) |
 | `#/message` | `Message.svelte` | — | "Share your thoughts": a topic and a message, emailed to the owner | Profile |
 | any other | `Week.svelte` | My week | Unknown routes show the home page | — |
 

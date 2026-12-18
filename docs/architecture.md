@@ -77,7 +77,7 @@ input: a tap on an exercise card (done, values, RPE, note, flexibility)
 
 ## 4. Data owned
 
-Tables (all in `public`, all with row-level security): `profiles`, `cycles` (training programs), `programs` (blocks), `plan_blocks`, `week_items`, `logs`, `week_reviews`, `pauses`, `exercises`, `exercise_library`, `achievements`, `friendships`, `user_blocks`, `fist_bumps`, `comments`, `stokes_seen`, `messages`, `problem_reports`, `allowed_emails`, `founder`, `taps` (taps on chosen buttons and screens opened: insert-only for the person, read by nobody through the app; `app/src/lib/taps.ts`, `decisions/2026-12-18-count-taps.md`). View: `feed`. Buckets: `profile-photos` (private), `report-screenshots` (private), exercise images. Names in the app vs the code: `reference/words.md`.
+Tables (all in `public`, all with row-level security): `profiles`, `cycles` (training programs), `programs` (blocks), `plan_blocks`, `week_items`, `logs`, `week_reviews`, `pauses`, `exercises`, `exercise_library`, `achievements`, `friendships`, `user_blocks`, `fist_bumps`, `comments`, `stokes_seen`, `messages`, `problem_reports`, `allowed_emails`, `founder`, `not_counted` (the owner's other accounts, left out of her Numbers; no access through the app), `taps` (taps on chosen buttons and screens opened: insert-only for the person, read by nobody through the app; `app/src/lib/taps.ts`, `decisions/2026-12-18-count-taps.md`). View: `feed`. Buckets: `profile-photos` (private), `report-screenshots` (private), exercise images. Names in the app vs the code: `reference/words.md`.
 
 An exercise is done 1 to 35 times a week (`exercises.sessions_per_week`, up to 5 a day; `LIMITS.maxTimesAWeek`, the same check in the database); each time is a `week_items` row with its own `session_no`.
 
