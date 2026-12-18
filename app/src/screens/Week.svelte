@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
-  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, restartBlock, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
+  import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, restartBlock, saveLog, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
   import BlockGuide from './BlockGuide.svelte';
@@ -11,8 +11,8 @@
   import Nav from './Nav.svelte';
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
-  import { paceOf, stateOf } from '../lib/pace.ts';
-  import { dayWords, longDay } from '../lib/dates.ts';
+  import { dateOfDay, paceOf, stateOf } from '../lib/pace.ts';
+  import { dayOf, dayWords, loggedAt, longDay } from '../lib/dates.ts';
   import { itemMinutes, minutesOf } from '../lib/time.ts';
   import { autoplan, blockLabel, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
 
@@ -103,8 +103,26 @@
   /** The last move or auto-plan, for a few seconds: "Moved to Wednesday · Undo". */
   let undo = $state<{ text: string; back: Change[]; id?: string } | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A move that can't be made, for a few seconds: "Not yet: Friday hasn't come". */
+  let refused = $state('');
+  let refusedTimer: ReturnType<typeof setTimeout> | undefined;
   /** Saves a new plan; with `offer`, the change can be undone for a few seconds. */
   async function save(changes: Change[], offer?: { text: string; id?: string }) {
+    // What is done is logged on its planned day, so it follows the card; a later day can't be done yet (owner, report e3bbf859).
+    const now = dayOf(new Date());
+    const redate = changes.flatMap((c) => {
+      const i = week!.items.find((x) => x.id === c.id)!, date = dateOfDay(week!.started, c.day);
+      return date && (i.day ?? null) !== c.day ? [{ c, date }] : [];
+    });
+    const tooSoon = redate.find((r) => week!.logs[r.c.id]?.done && r.date > now);
+    clearTimeout(refusedTimer);
+    refused = '';
+    if (tooSoon) {
+      refused = `Not yet: ${DAYS[tooSoon.c.day! - 1]} hasn’t come`;
+      undo = null;
+      refusedTimer = setTimeout(() => (refused = ''), 4000);
+      return;
+    }
     const before = changes.map((c) => { const i = week!.items.find((x) => x.id === c.id)!; return { i, day: i.day ?? null, day_order: i.day_order ?? null }; });
     for (const c of changes) Object.assign(week!.items.find((x) => x.id === c.id)!, { day: c.day, day_order: c.day_order });
     planError = '';
@@ -113,6 +131,13 @@
     if (undo) undoTimer = setTimeout(() => (undo = null), 6000);
     try {
       await savePlan($state.snapshot(week) as Week, changes);
+      // Read now, not before the save: an earlier move may have changed it meanwhile (a quick Undo).
+      for (const { c, date } of redate) {
+        const log = week!.logs[c.id];
+        if (!log?.done || dayOf(log.logged_at) === date || date > now) continue;
+        const { pending: _, ...rest } = $state.snapshot(log);
+        void saveLog(week!, { ...rest, logged_at: loggedAt(date, log.logged_at) });
+      }
     } catch {
       for (const b of before) Object.assign(b.i, { day: b.day, day_order: b.day_order });
       undo = null;
@@ -332,6 +357,8 @@
   {/if}
   {#if undo && !movingItem}
     <div class="undo" role="status" transition:fly={{ y: 20, duration: 160 }}>{undo.text}<button class="link" onclick={takeBack}>Undo</button></div>
+  {:else if refused && !movingItem}
+    <div class="undo" role="alert" transition:fly={{ y: 20, duration: 160 }}>{refused}</div>
   {/if}
   {#if drag && dragged}<div class="ghost" style:left={`${drag.x}px`} style:top={`${drag.y}px`}>{nameOf(dragged.exercise_id)?.name}</div>{/if}
 

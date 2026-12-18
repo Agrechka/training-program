@@ -1,10 +1,10 @@
 <script lang="ts">
   import { fade } from 'svelte/transition';
   import { canAdapt, isClimbing, rpeText, tidy, type Values } from 'coach-core';
-  import { saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
-  import { dayOf, loggedAt } from '../lib/dates.ts';
+  import { DAYS, saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
+  import { dayOf, loggedAt, longDay } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
-  import { firstWeekday } from '../lib/pace.ts';
+  import { dateOfDay, firstWeekday } from '../lib/pace.ts';
   import { effort, formatShort, performed, reasonText, restText } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
@@ -36,11 +36,25 @@
   let flexibility = $state<number | null>(null);
   const today = () => dayOf(new Date());
   let day = $state(today());
+  // Done is logged on the day it's planned for, and a later day can't be done yet (owner, report e3bbf859).
+  // Read at the tap, so a page left open past midnight follows the new day.
+  const plannedOn = () => dateOfDay(week.started, item.day);
+  /** Not done yet, and its day hasn't come. One done before this rule on a later day stays editable. */
+  const waiting = () => !!week.started && week.started > today(); // the week hasn't started
+  const tooSoon = () => { const p = plannedOn(); return !log?.done && (waiting() || (p != null && p > today())); };
+  /** The "Day" field: only a card that isn't planned has one. */
+  const picks = () => !item.day || !week.started;
+  /** The day a done log goes on: the one picked; else, once done, its own (only a move changes it); else its planned day. */
+  const doneOn = () => (picks() ? day || today() : log?.done ? dayOf(log.logged_at) : plannedOn()!);
+  let notYet = $state(false); // the circle or an RPE was tapped before the planned day
+  /** A day picked before this week began: an exercise of this week is done in it (owner, 2026-12-18). */
+  const tooEarly = () => picks() && !waiting() && !!week.started && !!day && day < week.started;
 
   function expand() {
     if (open) flush(); // closing: what was typed is saved now
     open = !open;
     needsRpe = false;
+    notYet = false;
     // A max set has no number yet: the boxes to fill in are there at once.
     details = !!item.target.max;
     if (open) {
@@ -69,9 +83,11 @@
     timer = undefined;
     const key = keyOf();
     if (key === saved) return;
+    if (tooEarly()) return; // said under the day
     if (log && !log.done) { saveSkip(); saved = key; return; } // a skipped one keeps its note
     if (!log && rpe == null && !(rpeOptional && numbersOf() !== plannedNumbers)) return;
     if (rpe == null && !rpeOptional) return; // adaptive: the numbers wait for the RPE
+    if (tooSoon()) { notYet = true; return; }
     store();
     saved = key;
     savedNow = true;
@@ -105,7 +121,8 @@
   }
   function quickDone() {
     if (readOnly) return;
-    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(item.target), note: null, flexibility: null, logged_at: loggedAt(today(), undefined) });
+    if (tooSoon()) { notYet = true; return; }
+    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(item.target), note: null, flexibility: null, logged_at: loggedAt(doneOn(), undefined) });
   }
   /** Only what is logged: rest is part of the plan. */
   function logged(v: Values): Values {
@@ -115,11 +132,15 @@
   function store() {
     if (readOnly) return;
     if (rpe == null && !rpeOptional) return;
-    void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: logged(actual), note: note.trim() || null, flexibility, logged_at: loggedAt(day || today(), log?.logged_at) });
+    if (tooSoon()) { notYet = true; return; }
+    if (tooEarly()) return;
+    void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: logged(actual), note: note.trim() || null, flexibility, logged_at: loggedAt(doneOn(), log?.logged_at) });
   }
   function save() {
     clearTimeout(timer);
     timer = undefined;
+    if (tooSoon()) { notYet = true; return; }
+    if (tooEarly()) return;
     store();
     open = false;
   }
@@ -131,6 +152,7 @@
     needsRpe = false; // a skipped one needs no RPE
     clearTimeout(timer);
     timer = undefined;
+    if (tooEarly()) return;
     saveSkip();
     open = false;
   }
@@ -166,7 +188,8 @@
   {#if !log && !closed && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
   {#if ondrag}<button class="grip" title="Drag to move, or tap and choose a day" aria-label={`Move ${exercise.name}`} onpointerdown={ondrag} onclick={(e) => { if (e.detail === 0) onpick?.(); }}><Icon name="grip-vertical" size={20} /></button>{/if}
   </div>
-  {#if needsRpe && !(log && !log.done)}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises require an RPE</p>{/if}
+  {#if notYet && tooSoon()}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>{waiting() ? `Not yet: the week starts ${longDay(week.started!)}` : `Not yet: planned for ${DAYS[item.day! - 1]}`}</p>
+  {:else if needsRpe && !(log && !log.done)}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises require an RPE</p>{/if}
 
   {#if open}
     <div class="edit">
@@ -199,8 +222,11 @@
             {/each}
           </div>
         {/if}
-        <label for={`${item.id}-day`}>Day</label>
-        <input id={`${item.id}-day`} type="date" max={today()} bind:value={day} />
+        {#if picks()}<!-- a planned one takes its day from the plan -->
+          <label for={`${item.id}-day`}>Day</label>
+          <input id={`${item.id}-day`} type="date" min={week.started} max={today()} bind:value={day} />
+          {#if tooEarly()}<p class="needs" role="alert">Pick a day from {longDay(week.started!)}</p>{/if}
+        {/if}
         <label for={`${item.id}-note`}>{isSession ? 'Session note' : 'Note'}</label>
         <textarea id={`${item.id}-note`} rows={isSession ? 3 : 2} bind:value={note}></textarea>
         {#if savedNow}<p class="saved" transition:fade={{ duration: 200 }}>Saved</p>{/if}

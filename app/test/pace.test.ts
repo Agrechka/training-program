@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paceOf, stateOf, weekStart } from '../src/lib/pace.ts';
+import { dateOfDay, paceOf, stateOf, weekStart } from '../src/lib/pace.ts';
 
 // 14 December 2026 is a Monday. Seven exercises of 20 min: 140 min, 20 min a day.
 const items = (minutes: number[]) => minutes.map((m, i) => ({ id: String(i), minutes: m }));
@@ -79,5 +79,22 @@ describe('weeks of 7 days on a fixed rhythm (decision 2026-12-18-weeks-of-seven-
     expect(stateOf('2026-12-14', '2026-12-21')).toBe('late');
     expect(stateOf('2026-12-14', '2026-12-27')).toBe('late');
     expect(stateOf('2026-12-14', '2026-12-28')).toBe('inactive');
+  });
+});
+
+describe('dateOfDay: what is done is logged on its planned day (report e3bbf859)', () => {
+  it('is that weekday in the 7 days from day 1', () => {
+    expect(dateOfDay('2026-12-14', 1)).toBe('2026-12-14'); // Monday week, Monday
+    expect(dateOfDay('2026-12-14', 4)).toBe('2026-12-17'); // Thursday
+    expect(dateOfDay('2026-12-14', 7)).toBe('2026-12-20'); // Sunday
+  });
+  it('follows a week that starts on another weekday', () => {
+    expect(dateOfDay('2026-12-13', 7)).toBe('2026-12-13'); // Sunday week: its Sunday is day 1
+    expect(dateOfDay('2026-12-13', 1)).toBe('2026-12-14');
+    expect(dateOfDay('2026-12-13', 6)).toBe('2026-12-19'); // Saturday is day 7
+  });
+  it('has no day without a start or a planned day', () => {
+    expect(dateOfDay(undefined, 3)).toBeNull();
+    expect(dateOfDay('2026-12-14', null)).toBeNull();
   });
 });

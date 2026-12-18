@@ -121,6 +121,8 @@ test('an exercise of the running week can be swapped, and keeps its days', async
   const name = 'Pistol squats';
   const mine = (q: string) => sql(q.replaceAll('$P', `(select p.id from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}')`));
   mine(`update public.week_items set day = 2 * session_no where program_id = $P and exercise_id = (select id from public.exercises where program_id = $P and name = '${name}')`);
+  // The week started 6 days ago, so each planned day has come and can be logged below (a later day can't: report e3bbf859).
+  mine(`update public.programs set start_date = current_date - 6 where id = $P`);
   const days = () => mine(`select string_agg(e.name || ' ' || coalesce(w.day::text, '-'), ', ' order by w.session_no) from public.week_items w join public.exercises e on e.id = w.exercise_id where w.program_id = $P and w.day is not null`);
   const planned = days();
   expect(planned).toBe('Pistol squats 2, Pistol squats 4');

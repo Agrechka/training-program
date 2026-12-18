@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { endBlock, signUpWithBlock, sql, weekPassed } from './helpers.ts';
 
-const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d; };
+// Thursday 3 December 2026: the week started on Monday 30 November, last month, so a run can be logged then
+// (a day before the week can't: report e3bbf859; weeks are 7 days: decision 2026-12-18-weeks-of-seven-days).
+const NOW = new Date('2026-12-03T10:00');
+const day = (offset: number) => { const d = new Date(NOW); d.setDate(d.getDate() + offset); return d; };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const label = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -9,7 +12,10 @@ test('the logbook shows what I logged, by day and by training program', async ({
   const email = `book+${Date.now()}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  await page.clock.setFixedTime(NOW);
   await signUpWithBlock(page, email, 'Send my 7C project');
+  sql(`update public.programs p set start_date = '2026-11-30' from auth.users u where u.id = p.user_id and u.email = '${email}'`);
+  await page.reload();
   const synced = () => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   const book = () => page.getByRole('button', { name: 'LogBook', exact: true }).click();
   const card = (name: string) => page.locator('.card', { hasText: name }).first();
@@ -21,7 +27,7 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await card('Weighted pull-ups').getByLabel('Note').fill('Last rep was slow');
   await card('Weighted pull-ups').getByRole('button', { name: 'RPE 9', exact: true }).click();
   await card('Weighted pull-ups').locator('button.body').click(); // closing saves what was typed
-  const before = new Date(day(0).getFullYear(), day(0).getMonth() - 1, 15);
+  const before = day(-3); // Monday 30 November
   await card('Running').locator('button.body').click();
   await card('Running').getByRole('button', { name: 'Numbers & note' }).click();
   await card('Running').getByLabel('Day').fill(iso(before));
