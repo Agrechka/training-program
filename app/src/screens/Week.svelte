@@ -67,8 +67,6 @@
   /** A day's exercises: in the place they were given, else in the block's order (climbing first, cardio last: coach-core/src/order.ts). */
   const on = (day: number | null) => week!.items.filter((i) => (i.day ?? null) === day)
     .sort((a, b) => (a.day_order ?? 999) - (b.day_order ?? 999) || rank(a.exercise_id) - rank(b.exercise_id) || a.session_no - b.session_no);
-  /** Something is still to place: empty days are spaces to drop into, not rest days. */
-  const unplanned = $derived(week?.items.some((i) => !i.day) ?? false);
   const today = (new Date().getDay() + 6) % 7 + 1; // 1 = Monday
   /** The 7 days in the week's order, from its day 1 (1 = Monday). */
   const firstWeekday = $derived(pace?.firstWeekday ?? 0);
@@ -251,7 +249,7 @@
           <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} onpick={() => (picked = item.id)} />
         </div>
       {:else}
-        {#if d && unplanned}<div class="empty" aria-hidden="true"></div>{:else if d}<p class="rest">Rest</p>{/if}
+        {#if d && drag?.to?.day !== d}<p class="rest">Rest</p>{/if}
       {/each}
       {#if drag?.to?.day === d && !drag?.to?.before}<div class="end" aria-hidden="true"></div>{/if}
     </div>
@@ -295,8 +293,6 @@
   .plan { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .day h2 .time { margin-left: auto; }
   .rest { margin: 0 2px 4px; font-size: 13px; color: #9a9ca6; }
-  .empty { height: 44px; border: 1.5px dashed var(--line); border-radius: 14px; margin-bottom: 4px; }
-  .day.over .empty { border-color: var(--text); }
   .slot { position: relative; }
   .squares { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; background: #fff; border-radius: 18px 18px 0 0;
     padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgb(23 24 28 / 0.14); }

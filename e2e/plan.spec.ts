@@ -39,8 +39,7 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
   // From the start: what's not planned on top, then the 7 empty days, from the week's day 1, to drop into.
   const groups = () => page.locator('main [role=group] > h2').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0]));
   await expect.poll(groups).toEqual(['Not planned', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
-  await expect(page.locator('.empty')).toHaveCount(7);
-  await expect(page.getByText('Rest', { exact: true })).toHaveCount(0); // not rest days yet
+  await expect(page.getByText('Rest', { exact: true })).toHaveCount(7); // a day with nothing is a rest day, until something is dropped in
   await page.screenshot({ path: 'test-results/plan-start.png', fullPage: true });
 
   // One tap plans every day, Monday to Sunday, following the strength block's tips.
