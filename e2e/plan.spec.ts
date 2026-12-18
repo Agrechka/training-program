@@ -212,13 +212,28 @@ test('by hand: the day squares come up while moving a card; drop on one, or tap 
   await expect(squares).toBeVisible();
   await squares.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished))); // slid up
   const sat = (await squares.getByRole('button', { name: 'Saturday' }).boundingBox())!;
-  await page.mouse.move(sat.x + sat.width / 2, sat.y + sat.height / 2, { steps: 8 });
+  const y0 = await page.evaluate(() => scrollY);
+  await page.mouse.move(sat.x + sat.width / 2, sat.y - 30, { steps: 4 }); // just above the squares: the page stays still
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => scrollY)).toBe(y0);
+  await page.mouse.move(sat.x + sat.width / 2, sat.y + sat.height / 2, { steps: 4 });
   await expect(squares.getByRole('button', { name: 'Saturday' })).toHaveClass(/over/);
   await page.screenshot({ path: 'test-results/squares-drag.png' });
   await page.mouse.up();
   await expect(squares).toHaveCount(0);
   await expect.poll(() => dayOf('Running')).toMatch(/^(6,-|-,6)$/);
-  await expect(squares).toHaveCount(0);
+  // Then the page shows it on its day, with a small Undo.
+  await expect(day('Saturday').getByText('Running')).toBeInViewport();
+  const undo = page.getByRole('status').filter({ hasText: 'Moved to Saturday' });
+  await expect(undo).toBeVisible();
+  await page.screenshot({ path: 'test-results/squares-undo.png' });
+  await undo.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => dayOf('Running')).toBe('-,-');
+  await expect(undo).toHaveCount(0);
+  await expect(day('Not planned').getByText('Running').first()).toBeInViewport();
+  await page.getByRole('button', { name: 'Move Running' }).first().click();
+  await squares.getByRole('button', { name: 'Saturday' }).click();
+  await expect.poll(() => dayOf('Running')).toMatch(/^(6,-|-,6)$/);
 
   // Squares show each day's time; with the keyboard, the grip then a day; back to not planned; Escape cancels.
   await page.getByRole('button', { name: 'Move Weighted pull-ups' }).focus();

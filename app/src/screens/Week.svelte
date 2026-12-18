@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { fly } from 'svelte/transition';
   import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
@@ -75,17 +75,45 @@
 
   // ------------------------------------------------------------ auto-plan: the block's tips, a new week each tap
   let planError = $state('');
-  async function save(changes: { id: string; day: number | null; day_order: number | null }[]) {
+  type Change = { id: string; day: number | null; day_order: number | null };
+  /** The last move or auto-plan, for a few seconds: "Moved to Wednesday · Undo". */
+  let undo = $state<{ text: string; back: Change[]; id?: string } | null>(null);
+  let undoTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Saves a new plan; with `offer`, the change can be undone for a few seconds. */
+  async function save(changes: Change[], offer?: { text: string; id?: string }) {
     const before = changes.map((c) => { const i = week!.items.find((x) => x.id === c.id)!; return { i, day: i.day ?? null, day_order: i.day_order ?? null }; });
     for (const c of changes) Object.assign(week!.items.find((x) => x.id === c.id)!, { day: c.day, day_order: c.day_order });
     planError = '';
+    clearTimeout(undoTimer);
+    undo = offer ? { ...offer, back: before.map((b) => ({ id: b.i.id, day: b.day, day_order: b.day_order })) } : null;
+    if (undo) undoTimer = setTimeout(() => (undo = null), 6000);
     try {
       await savePlan($state.snapshot(week) as Week, changes);
     } catch {
       for (const b of before) Object.assign(b.i, { day: b.day, day_order: b.day_order });
+      undo = null;
       planError = 'Couldn’t save the plan. Check your connection and try again.';
     }
   }
+  function takeBack() {
+    const u = undo;
+    if (!u) return;
+    void save(u.back);
+    if (u.id) void show(u.id);
+  }
+  /** A card that just moved: brought into view if it's off screen, and lit up for a moment. */
+  let landed = $state<string | null>(null);
+  async function show(id: string) {
+    await tick();
+    const el = document.querySelector(`[data-item="${id}"]`);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 60 || r.bottom > innerHeight - 140)
+      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    landed = id;
+    setTimeout(() => { if (landed === id) landed = null; }, 1200);
+  }
+  const whereTo = (day: number | null) => `Moved to ${day ? DAYS[day - 1] : 'Not planned'}`;
   function planWeek() {
     const w = week!;
     // What is logged (done or skipped) stays on its day; the rest goes from today to the week's end.
@@ -101,7 +129,7 @@
       open: [0, 1, 2, 3, 4, 5, 6].filter((k) => k >= from),
       current: Object.fromEntries(w.items.map((i) => [i.id, i.day ? place(i.day) : null])),
     });
-    void save(w.items.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })));
+    void save(w.items.map((i) => ({ id: i.id, day: weekDays[plan[i.id].day], day_order: plan[i.id].order })), { text: 'Week planned' });
   }
 
   // ------------------------------------------------------------ dragging a card by its grip, to a day or a place in one
@@ -118,7 +146,8 @@
     if (from === day) return;
     const changes = [...on(day), item].map((i, k) => ({ id: i.id, day, day_order: day ? k : null }));
     changes.push(...on(from).filter((i) => i.id !== id).map((i, k) => ({ id: i.id, day: from, day_order: from ? k : null })));
-    void save(changes);
+    void save(changes, { text: whereTo(day), id });
+    void show(id);
   }
   function grab(e: PointerEvent, id: string) {
     if (e.button !== 0 || !e.isPrimary) return;
@@ -161,7 +190,9 @@
     list.splice(at < 0 ? list.length : at, 0, item);
     const changes = list.map((i, k) => ({ id: i.id, day: d.to!.day, day_order: d.to!.day ? k : null }));
     if (from !== d.to.day) changes.push(...on(from).filter((i) => i.id !== d.id).map((i, k) => ({ id: i.id, day: from, day_order: from ? k : null })));
-    void save(changes);
+    if (changes.every((c) => { const i = week!.items.find((x) => x.id === c.id)!; return (i.day ?? null) === c.day && (i.day_order ?? null) === c.day_order; })) return; // put back where it was
+    void save(changes, { text: from === d.to.day ? 'Moved' : whereTo(d.to.day), id: d.id });
+    void show(d.id);
   }
   function stop() {
     start = null;
@@ -170,18 +201,11 @@
     removeEventListener('pointerup', dropped);
     removeEventListener('pointercancel', stop);
   }
-  // Near the top or the bottom of the screen, the page scrolls.
+  // The page never scrolls by itself during a drag: a far day is reached with its square (decision 2026-12-18).
   onMount(() => {
-    const timer = setInterval(() => {
-      if (!drag) return;
-      // Above the day squares, not on them.
-      const bar = document.querySelector('.squares')?.getBoundingClientRect().top ?? innerHeight - 70;
-      const by = drag.y < 80 ? -10 : drag.y > bar - 50 && drag.y < bar ? 10 : 0;
-      if (by) { scrollBy(0, by); drag.to = targetAt(drag.x, drag.y); }
-    }, 16);
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') picked = null; };
     addEventListener('keydown', key);
-    return () => { clearInterval(timer); stop(); removeEventListener('keydown', key); };
+    return () => { clearTimeout(undoTimer); stop(); removeEventListener('keydown', key); };
   });
   const dragged = $derived(drag ? week?.items.find((i) => i.id === drag!.id) : undefined);
   const movingItem = $derived(moving ? week?.items.find((i) => i.id === moving) : undefined);
@@ -244,7 +268,7 @@
       <h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>
       {#each items as item (item.id)}
         {@const ex = nameOf(item.exercise_id)!}
-        <div data-item={item.id} class="slot" class:lifted={moving === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
+        <div data-item={item.id} class="slot" class:lifted={moving === item.id} class:landed={landed === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
           <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} onpick={() => (picked = item.id)} />
         </div>
       {:else}
@@ -271,6 +295,9 @@
       </div>
       {#if movingItem.day}<button class="link unplan" class:over={drag?.to?.square && drag.to.day === null} data-drop="0" onclick={() => moveTo(movingItem.id, null)}>Not planned</button>{/if}
     </div>
+  {/if}
+  {#if undo && !movingItem}
+    <div class="undo" role="status" transition:fly={{ y: 20, duration: 160 }}>{undo.text}<button class="link" onclick={takeBack}>Undo</button></div>
   {/if}
   {#if drag && dragged}<div class="ghost" style:left={`${drag.x}px`} style:top={`${drag.y}px`}>{nameOf(dragged.exercise_id)?.name}</div>{/if}
 
@@ -308,6 +335,13 @@
   .unplan.over { background: var(--text); color: #fff; }
   .away { all: unset; position: fixed; inset: 0; z-index: 5; }
   .slot.lifted { opacity: 0.35; }
+  .slot.landed > :global(*) { animation: landed 1.2s ease-out; }
+  @keyframes landed { from { box-shadow: 0 0 0 3px var(--text); } to { box-shadow: 0 0 0 3px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .slot.landed > :global(*) { animation: none; } }
+  /* Small, above the tab bar, for a few seconds after a move. */
+  .undo { position: fixed; z-index: 6; left: 0; right: 0; width: fit-content; margin: 0 auto; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 14px;
+    background: var(--text); color: #fff; border-radius: 20px; padding: 6px 6px 6px 16px; font-size: 14px; white-space: nowrap; box-shadow: 0 8px 20px rgb(23 24 28 / 0.18); }
+  .undo .link { color: #fff; font-weight: 600; min-height: 32px; padding: 4px 10px; }
   /* Where the card will go: a line before this card, or at the end of the day. */
   .slot.before::before, .end { content: ''; display: block; height: 3px; border-radius: 2px; background: var(--text); margin: 6px 0 -2px; }
   .ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, calc(-100% - 28px)); /* above the finger, so the place under it shows */ background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 500;
