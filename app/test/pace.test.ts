@@ -57,6 +57,7 @@ describe('the pace of a week, in time', () => {
       text: 'Week 4 has started. Finish week 3 by Sunday to keep your block going' });
     expect(at(27, seven, first(3)).short).toBe('Finish today');
     expect(at(23, seven, [], { deload: true }).state).toBe('late');
+    expect(at(23, seven, [], { deload: true, weekNo: 5 }).text).toMatch(/^Your next block can start\. Finish your deload week by /);
     expect(at(19, seven, [], { deload: true }).state).toBe('easy');
   });
   it('across the change of the clock', () => {

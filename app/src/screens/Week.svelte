@@ -271,12 +271,12 @@
         {#if when === 'waiting'}<span class="status" title={`${nameOfWeek(week.weekNo)} starts ${dayWords(week.started!)}`}>Starts {weekday(week.started!)}</span>
         {:else if pace}<span class="status" class:late={pace.state === 'behind' || pace.state === 'late'} title={pace.text}>{pace.short}</span>{/if}
       </div>
-      <div class="days" role="img" aria-label={`${hm(minutes.done)} of ${hm(minutes.total)} trained${pace ? `, day ${pace.day}${pace.day <= 7 ? ' of 7' : ''}. ${pace.text}` : ''}`}>
+      <div class="days" role="img" aria-label={`${hm(minutes.done)} of ${hm(minutes.total)} trained${pace && when !== 'waiting' ? `, day ${pace.day}${pace.day <= 7 ? ' of 7' : ''}. ${pace.text}` : ''}`}>
         {#each Array.from({ length: 7 }, (_, d) => d) as d (d)}
           <span class="seg"><i class:late={when !== 'waiting' && (pace?.state === 'behind' || pace?.state === 'late')} style:width={`${Math.max(0, Math.min(1, minutes.total ? (minutes.done * 7) / minutes.total - d : 0)) * 100}%`}></i></span>
         {/each}
         {#each Array.from({ length: 7 }, (_, d) => d) as d (d)}
-          <span class="letter" class:today={pace?.day === d + 1}>{'MTWTFSS'[((pace?.firstWeekday ?? 0) + d) % 7]}</span>
+          <span class="letter" class:today={when !== 'waiting' && pace?.day === d + 1}>{'MTWTFSS'[((pace?.firstWeekday ?? 0) + d) % 7]}</span>
         {/each}
       </div>
       {#if when !== 'waiting'}<p class="small">{expected.length - done ? `${expected.length - done} exercise${expected.length - done === 1 ? '' : 's'} left` : 'Every exercise done'}</p>{/if}

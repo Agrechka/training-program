@@ -78,7 +78,7 @@ export function paceOf({ items, logs, started, weekNo, today = dayOf(new Date())
     text: {
       done: done ? 'All done this week' : 'Nothing left this week', easy: 'An easy week: no rush', ahead: 'Ahead of schedule for this week’s objectives',
       on: 'On schedule to meet this week’s objectives', behind: `Behind schedule by ${formatMinutes(late)}: pick up the pace`,
-      late: weekNo ? `Week ${weekNo + 1} has started. Finish week ${weekNo} ${byDay} to keep your block going` : `The next week has started. Finish this one ${byDay} to keep your block going`,
+      late: deload ? `Your next block can start. Finish your deload week ${byDay} to keep your rhythm` : weekNo ? `Week ${weekNo + 1} has started. Finish week ${weekNo} ${byDay} to keep your block going` : `The next week has started. Finish this one ${byDay} to keep your block going`,
     }[state],
   };
 }
