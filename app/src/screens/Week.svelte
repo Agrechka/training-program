@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { fly } from 'svelte/transition';
   import { currentCycle, DAYS, deletedCache, finishBlock, loadWeek, me, savePlan, syncState, outbox, type Cycle, type Item, type Week } from '../lib/data.svelte.ts';
   import ItemCard from './ItemCard.svelte';
   import Icon from './Icon.svelte';
@@ -105,8 +106,21 @@
   }
 
   // ------------------------------------------------------------ dragging a card by its grip, to a day or a place in one
-  let drag = $state<{ id: string; x: number; y: number; to: { day: number | null; before: string | null } | null } | null>(null);
+  let drag = $state<{ id: string; x: number; y: number; to: { day: number | null; before: string | null; square?: boolean } | null } | null>(null);
   let start: { id: string; x: number; y: number } | null = null;
+  /** A card whose grip was tapped (or chosen with the keyboard): the day squares wait for a day. */
+  let picked = $state<string | null>(null);
+  const moving = $derived(drag?.id ?? picked);
+  /** Moves a card to the end of a day (null: not planned). */
+  function moveTo(id: string, day: number | null) {
+    const item = week!.items.find((i) => i.id === id)!;
+    const from = item.day ?? null;
+    picked = null;
+    if (from === day) return;
+    const changes = [...on(day), item].map((i, k) => ({ id: i.id, day, day_order: day ? k : null }));
+    changes.push(...on(from).filter((i) => i.id !== id).map((i, k) => ({ id: i.id, day: from, day_order: from ? k : null })));
+    void save(changes);
+  }
   function grab(e: PointerEvent, id: string) {
     if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
@@ -117,6 +131,8 @@
   }
   function targetAt(x: number, y: number) {
     const el = document.elementFromPoint(x, y);
+    const square = el?.closest<HTMLElement>('[data-drop]');
+    if (square) return { day: Number(square.dataset.drop) || null, before: null, square: true };
     const card = el?.closest<HTMLElement>('[data-item]');
     const group = el?.closest<HTMLElement>('[data-day]');
     if (!group) return drag?.to ?? null;
@@ -134,9 +150,11 @@
     drag.to = targetAt(e.clientX, e.clientY);
   }
   function dropped() {
-    const d = drag;
+    const d = drag, tapped = start && !drag ? start.id : null;
     stop();
+    if (tapped) { picked = picked === tapped ? null : tapped; return; }
     if (!d?.to) return;
+    if (d.to.square) return moveTo(d.id, d.to.day);
     const item = week!.items.find((i) => i.id === d.id)!;
     const from = item.day ?? null;
     const list = on(d.to.day).filter((i) => i.id !== d.id);
@@ -157,12 +175,17 @@
   onMount(() => {
     const timer = setInterval(() => {
       if (!drag) return;
-      const by = drag.y < 80 ? -10 : drag.y > innerHeight - 110 ? 10 : 0;
+      // Above the day squares, not on them.
+      const bar = document.querySelector('.squares')?.getBoundingClientRect().top ?? innerHeight - 70;
+      const by = drag.y < 80 ? -10 : drag.y > bar - 50 && drag.y < bar ? 10 : 0;
       if (by) { scrollBy(0, by); drag.to = targetAt(drag.x, drag.y); }
     }, 16);
-    return () => { clearInterval(timer); stop(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') picked = null; };
+    addEventListener('keydown', key);
+    return () => { clearInterval(timer); stop(); removeEventListener('keydown', key); };
   });
   const dragged = $derived(drag ? week?.items.find((i) => i.id === drag!.id) : undefined);
+  const movingItem = $derived(moving ? week?.items.find((i) => i.id === moving) : undefined);
 </script>
 
 <Nav current="week" /><Me />
@@ -220,11 +243,11 @@
   {#snippet day(d: number | null)}
     {@const items = on(d)}
     <div class="day" class:over={drag?.to?.day === d} role="group" aria-label={d ? DAYS[d - 1] : 'Not planned'} data-day={d ?? 0}>
-      {#if planned || drag}<h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>{/if}
+      {#if planned}<h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>{/if}
       {#each items as item (item.id)}
         {@const ex = nameOf(item.exercise_id)!}
-        <div data-item={item.id} class="slot" class:lifted={drag?.id === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
-          <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} />
+        <div data-item={item.id} class="slot" class:lifted={moving === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
+          <ItemCard week={week!} {item} exercise={ex} lastNote={sessionPlace(item, week!.items, firstWeekday) === 1 ? week!.lastNotes[ex.id] : undefined} {myId} bind:comments={comments[item.id]} ondrag={(e) => grab(e, item.id)} onpick={() => (picked = item.id)} />
         </div>
       {:else}
         {#if d}<p class="rest">Rest</p>{/if}
@@ -232,8 +255,25 @@
       {#if drag?.to?.day === d && !drag?.to?.before}<div class="end" aria-hidden="true"></div>{/if}
     </div>
   {/snippet}
-  {#if on(null).length || drag}{@render day(null)}{/if}
-  {#if planned || drag}{#each weekDays as d (d)}{@render day(d)}{/each}{/if}
+  {#if on(null).length}{@render day(null)}{/if}
+  {#if planned}{#each weekDays as d (d)}{@render day(d)}{/each}{/if}
+  {#if movingItem}
+    {@const name = nameOf(movingItem.exercise_id)?.name}
+    {#if picked}<button class="away" aria-label="Cancel" onclick={() => (picked = null)}></button>{/if}
+    <div class="squares" role="group" aria-label={`Move ${name} to`} transition:fly={{ y: 80, duration: 180 }}>
+      {#if picked}<p>Move <strong>{name}</strong> to</p>{/if}
+      <div class="row7">
+        {#each weekDays as d (d)}
+          {@const items = on(d).filter((i) => i.id !== movingItem.id)}
+          <button data-drop={d} class:here={movingItem.day === d} class:over={drag?.to?.square && drag.to.day === d} class:today={d === today}
+            aria-label={DAYS[d - 1]} onclick={() => moveTo(movingItem.id, d)}>
+            <b>{DAYS[d - 1][0]}</b><small>{items.length ? formatMinutes(minutesOf(week!, items)) : 'Rest'}</small>
+          </button>
+        {/each}
+      </div>
+      {#if movingItem.day}<button class="link unplan" class:over={drag?.to?.square && drag.to.day === null} data-drop="0" onclick={() => moveTo(movingItem.id, null)}>Not planned</button>{/if}
+    </div>
+  {/if}
   {#if drag && dragged}<div class="ghost" style:left={`${drag.x}px`} style:top={`${drag.y}px`}>{nameOf(dragged.exercise_id)?.name}</div>{/if}
 
   {#if ending}
@@ -255,10 +295,24 @@
   .day h2 .time { margin-left: auto; }
   .rest { margin: 0 2px 4px; font-size: 13px; color: #9a9ca6; }
   .slot { position: relative; }
+  .squares { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-width: 480px; margin: 0 auto; background: #fff; border-radius: 18px 18px 0 0;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgb(23 24 28 / 0.14); }
+  .squares p { margin: 0 0 10px; font-size: 14px; text-align: center; }
+  .row7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .row7 button { display: grid; gap: 2px; place-items: center; height: 58px; padding: 0; border-radius: 12px; background: var(--field); color: var(--text); }
+  .row7 b { font-size: 15px; font-weight: 600; }
+  .row7 small { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .row7 .today b { text-decoration: underline; text-underline-offset: 3px; }
+  .row7 .here { box-shadow: inset 0 0 0 2px var(--line); }
+  .row7 .over { background: var(--text); color: #fff; }
+  .row7 .over small { color: #c9cbd3; }
+  .unplan { display: block; margin: 8px auto 0; font-size: 14px; padding: 6px 14px; border-radius: 10px; }
+  .unplan.over { background: var(--text); color: #fff; }
+  .away { all: unset; position: fixed; inset: 0; z-index: 5; }
   .slot.lifted { opacity: 0.35; }
   /* Where the card will go: a line before this card, or at the end of the day. */
   .slot.before::before, .end { content: ''; display: block; height: 3px; border-radius: 2px; background: var(--text); margin: 6px 0 -2px; }
-  .ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-90%, -50%); background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 500;
+  .ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, calc(-100% - 28px)); /* above the finger, so the place under it shows */ background: var(--card); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 500;
     box-shadow: 0 14px 30px rgb(23 24 28 / 0.22); white-space: nowrap; }
   .round { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 50%; display: grid; place-items: center; }
   section { background: var(--text); color: #fff; border-radius: 22px; padding: 12px 18px 18px; margin-bottom: 18px; box-shadow: 0 12px 28px rgb(23 24 28 / 0.18); }

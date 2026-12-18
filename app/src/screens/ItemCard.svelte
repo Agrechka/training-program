@@ -17,9 +17,9 @@
   import type { Comment } from '../lib/social.ts';
 
   // comments and myId are missing while offline.
-  // ondrag: the grip on the right was pressed, to move the card (Week.svelte).
-  let { week, item, exercise, lastNote, myId, comments = $bindable(), ondrag }: {
-    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[]; ondrag?: (e: PointerEvent) => void;
+  // ondrag: the grip on the right was pressed, to move the card; onpick: it was chosen with the keyboard (Week.svelte).
+  let { week, item, exercise, lastNote, myId, comments = $bindable(), ondrag, onpick }: {
+    week: Week; item: Item; exercise: Exercise; lastNote?: string; myId?: string; comments?: Comment[]; ondrag?: (e: PointerEvent) => void; onpick?: () => void;
   } = $props();
 
   const log = $derived(week.logs[item.id]);
@@ -159,7 +159,7 @@
     {:else if adaptive && !open}<span class="todo" aria-hidden="true"></span>{/if}
   </button>
   {#if !log && (rpeOptional || open)}<button class="tick" aria-label={`Mark ${exercise.name} done`} onclick={open ? tick : quickDone}></button>{/if}
-  {#if ondrag}<span class="grip" title="Drag to move" aria-hidden="true" onpointerdown={ondrag}><Icon name="grip-vertical" size={20} /></span>{/if}
+  {#if ondrag}<button class="grip" title="Drag to move, or tap and choose a day" aria-label={`Move ${exercise.name}`} onpointerdown={ondrag} onclick={(e) => { if (e.detail === 0) onpick?.(); }}><Icon name="grip-vertical" size={20} /></button>{/if}
   </div>
   {#if needsRpe && !(log && !log.done)}<p class="needs" role="alert" transition:fade={{ duration: 250 }}>Adaptive exercises require an RPE</p>{/if}
 
@@ -227,7 +227,7 @@
   .rpe { background: var(--green); border-radius: 10px; padding: 4px 10px; font-size: 13px; font-weight: 500; white-space: nowrap; }
   .top { display: flex; align-items: center; }
   /* Pressed and moved, it drags the card; a finger anywhere else scrolls. */
-  .grip { flex: none; align-self: stretch; display: grid; place-items: center; width: 30px; margin: -10px -10px -10px 2px; color: #b3b5bd; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .grip { flex: none; align-self: stretch; display: grid; place-items: center; width: 30px; height: auto; padding: 0; background: none; border-radius: 8px; margin: -10px -10px -10px 2px; color: #b3b5bd; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* The circle as a button: 44 px to tap, the same 22 px circle to see. */
   .tick { all: unset; flex: none; width: 44px; height: 44px; margin: -11px -7px -11px 0; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
   .tick::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; box-sizing: border-box; }

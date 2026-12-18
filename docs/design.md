@@ -65,7 +65,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 
 **Pictures.** People have a round picture: a drawn character (`avatar-art.ts`, our own drawings) or their photo. A tap on a big picture shows it full screen with the mantra.
 
-**Moving a card**: press its grip (six dots, on the right) and drag; a black line shows where it goes. A finger elsewhere on the card scrolls the page.
+**Moving a card**: press its grip (six dots, on the right) and drag; a black line shows where it goes, and the name floats above the finger. Meanwhile 7 day squares (letter, the day's time or "Rest") sit at the bottom in a white sheet: the one under the finger turns black. Tapping the grip opens the same sheet ("Move Running to"), with "Not planned"; a tap elsewhere or Escape closes it. A finger elsewhere on the card scrolls the page.
 
 **No Save button where something is filled in** (an exercise's numbers, note, day): it saves itself a moment after the last change, and when the card closes, with a small grey "Saved".
 

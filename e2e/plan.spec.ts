@@ -17,7 +17,7 @@ async function swipe(page: Page, from: Locator, to: Locator) {
 }
 
 test('auto-plan the week from the block\'s tips, drag to change it; export it to Excel', async ({ page }) => {
-  const email = `plan+${Date.now()}@example.com`;
+  const email = `plan+${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.clock.setFixedTime(new Date('2026-12-14T10:00')); // a Monday
@@ -68,14 +68,18 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
   const running = page.locator('[data-item]', { hasText: 'Running' }).first();
   const id = (await running.getAttribute('data-item'))!;
   const from = await running.evaluate((e) => e.closest<HTMLElement>('[data-day]')!.getAttribute('aria-label'));
-  const to = from === 'Thursday' ? 'Friday' : 'Thursday';
+  // To another day that already has something, so the order in it can be tested below.
+  const to = (await page.locator('[data-day]').evaluateAll((els, f) => els.filter((e) => e.getAttribute('aria-label') !== f && e.querySelector('[data-item]'))
+    .map((e) => e.getAttribute('aria-label')!), from)).filter((d) => d !== 'Not planned')[0];
   await running.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const grip = running.locator('.grip');
   const a = await center(grip);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
+  await page.mouse.move(a.x, a.y - 10, { steps: 3 }); // lifted: the squares come up, "Not planned" opens
+  await page.getByRole('group', { name: /^Move .* to$/ }).evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
   const target = day(to).locator('h2');
-  await target.evaluate((e) => e.scrollIntoView({ block: 'center' })); // the page may scroll while dragging
+  await target.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const b = await center(target);
   await page.mouse.move(b.x, b.y + 4, { steps: 10 });
   await page.screenshot({ path: 'test-results/plan-drag.png' });
@@ -90,9 +94,12 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
   expect(before.length).toBeGreaterThan(1);
   await busy.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const g = await center(cards.last().locator('.grip'));
-  const top = (await cards.first().boundingBox())!;
   await page.mouse.move(g.x, g.y);
   await page.mouse.down();
+  await page.mouse.move(g.x, g.y - 10, { steps: 3 }); // lifted: the list opens up, then measure
+  await page.getByRole('group', { name: /^Move .* to$/ }).evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)));
+  await busy.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const top = (await cards.first().boundingBox())!;
   await page.mouse.move(g.x, top.y + 6, { steps: 10 });
   await page.mouse.up();
   await expect.poll(names).toEqual([before.at(-1), ...before.slice(0, -1)]);
@@ -138,7 +145,7 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
 });
 
 test('export the block to Excel, with its plan', async ({ page }) => {
-  const email = `excel+${Date.now()}@example.com`;
+  const email = `excel+${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await signUpWithBlock(page, email, 'Goal');
@@ -162,7 +169,64 @@ test('export the block to Excel, with its plan', async ({ page }) => {
   expect(names[5]).toMatch(/^Week 6 - /);
   expect(names[6]).toBe('Exercises');
   const text = part('xl/sharedStrings.xml');
-  for (const t of ['Max hangs', 'Monday', 'Weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
+  expect(text).toMatch(/<t>(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day<\/t>/); // the plan's days
+  for (const t of ['Max hangs', 'Weight (kg)', 'Yes', 'Not started', 'Strength block, deload week. Not started.', 'No pressure climbing']) expect(text).toContain(t);
   expect(text).not.toContain('RPE 7<'); // no results
+  expect(errors).toEqual([]);
+});
+
+test('by hand: the day squares come up while moving a card; drop on one, or tap the grip then a day', async ({ page }) => {
+  const email = `squares+${Date.now()}${Math.random().toString(36).slice(2, 6)}@example.com`;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUpWithBlock(page, email, 'Goal');
+  const P = `(select p.id from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}')`;
+  const dayOf = (name: string) => sql(`select string_agg(coalesce(w.day::text, '-'), ',' order by w.session_no) from public.week_items w join public.exercises e on e.id = w.exercise_id
+    where w.program_id = ${P} and e.name = '${name}'`);
+  const day = (name: string) => page.getByRole('group', { name, exact: true });
+  const squares = page.getByRole('group', { name: /^Move .* to$/ });
+  await expect(squares).toHaveCount(0); // not there until a card moves
+
+  // Tap the grip, then a day.
+  await page.getByRole('button', { name: 'Move Weighted pull-ups' }).click();
+  await expect(squares).toBeVisible();
+  await expect(squares).toContainText('Move Weighted pull-ups to');
+  await expect.poll(() => squares.evaluate((e) => getComputedStyle(e).opacity)).toBe('1'); // slid up
+  await page.screenshot({ path: 'test-results/squares-tap.png' });
+  await squares.getByRole('button', { name: 'Wednesday' }).click();
+  await expect(squares).toHaveCount(0);
+  await expect(day('Wednesday').getByText('Weighted pull-ups')).toBeVisible();
+  await expect.poll(() => dayOf('Weighted pull-ups')).toBe('3');
+
+  // Drag a card far down the list onto a square.
+  const run = day('Not planned').locator('[data-item]', { hasText: 'Running' }).first();
+  await run.scrollIntoViewIfNeeded();
+  const g = (await run.locator('.grip').boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x, g.y - 20, { steps: 4 });
+  await expect(squares).toBeVisible();
+  await squares.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished))); // slid up
+  const sat = (await squares.getByRole('button', { name: 'Saturday' }).boundingBox())!;
+  await page.mouse.move(sat.x + sat.width / 2, sat.y + sat.height / 2, { steps: 8 });
+  await expect(squares.getByRole('button', { name: 'Saturday' })).toHaveClass(/over/);
+  await page.screenshot({ path: 'test-results/squares-drag.png' });
+  await page.mouse.up();
+  await expect(squares).toHaveCount(0);
+  await expect.poll(() => dayOf('Running')).toMatch(/^(6,-|-,6)$/);
+  await expect(squares).toHaveCount(0);
+
+  // Squares show each day's time; with the keyboard, the grip then a day; back to not planned; Escape cancels.
+  await page.getByRole('button', { name: 'Move Weighted pull-ups' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(squares.getByRole('button', { name: 'Saturday' })).toContainText('30 min');
+  await expect(squares.getByRole('button', { name: 'Monday' })).toContainText('Rest');
+  await squares.getByRole('button', { name: 'Not planned' }).click();
+  await expect.poll(() => dayOf('Weighted pull-ups')).toBe('-');
+  await page.getByRole('button', { name: 'Move Weighted pull-ups' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(squares).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(squares).toHaveCount(0);
   expect(errors).toEqual([]);
 });
