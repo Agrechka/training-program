@@ -180,6 +180,8 @@ test('find climbers: public ones A–Z, any name by its first letters, more as I
     const id = sql(`insert into auth.users (id, email) values (gen_random_uuid(), '${who}+${t}@example.com') returning id`);
     sql(`update public.profiles set display_name = '${name}', visibility = '${vis}' where id = '${id}'`);
   };
+  // Earlier runs' people would fill the first page of "0 p" and push this run's off it: remove them.
+  sql(`delete from auth.users where email ~ '^(pub|priv|word|browse)\\+[0-9]+@example\\.com$'`);
   // "0…" sorts before the made-up people already in the local database.
   person('pub', `0 Pub ${t}`, 'public');
   person('priv', `0 Priv ${t}`, 'private');
