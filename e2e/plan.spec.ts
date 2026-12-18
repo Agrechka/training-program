@@ -36,11 +36,16 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
   const order = await page.locator('.card strong').allInnerTexts();
   expect([...new Set(order)]).toEqual(['Bouldering', 'Rope climbing', 'Max hangs', 'Weighted pull-ups', 'Stretching', 'Running']);
   await expect(page.getByRole('button', { name: 'Plan your week' })).toHaveCount(0); // no separate screen
+  // From the start: what's not planned on top, then the 7 empty days, from the week's day 1, to drop into.
+  const groups = () => page.locator('main [role=group] > h2').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0]));
+  await expect.poll(groups).toEqual(['Not planned', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  await expect(page.locator('.empty')).toHaveCount(7);
+  await expect(page.getByText('Rest', { exact: true })).toHaveCount(0); // not rest days yet
+  await page.screenshot({ path: 'test-results/plan-start.png', fullPage: true });
 
   // One tap plans every day, Monday to Sunday, following the strength block's tips.
   await page.getByRole('button', { name: 'Auto-plan week' }).click();
   await expect.poll(() => rows().every(([, d, o]) => d && o)).toBe(true);
-  const groups = () => page.locator('main [role=group] > h2').allInnerTexts().then((t) => t.map((x) => x.split('\n')[0]));
   await expect.poll(groups).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
   const check = () => {
     const r = rows();
