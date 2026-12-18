@@ -65,7 +65,7 @@ interface Phase {
 }
 
 /** `before` (fingers and power, when fresh), then the climbing, then `after`. */
-export const PHASES: Record<Theme, Phase> = {
+const BASE: Record<Exclude<Theme, 'custom'>, Phase> = {
   general: {
     weeks: 4,
     how: 'Lots of easy, clean climbing. Finish sessions feeling you could do more.',
@@ -115,12 +115,23 @@ export const PHASES: Record<Theme, Phase> = {
   },
 };
 
+/** A custom block starts empty; its swaps come from general fitness's lists. */
+export const PHASES: Record<Theme, Phase> = {
+  ...BASE,
+  custom: { ...BASE.general, how: 'Add every exercise yourself: what, how often and how hard.', before: [], after: [],
+    climbing: { bouldering: [V, V, V, V, V], sport: [E, V, E, V, E], both: [V, E, V, E, V] } },
+};
+/** Swaps for a custom block: general fitness's. */
+const swapPhase = (t: Theme) => PHASES[t === 'custom' ? 'general' : t];
+
 const ORDER: Theme[] = ['general', 'strength', 'power', 'power_endurance', 'performance'];
 export const PHASE_ORDER: readonly Theme[] = ORDER;
 /** Most boulders are too short to need it: only for long ones (10+ hard moves) or competitions. */
 export const isOptional = (t: Theme, climbing?: string | null) => t === 'power_endurance' && climbing === 'bouldering';
 /** Phases a training program can still add a block for: the same again or a later one. `last` is its latest block. */
-export const openPhases = (last: Theme | null): Theme[] => ORDER.slice(last ? ORDER.indexOf(last) : 0);
+export const openPhases = (last: Theme | null): Theme[] => ORDER.slice(last && last !== 'custom' ? ORDER.indexOf(last) : 0);
+/** The latest phase of a program's blocks, oldest first: custom blocks don't count, so they never close a phase. */
+export const lastPhase = (themes: readonly Theme[]): Theme | null => themes.filter((t) => t !== 'custom').at(-1) ?? null;
 /** The suggested next phase (any open one may be chosen), or null after the last. */
 export const nextPhase = (last: Theme | null, climbing?: string | null): Theme | null =>
   openPhases(last).find((t) => t !== last && !isOptional(t, climbing)) ?? null;
@@ -154,7 +165,7 @@ export type Swap<T> = { exercise: CatalogExercise; target: Values } | { own: T }
  * `current`: a catalog id, or an exercise someone made. `inBlock`: catalog ids and ids of `mine`.
  */
 export function swapFor<T extends OwnExercise>(theme: Theme, current: string | T, inBlock: Iterable<string>, mine: T[] = []): Swap<T> | null {
-  const phase = PHASES[theme];
+  const phase = swapPhase(theme);
   const used = new Set(inBlock);
   const slots = [...phase.before, ...phase.after];
   let all: string[];

@@ -92,13 +92,14 @@ export function costOf(theme: PlanInput['theme'], items: PlanItem[], days: Days)
   }
   // At least one full rest day.
   const rest = [0, 1, 2, 3, 4, 5, 6].filter((d) => !on(d).length).length;
-  if (!rest) cost += theme === 'general' ? 15 : 8;
+  if (!rest) cost += theme === 'general' || theme === 'custom' ? 15 : 8;
   // Two hang sessions at least two days apart.
   cost += 12 * closer(daysOf('hang'), LIMITS.plan.hangs);
 
   const each = (role: Role, f: (d: number) => number) => { for (const d of daysOf(role)) cost += f(d); };
   switch (theme) {
     case 'general':
+    case 'custom':
     case 'deload':
       each('hang', (d) => (climb(d) ? 0 : 6));
       break;

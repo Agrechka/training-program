@@ -13,7 +13,7 @@
   import { sessionPlace } from '../lib/order.ts';
   import { paceOf } from '../lib/pace.ts';
   import { itemMinutes, minutesOf } from '../lib/time.ts';
-  import { autoplan, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
+  import { autoplan, blockLabel, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
 
   let week = $state<Week | null>(null);
   let cycle = $state<Cycle | null>(null);
@@ -206,7 +206,7 @@
       <span class="top"><button class="program" onclick={() => (location.hash = '/program')} aria-label={`Training program ${week.program.cycle.name}`}>{week.program.cycle.name}</button>{#if week.program.cycle.goal?.trim()}<span class="dot">·</span><button class="goal" class:whole={wholeGoal} aria-expanded={wholeGoal} aria-label={`Goal: ${week.program.cycle.goal}`} onclick={() => (wholeGoal = !wholeGoal)}>{week.program.cycle.goal}</button>{/if}</span>
       <button class="icon" aria-label="Edit week" title="Edit week" onclick={() => (location.hash = '/editor')}><Icon name="pencil" size={20} /></button>
     </div>
-    <div class="title"><h1>{deload ? 'Deload' : THEME_LABEL[week.program.theme]}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">{#if deload}After {THEME_LABEL[week.program.theme].toLowerCase()}{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span></div>
+    <div class="title"><h1>{deload ? 'Deload' : blockLabel(week.program)}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">{#if deload}After {week.program.theme === 'custom' ? blockLabel(week.program) : THEME_LABEL[week.program.theme].toLowerCase()}{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span></div>
     {#if week.items.length}
       <p class="label">Trained this week</p>
       <div class="trained">

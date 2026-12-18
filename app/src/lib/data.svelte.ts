@@ -14,11 +14,12 @@ export interface CycleFields { name: string; goal: string; climbing: Climbing }
 export interface Cycle extends CycleFields {
   id: string;
   /** In order. */
-  blocks: { id: string; theme: Theme; status: string }[];
+  /** Oldest first. */
+  blocks: { id: string; theme: Theme; name: string | null; status: string; created_at: string }[];
 }
 /** A block. */
 export interface Program {
-  id: string; theme: Theme; weeks: number; start_date: string; status: string; cycle: CycleFields & { id: string };
+  id: string; theme: Theme; name?: string | null; weeks: number; start_date: string; status: string; cycle: CycleFields & { id: string };
 }
 export interface Exercise {
   id: string; name: string; movement_key: string; type: ExType; discipline: string | null;
@@ -372,11 +373,11 @@ export function deletedCache() {
 
 // ------------------------------------------------------------------ training program
 export async function currentCycle(): Promise<Cycle | null> {
-  const { data, error } = await supabase.from('cycles').select('id, name, goal, climbing, blocks:programs(id, theme, status)')
+  const { data, error } = await supabase.from('cycles').select('id, name, goal, climbing, blocks:programs(id, theme, name, status, created_at)')
     .eq('user_id', await me()).eq('status', 'active').maybeSingle();
   if (error) throw error;
   const c = data as Cycle | null;
-  c?.blocks.sort((a, b) => PHASE_ORDER.indexOf(a.theme) - PHASE_ORDER.indexOf(b.theme));
+  c?.blocks.sort((a, b) => a.created_at.localeCompare(b.created_at));
   return c;
 }
 
@@ -409,10 +410,16 @@ export interface NewExercise {
   replaces?: string;
 }
 /** Adds a block to the active training program. */
-export async function createProgram(p: { theme: Theme; weeks: number; start_date: string; exercises: NewExercise[] }) {
+export async function createProgram(p: { theme: Theme; name?: string; weeks: number; start_date: string; exercises: NewExercise[] }) {
   const { data, error } = await supabase.rpc('create_program', { p });
   if (error) throw error;
   return data as string;
+}
+
+/** A custom block's own name; empty: "Custom". */
+export async function renameBlock(id: string, name: string) {
+  const { error } = await supabase.from('programs').update({ name: name.trim() || null }).eq('id', id);
+  if (error) throw error;
 }
 
 /**

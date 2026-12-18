@@ -6,7 +6,7 @@
 
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { CLIMBING_LABEL, THEME_LABEL } from 'coach-core';
+  import { blockLabel, CLIMBING_LABEL } from 'coach-core';
   import { DAYS, me } from '../lib/data.svelte.ts';
   import { dayOf, longDay, monthDays } from '../lib/dates.ts';
   import { month as loadMonth, programs, type Entry, type PastProgram } from '../lib/logbook.ts';
@@ -111,7 +111,7 @@
       <p class="muted">{CLIMBING_LABEL[p.climbing]} · Goal: {p.goal}</p>
       {#each p.blocks as b (b.id)}
         <button class="block" onclick={() => (location.hash = `/logbook/block/${b.id}`)}>
-          <span>{THEME_LABEL[b.theme]}</span>
+          <span>{blockLabel(b)}</span>
           <span class="muted">{b.status === 'active' ? 'now' : new Date(`${b.start_date}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
         </button>
       {:else}<p class="muted">No blocks yet.</p>{/each}

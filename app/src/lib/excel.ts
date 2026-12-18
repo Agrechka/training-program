@@ -1,7 +1,7 @@
 // A training program as an Excel file: one sheet per week, and one that explains the exercises.
 // It holds the plan and whether each session was done, never the logged results.
 
-import { DELOAD, isDeload, THEME_LABEL } from 'coach-core';
+import { blockLabel, DELOAD, isDeload } from 'coach-core';
 import type { Cell, Row, Sheet } from 'write-excel-file/browser';
 import { DAYS, outbox } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
@@ -44,7 +44,7 @@ const deload = (b: PastBlock, week_no: number): Entry[] => DELOAD.flatMap(({ exe
   Array.from({ length: sessions_per_week }, (_, i): Entry => ({
     item_id: '', exercise_id: e.id, week_no, session_no: i + 1, type: e.type, target, day: null, log: null, upcoming: true,
     exercise: { name: e.name, movement_key: e.movement_key, discipline: e.discipline, grip: e.grip, library: null },
-    block: { id: b.id, theme: b.theme, weeks: b.trainingWeeks, program: b.program.name },
+    block: { id: b.id, theme: b.theme, name: b.name, weeks: b.trainingWeeks, program: b.program.name },
   })));
 
 /** Weeks that haven't started yet repeat the latest one: that's what the app does, before the weekly review. */
@@ -63,7 +63,7 @@ export function programSheets(p: PastProgram, blocks: PastBlock[]): Sheet<Blob>[
     return list.map((entries, i) => {
       const date = new Date(`${info.start_date}T12:00`);
       date.setDate(date.getDate() + 7 * i);
-      return { entries, date, no: i + 1, of: info.weeks, theme: THEME_LABEL[b.theme], from: b.weeks.length };
+      return { entries, date, no: i + 1, of: info.weeks, theme: blockLabel(b), from: b.weeks.length };
     });
   });
   const everything = weeks.flatMap((w) => w.entries);

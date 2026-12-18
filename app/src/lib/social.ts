@@ -100,7 +100,7 @@ export async function deleteComment(id: string) {
 
 // ------------------------------------------------------------------ a friend's current block
 export interface FriendWeek {
-  program: { id: string; theme: Theme; weeks: number; cycle: { name: string; goal: string } } | null;
+  program: { id: string; theme: Theme; name: string | null; weeks: number; cycle: { name: string; goal: string } } | null;
   weekNo: number;
   items: { id: string; name: string; movement_key: string; discipline: string | null; grip: string | null; type: ExType; session_no: number; target: Values;
            library: { description: string | null; image_path: string | null; icon: string | null; focus?: Focus[] | null; tracks?: Track[] | null } | null;
@@ -108,7 +108,7 @@ export interface FriendWeek {
 }
 
 export async function friendWeek(userId: string): Promise<FriendWeek> {
-  const { data: program } = await supabase.from('programs').select('id, theme, weeks, cycle:cycles(name, goal)')
+  const { data: program } = await supabase.from('programs').select('id, theme, name, weeks, cycle:cycles(name, goal)')
     .eq('user_id', userId).eq('status', 'active').maybeSingle();
   if (!program) return { program: null, weekNo: 0, items: [] };
   const { data: items } = await supabase.from('week_items').select('*, exercises!inner(name, sort_order, movement_key, discipline, grip, library:exercise_library(description, image_path, icon, focus, tracks))').eq('program_id', program.id);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProtocol, canSwap, recommendedSwaps, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, swapFor, type Climbing, type ExType, type Focus, type Theme } from '../src/index.ts';
+import { blockLabel, buildProtocol, lastPhase, TABLE, canSwap, recommendedSwaps, CLIMBING_LABEL, isOptional, openPhases, nextPhase, PHASE_ORDER, PHASES, suggest, swapFor, type Climbing, type ExType, type Focus, type Theme } from '../src/index.ts';
 
 const styles = Object.keys(CLIMBING_LABEL) as Climbing[];
 const cases = PHASE_ORDER.flatMap((t) => styles.flatMap((c) => [1, 2, 3, 4, 5].map((n) => [t, c, n] as const)));
@@ -164,6 +164,18 @@ describe('protocols', () => {
     expect(openPhases(null)).toHaveLength(5);
     expect(openPhases('strength')).toEqual(['strength', 'power', 'power_endurance', 'performance']);
     expect(openPhases('performance')).toEqual(['performance']);
-    expect(Object.keys(PHASES)).toHaveLength(5);
+    expect(Object.keys(PHASES)).toHaveLength(6); // the 5 phases and custom, which isn't one
+  });
+
+  it('a custom block comes at any point and never closes a phase', () => {
+    expect(lastPhase(['power', 'custom'])).toBe('power');
+    expect(openPhases(lastPhase(['power', 'custom']))).toEqual(['power', 'power_endurance', 'performance']);
+    expect(lastPhase(['custom'])).toBeNull();
+    expect(openPhases(lastPhase(['custom']))).toHaveLength(5);
+    expect(openPhases('custom')).toHaveLength(5);
+    expect(TABLE.custom).toBe(TABLE.general); // general fitness's steps
+    expect(blockLabel({ theme: 'custom', name: ' Spain trip ' })).toBe('Spain trip');
+    expect(blockLabel({ theme: 'custom', name: null })).toBe('Custom');
+    expect(blockLabel({ theme: 'power', name: 'x' })).toBe('Power');
   });
 });

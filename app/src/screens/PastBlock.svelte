@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { THEME_LABEL, weekName } from 'coach-core';
+  import { blockLabel, weekName } from 'coach-core';
   import { me } from '../lib/data.svelte.ts';
   import { block, type PastBlock } from '../lib/logbook.ts';
   import Achieved from './Achieved.svelte';
@@ -28,7 +28,7 @@
 
 <button class="link" onclick={() => history.back()}>‹ Back</button>
 {#if b}
-  <h1>{THEME_LABEL[b.theme]}</h1>
+  <h1>{blockLabel(b)}</h1>
   <p class="muted">{b.program.name} · Goal: {b.program.goal}</p>
   <div class="weeks" role="group" aria-label="Week">
     {#each b.weeks as _, i}<button class:on={n === i + 1} aria-pressed={n === i + 1} onclick={() => (n = i + 1)}>{weekName(i + 1, b.trainingWeeks)}</button>{/each}

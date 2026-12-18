@@ -19,6 +19,18 @@ export interface Guide {
 }
 
 export const GUIDE: Record<Theme, Guide> = {
+  custom: {
+    aim: 'Complete flexibility: a block you build yourself, for a trip, a season, or anything the other blocks don’t fit. It starts empty and you choose every exercise, how often and how hard. It ends with a deload week like the others, and doesn’t change which phases you can choose next.',
+    plan: [
+      'Place your hardest sessions first, with a rest or easy day between them.',
+      'Hang at the start of a climbing day, after a full warm-up.',
+      'Keep at least one full rest day.',
+    ],
+    example: [],
+    feel: 'Whatever you planned it for. If you are still tired the next day, do less.',
+    avoid: 'Doing a little of everything at full effort. Pick what the block is for.',
+    next: 'Move on when you’ve done what you built it for.',
+  },
   general: {
     aim: 'The base for everything after it: lots of easy climbing, all-round strength, and fingers, elbows and shoulders that are used to regular work.',
     plan: [

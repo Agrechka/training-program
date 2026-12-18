@@ -1,6 +1,6 @@
 // Download my data, and delete my account.
 
-import { THEME_LABEL, type ExType, type Theme } from 'coach-core';
+import { blockLabel, type ExType, type Theme } from 'coach-core';
 import type { Cell, Sheet } from 'write-excel-file/browser';
 import { me, outbox, supabase } from './data.svelte.ts';
 import { dayOf } from './dates.ts';
@@ -41,7 +41,7 @@ function logSheets(d: Record<string, Row[]>): Sheet<Blob>[] {
         const w = items.get(l.week_item_id as string)!;
         const b = blocks.get(w.program_id as string)!;
         const type = w.type as ExType, target = readValues(w, 'target_');
-        return [dayOf(l.logged_at as string), programs.get(b.cycle_id as string)!.name as string, THEME_LABEL[b.theme as Theme], w.week_no as number,
+        return [dayOf(l.logged_at as string), programs.get(b.cycle_id as string)!.name as string, blockLabel({ theme: b.theme as Theme, name: b.name as string | null }), w.week_no as number,
           exercises.get(w.exercise_id as string)!.name as string, formatTarget(type, target), l.done ? 'Yes' : 'Skipped',
           l.done ? formatTarget(type, performed(target, readValues(l, 'actual_'))) : '', l.rpe as number | null, l.flexibility as number | null, l.note as string | null];
       })),

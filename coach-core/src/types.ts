@@ -3,7 +3,8 @@
 
 import type { Track } from './tracks.ts';
 
-export type Theme = 'general' | 'strength' | 'power' | 'power_endurance' | 'performance';
+/** 'custom': a block the person fills and names themselves; it follows general fitness's rules and isn't a phase. */
+export type Theme = 'general' | 'strength' | 'power' | 'power_endurance' | 'performance' | 'custom';
 
 export const THEME_LABEL: Record<Theme, string> = {
   general: 'General fitness',
@@ -11,7 +12,10 @@ export const THEME_LABEL: Record<Theme, string> = {
   power: 'Power',
   power_endurance: 'Power endurance',
   performance: 'Performance',
+  custom: 'Custom',
 };
+/** What a block is called: its phase, or a custom block's own name. */
+export const blockLabel = (b: { theme: Theme; name?: string | null }) => (b.theme === 'custom' && b.name?.trim()) || THEME_LABEL[b.theme];
 export type ExType = 'TIMED' | 'REPS' | 'HANG' | 'SESSION';
 export type Grip = 'half_crimp' | 'open_hand' | 'full_crimp' | 'pinch' | 'other';
 

@@ -28,7 +28,7 @@ const sets = (delta: number): Step => ({ kind: 'sets', delta });
 const reps = (delta: number): Step => ({ kind: 'reps', delta });
 const hold: Step = { kind: 'hold' };
 
-export const TABLE: Record<Theme, { REPS: Row; HANG: Row }> = {
+const BASE_TABLE: Record<Exclude<Theme, 'custom'>, { REPS: Row; HANG: Row }> = {
   strength: {
     REPS: { easy: kg(2), moderate: kg(1), hard: hold, max: hold, backoff: kg(-2) },
     HANG: { easy: kg(2), moderate: kg(1), hard: hold, max: hold, backoff: kg(-2) },
@@ -51,6 +51,9 @@ export const TABLE: Record<Theme, { REPS: Row; HANG: Row }> = {
     HANG: { easy: kg(1), moderate: hold, hard: hold, max: kg(-1), backoff: kg(-2) },
   },
 };
+
+/** A custom block follows general fitness's steps. */
+export const TABLE: Record<Theme, { REPS: Row; HANG: Row }> = { ...BASE_TABLE, custom: BASE_TABLE.general };
 
 export const LIMITS = {
   /** Strength blocks: REPS targets are capped at this many reps. */

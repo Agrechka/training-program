@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { CLIMBING_LABEL, THEME_LABEL, type Climbing } from 'coach-core';
+  import { blockLabel, CLIMBING_LABEL, type Climbing } from 'coach-core';
   import { currentCycle, deleteCycle, finishCycle, saveCycle, type Cycle } from '../lib/data.svelte.ts';
   import Danger from './Danger.svelte';
   import { programs } from '../lib/logbook.ts';
@@ -62,7 +62,7 @@
       </button>
     {/each}
   </div>
-  {#if cycle?.blocks.length}<p class="muted">Blocks so far: {cycle.blocks.map((b) => THEME_LABEL[b.theme]).join(', ')}. A change applies to the next blocks.</p>{/if}
+  {#if cycle?.blocks.length}<p class="muted">Blocks so far: {cycle.blocks.map(blockLabel).join(', ')}. A change applies to the next blocks.</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
   <button class="primary wide" style="margin-top:18px" disabled={busy} onclick={save}>{cycle ? 'Save' : 'Create training program'}</button>
   {#if cycle}

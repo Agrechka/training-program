@@ -21,6 +21,8 @@ export const clock = (minutes: number) => {
 /** One session of an exercise while making a block: "15 min", or "15 min each" when it's done more than once a week. */
 export const sessionTime = (e: NewExercise) =>
   `${formatMinutes(estimateMinutes(e, e.target).minutes)}${e.sessions_per_week > 1 ? ' each' : ''}`;
-/** "12 a week · about 7 h 10", while making or editing a block. */
-export const blockWeekTotal = (list: NewExercise[]) =>
-  `${list.reduce((n, e) => n + (e.sessions_per_week || 0), 0)} a week · about ${formatMinutes(list.reduce((n, e) => n + (e.sessions_per_week || 0) * estimateMinutes(e, e.target).minutes, 0))}`;
+/** "7 a week · 4 h 50 · about 41 min per day", while making or editing a block. */
+export const blockWeekTotal = (list: NewExercise[]) => {
+  const minutes = list.reduce((n, e) => n + (e.sessions_per_week || 0) * estimateMinutes(e, e.target).minutes, 0);
+  return `${list.reduce((n, e) => n + (e.sessions_per_week || 0), 0)} a week · ${formatMinutes(minutes)} · about ${formatMinutes(Math.round(minutes / 7))} per day`;
+};

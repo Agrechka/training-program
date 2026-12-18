@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { isDeload, THEME_LABEL } from 'coach-core';
+  import { blockLabel, isDeload } from 'coach-core';
   import { me } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
   import { effort, formatTarget, performed } from '../lib/values.ts';
@@ -53,7 +53,7 @@
   {#if week.program}
     <h2>{week.program.cycle.name}</h2>
     <p><strong>Goal:</strong> {week.program.cycle.goal}</p>
-    <p class="muted">{THEME_LABEL[week.program.theme]} · {isDeload(week.weekNo, week.program.weeks) ? 'deload week' : `week ${week.weekNo} of ${week.program.weeks}`}</p>
+    <p class="muted">{blockLabel(week.program)} · {isDeload(week.weekNo, week.program.weeks) ? 'deload week' : `week ${week.weekNo} of ${week.program.weeks}`}</p>
     {#each week.items as it (it.id)}
       <div class="card">
         <div class="row" style="flex-wrap:nowrap;gap:12px">

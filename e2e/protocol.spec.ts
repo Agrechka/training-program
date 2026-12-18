@@ -26,7 +26,11 @@ test('start a protocol, adjust it, and go on to the next phase', async ({ page }
   await expect(limit).toContainText('1 h 35');
   await expect(page.locator('.card', { hasText: 'Mobility' })).toContainText('15 min · 2× a week');
   const total = page.getByRole('heading', { name: /^Exercises/ });
-  await expect(total).toContainText(/1[2-9] a week · about \d h( \d\d)?/);
+  await expect(total).toContainText(/1[2-9] a week · \d h( \d\d)? · about (\d+ min|\d h( \d\d)?) per day$/);
+  for (const width of [320, 390]) { // on one line, even on a small phone
+    await page.setViewportSize({ width, height: 800 });
+    expect((await total.boundingBox())!.height).toBeLessThan(32);
+  }
   const normal = await total.innerText();
   await page.locator('.card', { hasText: 'Mobility' }).locator('button.body').click();
   await page.locator('.card', { hasText: 'Mobility' }).getByLabel('min', { exact: true }).fill('60');
@@ -235,4 +239,56 @@ test('an exercise I made can be swapped in and out of a block', async ({ page })
   await expect.poll(async () => LEGS.includes((await names())[at])).toBe(true);
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('Week 1 of 4')).toBeVisible();
+});
+
+test('a custom block: starts empty, has its own name, fits anywhere; phases still never go back', async ({ page }) => {
+  const email = `custom+${Date.now()}@example.com`;
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await signUp(page, email);
+  await createProgram(page, 'Bouldering', 'Goal');
+  await page.getByRole('button', { name: 'Power', exact: true }).click();
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await endBlock(page);
+
+  // After power: strength is closed, custom is open.
+  await expect(page.getByRole('button', { name: 'Create a strength block' })).toBeDisabled();
+  await page.screenshot({ path: 'test-results/custom-choose.png', fullPage: true });
+  await page.getByRole('button', { name: 'Create a custom block' }).click();
+  await expect(page.getByRole('button', { name: 'Custom', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-ex]')).toHaveCount(0); // a clean week
+  await expect(page.getByRole('button', { name: 'Copy my last block' })).toBeVisible();
+  await page.getByLabel('Name of the block').fill('Trip to Spain');
+  await page.getByRole('button', { name: 'About the custom block' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Complete flexibility');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Start block' }).click();
+  await expect(page.getByText('Add at least one exercise.')).toBeVisible();
+  await page.getByRole('button', { name: '+ Add exercise' }).click();
+  await page.getByLabel('Search exercises').fill('Board session');
+  await page.getByRole('button', { name: /^Board session/ }).click();
+  await expect(page.getByRole('heading', { name: /^Exercises/ })).toContainText(/1 a week · .+ · about \d+ min per day$/);
+  await page.screenshot({ path: 'test-results/custom-new.png', fullPage: true });
+  await page.getByRole('button', { name: 'Start block' }).click();
+
+  const card = page.locator('section').first();
+  await expect(card.getByRole('heading', { name: 'Trip to Spain' })).toBeVisible();
+  await card.screenshot({ path: 'test-results/custom-week.png' });
+  expect(sql(`select p.theme || ' ' || p.name from public.programs p join auth.users u on u.id = p.user_id where u.email = '${email}' and p.status = 'active'`)).toBe('custom Trip to Spain');
+
+  // Renamed in Edit week.
+  await page.getByRole('button', { name: 'Edit week' }).click();
+  await expect(page.getByLabel('Name of the block')).toHaveValue('Trip to Spain');
+  await page.getByLabel('Name of the block').fill('Spain');
+  await page.getByRole('button', { name: 'Save this week' }).click();
+  await expect(card.getByRole('heading', { name: 'Spain', exact: true })).toBeVisible();
+
+  // After it, power is still open and strength still closed.
+  await endBlock(page);
+  await expect(page.getByRole('button', { name: 'Create a power block' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Create a strength block' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Create a custom block' })).toContainText('Spain');
+  await page.goto('/#/logbook/programs');
+  await expect(page.getByText('Spain', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });

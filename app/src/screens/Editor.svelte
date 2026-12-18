@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import {
-    buildProtocol, CATALOG, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
+    blockLabel, buildProtocol, CATALOG, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
   import { dayOf } from '../lib/dates.ts';
@@ -9,7 +9,7 @@
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
   import ExerciseIcon from './ExerciseIcon.svelte';
-  import { createProgram, currentCycle, deleteBlock, lastTimes, loadWeek, previousExercises, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Past, type Week } from '../lib/data.svelte.ts';
+  import { createProgram, currentCycle, deleteBlock, renameBlock, lastTimes, loadWeek, previousExercises, saveWeekExercises, targetOf, type Cycle, type NewExercise, type Past, type Week } from '../lib/data.svelte.ts';
   import { addFromCatalog, asBlockExercise, copyExercise, entryFor, howTo, isRecommended, isSame, myExercises, protocolExercises, shortOf, type LibraryExercise } from '../lib/library.ts';
   import ExerciseForm from './ExerciseForm.svelte';
   import ExercisePicker, { type Pick } from './ExercisePicker.svelte';
@@ -19,6 +19,7 @@
   import LastTime from './LastTime.svelte';
   import SetFields from './SetFields.svelte';
   import { asTracked, formatTarget } from '../lib/values.ts';
+  import { fitLine } from '../lib/fit-line.ts';
 
   let { phase: wanted }: { phase?: string } = $props(); // chosen on the training program
   let week = $state<Week | null>(null);
@@ -31,6 +32,9 @@
   let theme = $state<Theme>('general');
   // The deload week can be changed too (the owner's choice, 2026-12-18); swaps then come from light exercises.
   const deloadWeek = $derived(week ? isDeload(week.weekNo, week.program.weeks) : false);
+  // A custom block: starts empty, any time, with a name of its own (null: "Custom").
+  let name = $state('');
+  const custom = $derived((week?.program.theme ?? theme) === 'custom');
   let weeks = $state(4);
   let startDate = $state(dayOf(new Date()));
   let exercises = $state<NewExercise[]>([]);
@@ -55,6 +59,7 @@
     try {
       week = await loadWeek();
       if (week) {
+        name = week.program.name ?? '';
         library = await myExercises();
         exercises = week.exercises.map((e) => ({
           id: e.id, name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
@@ -65,10 +70,11 @@
         const [prev, lib, c] = await Promise.all([previousExercises(), myExercises(), currentCycle()]);
         if (!c) return void (location.hash = '/program');
         cycle = c;
-        const last = c.blocks.at(-1)?.theme ?? null;
-        theme = openPhases(last).find((t) => t === wanted) ?? nextPhase(last, c.climbing) ?? openPhases(last)[0];
+        const last = lastPhase(c.blocks.map((b) => b.theme)); // custom blocks don't count
+        theme = wanted === 'custom' ? 'custom' : openPhases(last).find((t) => t === wanted) ?? nextPhase(last, c.climbing) ?? openPhases(last)[0];
         library = lib;
         previous = prev;
+        if (theme === 'custom') { own = true; weeks = PHASES.custom.weeks; }
         // Same climbing volume as the last block.
         const n = prev.filter(isClimbing).reduce((sum, e) => sum + e.sessions_per_week, 0);
         if (n) climbs = Math.min(CLIMB_MAX, Math.max(CLIMB_MIN, n));
@@ -108,10 +114,13 @@
     return { ...info, short: shortOf({ ...e, description: info.description }) };
   }
 
-  const open = $derived(cycle ? openPhases(cycle.blocks.at(-1)?.theme ?? null) : []);
+  const open = $derived(cycle ? [...openPhases(lastPhase(cycle.blocks.map((b) => b.theme))), 'custom' as Theme] : []);
   function setPhase(t: Theme) {
+    const was = theme;
     theme = t;
-    if (own) weeks = PHASES[t].weeks;
+    if (t === 'custom') { if (was !== 'custom') start([]); weeks = PHASES[t].weeks; } // starts clean
+    else if (was === 'custom') useProtocol();
+    else if (own) weeks = PHASES[t].weeks;
     else void fill('new');
   }
   function start(list: NewExercise[]) {
@@ -308,7 +317,7 @@
     busy = true;
     try {
       const rows = await prepared();
-      await createProgram({ theme, weeks, start_date: startDate, exercises: rows });
+      await createProgram({ theme, ...(theme === 'custom' ? { name: name.trim() } : {}), weeks, start_date: startDate, exercises: rows });
       location.hash = '/';
     } catch (e) {
       error = (e as Error).message;
@@ -325,6 +334,7 @@
     const rows = await prepared().catch((e) => void (error = (e as Error).message));
     if (rows) {
       try {
+        if (custom && name.trim() !== (week.program.name ?? '')) await renameBlock(week.program.id, name);
         await saveWeekExercises($state.snapshot(week) as Week, rows);
         location.hash = '/';
       } catch (e) {
@@ -388,7 +398,8 @@
 {:else if week}
   <h1>{deloadWeek ? 'Edit deload week' : `Edit week ${week.weekNo}`}</h1>
   <p class="muted">{deloadWeek ? 'Only this week: keep it light. Past weeks don’t change.' : 'From this week on. Past weeks don’t change.'}</p>
-  <h2>Exercises <span class="time">{blockWeekTotal(exercises)}</span></h2>
+  {#if custom}<label for="name">Name of the block</label><input id="name" maxlength="40" placeholder="Custom" bind:value={name} />{/if}
+  <h2 class="total">Exercises <span class="time" use:fitLine={blockWeekTotal(exercises)}>{blockWeekTotal(exercises)}</span></h2>
   {@render list()}
   <Danger actions={[
     ...deloadWeek ? [] : [{ label: 'End block', ask: 'End the training of this block now? Your logs stay, and your deload week starts.', run: () => startDeload(week!.program.id) }],
@@ -399,11 +410,14 @@
   <h1>New block</h1>
   <p class="muted">{cycle.name} · {cycle.goal}</p>
   <div class="row" role="group" aria-label="Phase" style="gap:6px">
-    {#each PHASE_ORDER as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy || !open.includes(t)} onclick={() => setPhase(t)}>{THEME_LABEL[t]}{isOptional(t, cycle.climbing) ? ' (optional)' : ''}</button>{/each}
+    {#each [...PHASE_ORDER, 'custom' as Theme] as t}<button class="pill" class:on={theme === t} aria-pressed={theme === t} disabled={busy || !open.includes(t)} onclick={() => setPhase(t)}>{THEME_LABEL[t]}{isOptional(t, cycle.climbing) ? ' (optional)' : ''}</button>{/each}
   </div>
-  <p class="muted">Choose any open phase. Later you can repeat it or move on, but not go back.</p>
-  <div class="about"><strong>{THEME_LABEL[theme]}</strong><BlockGuide {theme} /></div>
-  {#if !own}
+  <p class="muted">Choose any open phase. Later you can repeat it or move on, but not go back. A custom block fits anywhere.</p>
+  <div class="about"><strong>{theme === 'custom' ? blockLabel({ theme, name }) : THEME_LABEL[theme]}</strong><BlockGuide {theme} /></div>
+  {#if theme === 'custom'}
+    <p class="muted">{PHASES.custom.how}</p>
+    <label for="name">Name of the block</label><input id="name" maxlength="40" placeholder="Custom" bind:value={name} />
+  {:else if !own}
     <p class="muted">{isOptional(theme, cycle.climbing) ? 'For bouldering, only if your goal is a long boulder (10+ hard moves) or a competition. ' : ''}{PHASES[theme].how}</p>
     <div class="slider">
       <label for="climbs">Climbing <strong>{climbs}× a week</strong></label>
@@ -418,12 +432,12 @@
   </div>
   <p class="muted" data-testid="deload">{weeks > 0 ? `Week ${weeks + 1} is your deload week` : 'Then comes your deload week'}. {DELOAD_TEXT}</p>
 
-  <div class="spread">
-    <h2>Exercises {#if exercises.length}<span class="time">{blockWeekTotal(exercises)}</span>{/if}</h2>
-    {#if own}<button disabled={busy} onclick={useProtocol}>Use the protocol</button>{/if}
-  </div>
+  <h2 class="total">Exercises {#if exercises.length}<span class="time" use:fitLine={blockWeekTotal(exercises)}>{blockWeekTotal(exercises)}</span>{/if}</h2>
   {@render list()}
-  {#if !own}
+  {#if own && theme !== 'custom'}<div class="row"><button class="link" disabled={busy} onclick={useProtocol}>Use the protocol</button></div>{/if}
+  {#if theme === 'custom' && !exercises.length && previous.length}
+    <div class="row"><button class="link" onclick={() => start(previous)}>Copy my last block</button></div>
+  {:else if !own}
     <div class="row">
       <button class="link" onclick={() => start([])}>Start from an empty block</button>
       {#if previous.length}<button class="link" onclick={() => start(previous)}>Copy my last block</button>{/if}
@@ -437,6 +451,9 @@
 
 <style>
   h2 .time { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+  /* "Exercises" and the week's totals on one line: the totals shrink a little if needed. */
+  h2.total { display: flex; align-items: baseline; white-space: nowrap; }
+  h2.total .time { flex: 1; min-width: 0; overflow: hidden; }
   .with-icon { display: inline-flex; align-items: center; gap: 8px; }
   .about { display: flex; align-items: center; }
   .slider { margin: 14px 0; }

@@ -5,7 +5,7 @@ The app and the code don't always use the same word. Use the app's word with the
 | In the app | In the code |
 |---|---|
 | Training program (name, final goal, bouldering / sport / Mix) | table `cycles` |
-| Block (General fitness, Strength, Power, Power endurance, Performance) | table `programs`; its phase is `programs.theme` |
+| Block (General fitness, Strength, Power, Power endurance, Performance, or Custom with its own name) | table `programs`; its phase is `programs.theme` (`custom`: `programs.name`) |
 | Phase | `theme` (`THEME_LABEL` in `coach-core`) |
 | Week of a block | `programs.weeks` counts training weeks; the deload is week `weeks + 1` |
 | An exercise on a given week | `week_items` |

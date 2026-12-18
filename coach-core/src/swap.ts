@@ -26,7 +26,8 @@ export function canSwap(a: Tagged, b: Tagged): boolean {
 }
 
 /** For an exercise without a phase, the block decides: strength and general work fit any block, power or endurance work only its own. */
-function fits(c: CatalogExercise, theme?: Theme): boolean {
+function fits(c: CatalogExercise, given?: Theme): boolean {
+  const theme = given === 'custom' ? 'general' : given;
   const phases = phasesOf(c);
   const own = !!theme && phases.includes(theme as Focus);
   if (c.type === 'SESSION') return own || theme === 'performance' || (theme === 'general' && phases.includes('endurance'));
@@ -34,6 +35,6 @@ function fits(c: CatalogExercise, theme?: Theme): boolean {
 }
 
 /** Recommended exercises that can stand in for one someone made. Easy climbing only in General fitness. */
-export const recommendedSwaps = (e: Tagged, theme?: Theme): CatalogExercise[] =>
+export const recommendedSwaps = (e: Tagged, given?: Theme): CatalogExercise[] => ((theme) =>
   CATALOG.filter((c) => c.id !== 'no-pressure-climbing' && canSwap(e, c) && (phasesOf(e).length > 0 || fits(c, theme))
-    && (!theme || theme === 'general' || c.type !== 'SESSION' || c.rpe > 6));
+    && (!theme || theme === 'general' || c.type !== 'SESSION' || c.rpe > 6)))(given === 'custom' ? 'general' : given);

@@ -20,7 +20,7 @@
     <p>{g.aim}</p>
     <h2>Plan your week</h2>
     <ul>{#each g.plan as p}<li>{p}</li>{/each}</ul>
-    <h2>Example with 3 climbing days</h2>
+    {#if g.example.length}<h2>Example with 3 climbing days</h2>{/if}
     <dl>{#each g.example as [day, what]}<div><dt>{day.slice(0, 3)}</dt><dd>{what}</dd></div>{/each}</dl>
     <h2>How it should feel</h2>
     <p>{g.feel}</p>
