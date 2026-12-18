@@ -50,7 +50,7 @@ Today `before_user_created_hook` refuses any email that isn't in `allowed_emails
 
 ## Built recently
 
-- ✅ Left and right (2026-12-18, owner, `decisions/2026-12-18-left-and-right.md`, migration `20261218190000_each_side.sql`, **not live yet**: push it before the app): "Each side" on an exercise, on by itself for the 19 recommended ones done per arm, leg or side; "Different for each side", "Only left" and "Only right" where numbers are planned or logged. The time counts both sides' work and the rest once.
+- ✅ Left and right (2026-12-18, owner, `decisions/2026-12-18-left-and-right.md`, migration `20261218190000_each_side.sql`, **not live yet**: push it before the app): "Each side" on an exercise, on by itself for the 19 recommended ones done per arm, leg or side; "Different for each side" where numbers are planned or logged. The time counts both sides' work and the rest once.
 - ✅ The same exercise up to 35 times a week, so up to 5 times on a day (2026-12-18, was 7): "Times a week" in the block editor, the check on `exercises.sessions_per_week` (migration `20261218140000_times_a_week.sql`), `LIMITS.maxTimesAWeek`. Auto-plan spreads them (10 a week: 1 or 2 a day). `decisions/2026-12-18-same-exercise-several-times-a-day.md`.
 
 Profile pictures, the home page top, the line of the day, names, invitations, search and the Feed (2026-12-15 to 2026-12-16).
@@ -128,6 +128,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - In the Excel export, weeks that haven't started are a copy of the latest week, and dates assume 7 days per week from the block's start.
 - The click-through tests share the fake Brevo port and a few rows: run them with `--workers=1` (GitHub does), or `message` and `invite` can fail together. To try a new migration without touching the shared database, start a second stack from a copy of `supabase/` with other ports and set `DB_PORT` and `MAIL_PORT`.
 - On GitHub, `gym-loop.spec.ts` "every tab fills the screen" failed once (the menu bar measured while a tab was loading) and passed when rerun (2026-12-17).
+- `friends.spec.ts` and `social.spec.ts` sometimes fail on clicking "Friends" (2026-12-18): for a moment the menu and the tab both have that name. They pass when rerun.
 - The local test `social.spec.ts` once failed on the order of activities; probably the test database's clock after the Mac slept.
 
 ## getstrong.now

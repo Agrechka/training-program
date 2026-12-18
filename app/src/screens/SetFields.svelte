@@ -24,11 +24,11 @@
   const fields = $derived(value.max && !log ? all.filter((f) => !open.includes(f)) : all);
   /** Left and right apart: every set says its side. */
   const sided = $derived(!!value.by_set?.some((s) => s.side));
-  const apart = $derived(sided ? SIDES.map((side) => ({ side, name: side === 'left' ? 'Left' : 'Right', rows: setsOf(value, side)! })).filter((s) => s.rows.length) : []);
+  const apart = $derived(sided ? SIDES.map((side) => ({ side, name: side === 'left' ? 'Left' : 'Right', rows: setsOf(value, side)! })) : []);
   const count = $derived(sided ? Math.max(...apart.map((s) => s.rows.length)) : value.by_set?.length ?? value.sets ?? null);
   /** With sides apart, whether a side's sets also differ. Otherwise by_set says it. */
-  let perSet = $state(untrack(() => sided && ((log && !!value.max) || apart.some(({ rows }) => rows.length < count! || rows.some((s) => SET_FIELDS.some((f) => (s[f] ?? null) !== (rows[0][f] ?? null)))))));
-  // One side did fewer sets: its missing ones are empty boxes.
+  let perSet = $state(untrack(() => sided && ((log && !!value.max) || apart.some(({ rows }) => (rows.length && rows.length < count!) || rows.some((s) => SET_FIELDS.some((f) => (s[f] ?? null) !== (rows[0][f] ?? null)))))));
+  // One side did fewer sets, or none: the missing ones are empty boxes.
   untrack(() => {
     if (sided) value.by_set = apart.flatMap(({ side, rows }) => [...rows, ...Array.from({ length: count! - rows.length }, () => ({ side }))]);
   });
@@ -58,20 +58,11 @@
     changed();
   }
   function join() {
-    const rows = apart[0].rows.map(bare);
+    const filled = (s: SetValues) => SET_FIELDS.some((f) => s[f] != null);
+    const rows = (apart.find((s) => s.rows.some(filled)) ?? apart[0]).rows.map(bare);
     if (perSet) value.by_set = rows;
     else Object.assign(value, rows[0], { side: undefined, by_set: null });
     value.sets = rows.length;
-    changed();
-  }
-  function only(side: Side) {
-    value.by_set = setsOf(value, side)!;
-    changed();
-  }
-  /** The other side again, starting as this one. */
-  function addOther() {
-    const { side, rows } = apart[0], copy = rows.map((s) => ({ ...s, side: side === 'left' ? 'right' as const : 'left' as const }));
-    value.by_set = side === 'left' ? [...rows, ...copy] : [...copy, ...rows];
     changed();
   }
   function resize(n: number) {
@@ -187,10 +178,7 @@
 {#if (sets && fields.length) || (own && sets && !log) || children}
   <div class="links">
     {#if sided}
-      {#if apart.length > 1}
-        <button type="button" class="link" onclick={join}>Same on both sides</button>
-        {#each apart as { side }}<button type="button" class="link" onclick={() => only(side)}>Only {side}</button>{/each}
-      {:else}<button type="button" class="link" onclick={addOther}>Add {apart[0].side === 'left' ? 'right' : 'left'}</button>{/if}
+      <button type="button" class="link" onclick={join}>Same on both sides</button>
     {:else if sets && fields.length && tracks.includes('sides')}<button type="button" class="link" onclick={split}>Different for each side</button>{/if}
     {#if sets && fields.length && (sided ? perSet || count! > 1 : value.by_set || (count ?? 0) > 1)}<button type="button" class="link" onclick={vary}>{(sided ? perSet : value.by_set) ? 'Same for every set' : 'Different for each set'}</button>{/if}
     {#if !log && ((own && sets) || all.includes('on_s'))}<button type="button" class="link" aria-expanded={resting} onclick={() => (resting = !resting)}>{restText(value) ? `Rest: ${restText(value).replace(' between sets', '')}` : 'Add rest'}</button>{/if}

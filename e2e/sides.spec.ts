@@ -73,15 +73,13 @@ test('each side: make it, plan it, log left and right, and read them back', asyn
   await c.locator('button.body').click();
   await expect(c).toContainText('L 3×5 · R 3×4');
 
-  // 3. Only the left.
+  // 3. No way to choose one side only. With a side left empty, the log says so, and its boxes are still there.
   c = await open(2);
   await c.getByRole('button', { name: 'Different for each side' }).click();
-  await c.getByRole('button', { name: 'Only left' }).click();
-  await expect(c.getByLabel('Right reps', { exact: true })).toHaveCount(0);
-  await c.getByRole('button', { name: 'Add right' }).click();
-  await c.getByRole('button', { name: 'Only left' }).click();
+  await expect(c.getByRole('button', { name: /^Only/ })).toHaveCount(0);
+  await c.getByLabel('Right reps', { exact: true }).fill('');
+  await c.getByLabel('Right kg', { exact: true }).fill('');
   await rpe(c);
-  await c.screenshot({ path: 'test-results/s-only.png' });
   await c.locator('button.body').click();
   await expect(c).toContainText('Left only: 3×5');
 
@@ -104,6 +102,10 @@ test('each side: make it, plan it, log left and right, and read them back', asyn
 
   // Still there after reloading, the missing set as empty boxes.
   await page.reload();
+  c = await open(2);
+  await expect(c.getByLabel('Left reps', { exact: true })).toHaveValue('5');
+  await expect(c.getByLabel('Right reps', { exact: true })).toHaveValue('');
+  await c.locator('button.body').click();
   c = await open(3);
   await expect(c.getByLabel('Left, set 2 kg')).toHaveValue('10');
   await expect(c.getByLabel('Right, set 3 reps')).toHaveValue('');
