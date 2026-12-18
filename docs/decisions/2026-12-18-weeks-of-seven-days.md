@@ -1,0 +1,44 @@
+---
+date: 2026-12-18T16:00
+status: proposed
+superseded_by:
+affects: [app/src/lib/data.svelte.ts, app/src/lib/pace.ts, app/src/lib/order.ts, app/src/screens/Week.svelte, app/src/screens/Review.svelte, app/src/screens/Editor.svelte, app/src/screens/Person.svelte, coach-core/src/timeline.ts, supabase/migrations/]
+---
+# Every week is 7 days, on a fixed rhythm from the block's first day; more than a week late, the block restarts
+
+## Context
+A week's start is worked out in the app (`loadWeek` in `app/src/lib/data.svelte.ts`): week 1 starts on `programs.start_date`, every later week on the day the previous week's review was accepted (`week_reviews.accepted_at`, set by "Start week n" after "Finish week"). Day 1 is that day, or the Monday after if it was a Saturday or Sunday (`firstWeekday` in `app/src/lib/pace.ts`). So weeks have any length: a week finished on day 10 makes the next one start 10 days after the last, and the home card says "7 days over" until then.
+
+Problem report e3bbf859 (the calendar should follow the week plan, pull request 4) needs to know which date a planned Tuesday is. With weeks of any length and a weekend exception, the three reviews of that fix found a new edge case each round (a weekend start, a week past 7 days, Auto-plan after a weekend). The owner decided (2026-12-18) to make the weeks themselves simple first.
+
+## Decision (the owner chose, 2026-12-18)
+**The rhythm.**
+- A block's week 1 starts on the day chosen in the Editor ("Start date"), whatever weekday it is: no weekend exception.
+- Week n starts exactly 7 × (n − 1) days later. Every week, the deload week included, is 7 days.
+- A next block started while a week was still in place (its deload week started less than 14 days ago) starts exactly 7 days after that deload week started: the Editor shows that date and it can't be changed. Otherwise (the first block, or after a break) it starts on the day chosen.
+
+**Finishing early.** "Start week n" after the review creates next week as today, but until its first day comes, home stays on the finished week, with "Next week starts Monday 21 December" instead of "Finish week". Nothing of the next week can be ticked before then.
+
+**Finishing late.** A week can be finished during the next 7 days (days 8 to 14): everything goes on, and the next week has the days it has left (its pace counts from its own day 1, so it may start behind). Not finished by the end of day 14: the person is **inactive**. Home shows one card instead of the week: "You've been away for a while. Restart <phase> from today", with one button. It starts the same block again at week 1, from today (a new block with the same exercises and last targets; the old one ends). What was logged stays in the LogBook.
+
+**Where it changes, component by component.**
+- Database (one migration, no new table): `programs.week_one date`, the day week 1 of the rhythm starts: `start_date` for every block, except active blocks, where it's set so their current week keeps the day it really started (from the last accepted review). Without it, a block running late today would turn inactive at once when this is published. Existing row-level security on `programs` covers the column; a test in `supabase/tests/` checks it's set and seen only by the owner and who may see the block. `start_date` keeps the day the person chose and is not rewritten.
+- `data.svelte.ts`: `week.started` = `week_one` + 7 × (weekNo − 1); new `week.state`: `running`, `finished early` (next week not started yet), `late` (days 8–14), `inactive`.
+- `pace.ts`: no weekend exception (`firstWeekday` = the weekday of `started`); "7 days over" becomes "late" until day 14.
+- Week screen: the finished-early state and the inactive card. Review screen: unchanged, except that "Start week n" no longer decides the date.
+- Editor: the start date of a next block, fixed when the rhythm goes on.
+- `coach-core/src/timeline.ts`: block ends from the rhythm, not from `accepted_at`.
+- Problem report e3bbf859 (pull request 4) is then simplified on top: a planned weekday is that week's day, `started` + its place; a later day can't be done yet.
+
+**Old app during publishing.** The old app ignores `week_one` and keeps counting from `accepted_at` for the few minutes before the new one is live; nothing is written differently.
+
+## Alternatives
+- **Keep weeks of any length** and patch each edge case in the report fix: rejected by the owner; three review rounds kept finding new ones.
+- **A week started at the weekend begins on Monday** (today's rule): rejected; the first week starts on the real day.
+- **Rewrite `start_date` of active blocks** instead of adding `week_one`: rewrites what people chose, and the LogBook shows that date.
+- **Next week starts as soon as the last is finished**: weeks would have different lengths.
+- **Inactive offers "go on" or "end block" too**: the owner chose one button, restart.
+
+## Open
+- Words of the two new home states: to be checked with the designer before building.
+- A pause for a trip or injury (`pauses`, nothing in the app creates one yet) would move the rhythm: not part of this.
