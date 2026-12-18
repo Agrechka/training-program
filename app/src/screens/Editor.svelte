@@ -4,7 +4,7 @@
     blockLabel, buildProtocol, CATALOG, LIMITS, lastPhase, CLIMB_DEFAULT, CLIMB_MAX, CLIMB_MIN, DELOAD_TEXT, inOrder, isDeload, canAdapt, isClimbing, isOptional, nextPhase, openPhases, PHASE_ORDER, PHASES, swapFor, THEME_LABEL, tidy, tracksFor,
     type Theme, type Values,
   } from 'coach-core';
-  import { dayOf, dayWords, longDay } from '../lib/dates.ts';
+  import { dayOf, dayWords, longDay, nextMonday, weekdayOf } from '../lib/dates.ts';
   import { startDeload } from '../lib/deload.ts';
   import BlockGuide from './BlockGuide.svelte';
   import Danger from './Danger.svelte';
@@ -36,7 +36,12 @@
   let name = $state('');
   const custom = $derived((week?.program.theme ?? theme) === 'custom');
   let weeks = $state(4);
-  let startDate = $state(dayOf(new Date()));
+  // A new rhythm (the first block, or after a break): the first Monday is suggested, since every week and every
+  // block after it starts on that weekday (owner, decision 2026-12-18-start-on-a-monday).
+  const today = dayOf(new Date());
+  const monday = nextMonday(today);
+  let startDate = $state(monday);
+  let otherDay = $state(false);
   /** Set when the block keeps the rhythm of the one before: its fixed day 1 (decision 2026-12-18-weeks-of-seven-days). */
   let fixedStart = $state<string | null>(null);
   let about = $state<HTMLDialogElement>();
@@ -443,10 +448,18 @@
         <p>Weeks are 7 days. This block starts the day after your deload week.{fixedStart < dayOf(new Date()) ? ' Week 1 has fewer days left.' : ''}</p>
         </div>
       </dialog>
-    {:else}
-    <span style="flex:1"><label for="start">Start date</label><input id="start" type="date" bind:value={startDate} /></span>
     {/if}
   </div>
+  {#if !fixedStart}
+    <p class="label" id="start-label">Start</p>
+    <div class="starts" role="group" aria-labelledby="start-label">
+      {#if today !== monday}<button class:on={!otherDay && startDate === today} aria-pressed={!otherDay && startDate === today} onclick={() => { otherDay = false; startDate = today; }}>Today<span>{weekdayOf(today)}</span></button>{/if}
+      <button class:on={!otherDay && startDate === monday} aria-pressed={!otherDay && startDate === monday} onclick={() => { otherDay = false; startDate = monday; }}>{today === monday ? 'Today' : 'Monday'}<span>{today === monday ? 'Monday' : longDay(monday).replace(/^\S+ /, '')}</span></button>
+      <button class:on={otherDay} aria-pressed={otherDay} onclick={() => (otherDay = true)}>Other day<span>&nbsp;</span></button>
+    </div>
+    {#if otherDay}<input id="start" type="date" aria-label="Start date" bind:value={startDate} />{/if}
+    {#if startDate}<p class="muted" data-testid="weekday">Every week and block starts on a {weekdayOf(startDate)}.</p>{/if}
+  {/if}
   <p class="muted" data-testid="deload">{weeks > 0 ? `Week ${weeks + 1} is your deload week` : 'Then comes your deload week'}. {DELOAD_TEXT}</p>
 
   <h2 class="total">Exercises {#if exercises.length}<span class="time" use:fitLine={blockWeekTotal(exercises)}>{blockWeekTotal(exercises)}</span>{/if}</h2>
@@ -468,6 +481,11 @@
 
 <style>
   .label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .starts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .starts button { display: grid; justify-items: center; gap: 2px; padding: 12px 4px; background: var(--card); box-shadow: var(--shadow); border-radius: 18px; font-size: 15px; }
+  .starts button span { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .starts button.on { box-shadow: 0 0 0 2px var(--text); }
+  .starts + input { margin-top: 10px; }
   .fixed { display: flex; align-items: center; gap: 4px; min-height: 44px; }
   dialog { border: 0; padding: 0; width: min(528px, calc(100vw - 24px)); border-radius: 22px; color: var(--text); background: var(--card); text-align: left; }
   dialog::backdrop { background: rgb(23 24 28 / 0.45); }

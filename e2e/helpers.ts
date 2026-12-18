@@ -102,3 +102,6 @@ export async function signUpWithBlock(page: Page, email: string, goal: string) {
 /** Makes two accounts friends, without the screens. */
 export const befriend = (a: string, b: string) =>
   sql(`insert into public.friendships (requester_id, addressee_id, accepted) select x.id, y.id, true from auth.users x, auth.users y where x.email = '${a}' and y.email = '${b}'`);
+
+/** New block: starts today instead of the Monday suggested (decision 2026-12-18-start-on-a-monday), so it can be ticked at once. */
+export const startToday = (page: Page) => page.getByRole('group', { name: 'Start' }).getByRole('button', { name: /^Today/ }).click();

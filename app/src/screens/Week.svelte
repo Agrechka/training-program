@@ -12,7 +12,7 @@
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
   import { dateOfDay, paceOf, stateOf } from '../lib/pace.ts';
-  import { dayOf, dayWords, loggedAt, longDay } from '../lib/dates.ts';
+  import { dayOf, dayWords, loggedAt, longDay, sameWeekdayNear, weekdayOf } from '../lib/dates.ts';
   import { itemMinutes, minutesOf } from '../lib/time.ts';
   import { autoplan, blockLabel, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
 
@@ -51,6 +51,12 @@
   const pace = $derived(week?.started ? paceOf({ items: week.items.map((i) => ({ id: i.id, minutes: itemMinutes(week!, i) })), logs: week.logs, started: week.started, weekNo: week.weekNo, deload }) : null);
   // Weeks of 7 days (decision 2026-12-18-weeks-of-seven-days): before its day 1 (it can be planned, not ticked), running, late, or inactive (past day 14).
   const when = $derived(!week?.started ? 'running' : stateOf(week.started));
+  /** When a restart would begin: the block's weekday nearest today (decision 2026-12-18-start-on-a-monday). */
+  const restartWords = $derived.by(() => {
+    if (!week) return '';
+    const today = dayOf(new Date()), day = sameWeekdayNear((week.program.week_one ?? week.program.start_date) as string, today);
+    return day === today ? 'today' : day < today ? `from ${weekdayOf(day)}` : `on ${dayWords(day).replace(/ \d.*$/, '')}`;
+  });
   /** "Week 4", or "Deload week". */
   const nameOfWeek = (n: number) => (isDeload(n, week!.program.weeks) ? 'Deload week' : `Week ${n}`);
   const weekday = (day: string) => { const w = dayWords(day); return w === 'today' || w === 'tomorrow' ? w : new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'long' }); };
@@ -284,7 +290,7 @@
   <section>
     <div class="title"><h1>{deload ? 'Deload' : blockLabel(week.program)}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">Stopped in {deload ? 'the deload week' : `week ${week.weekNo}`}</span></div>
     <p class="line">It’s been a while.</p>
-    <p class="small">{deload ? 'Your logs stay in your LogBook.' : 'Start again from week 1, today. Your logs stay in your LogBook.'}</p>
+    <p class="small">{deload ? 'Your logs stay in your LogBook.' : `Start again from week 1, ${restartWords}. Your logs stay in your LogBook.`}</p>
   </section>
   <button class="primary wide" style="margin-top:12px" disabled={restarting} onclick={deload ? endDeload : restart}>{deload ? 'Choose your next block' : `Restart ${blockLabel(week.program)}`}</button>
   {#if failed}<p class="error" role="alert">{failed}</p>{/if}

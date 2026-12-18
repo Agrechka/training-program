@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProgram, signUp, sql, weekPassed } from './helpers.ts';
+import { createProgram, signUp, sql, weekPassed, startToday } from './helpers.ts';
 
 test('a running protocol block can be changed: add, remove, sessions, numbers', async ({ page }) => {
   const email = `edit+${Date.now()}@example.com`;
@@ -11,6 +11,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await createProgram(page, 'Bouldering', 'Goal');
   await page.getByRole('button', { name: 'Strength', exact: true }).click();
   await expect(card('Limit bouldering')).toBeVisible();
+  await startToday(page);
   await page.getByRole('button', { name: 'Start block' }).click();
   await expect(page.getByText('12 exercises left', { exact: true })).toBeVisible();
 

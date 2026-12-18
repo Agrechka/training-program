@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signUp, sql, weekPassed } from './helpers.ts';
+import { signUp, sql, weekPassed, startToday } from './helpers.ts';
 
 const synced = (page: Page) => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
 const query = (email: string) => (q: string) => sql(q.replaceAll('$ME', `(select id from auth.users where email = '${email}')`));
@@ -41,6 +41,7 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   await expect(row).toContainText('5×max · 1× a week · 15 min');
   await expect(row.getByLabel(/Adaptive/)).toHaveCount(0); // nothing to suggest
   await row.screenshot({ path: 'test-results/n-plan-max.png' });
+  await startToday(page);
   await page.getByRole('button', { name: 'Start block' }).click();
 
   // The boxes are there at once; four of the five sets get done.
@@ -239,6 +240,7 @@ test('a run with a distance, and something with nothing to count', async ({ page
   await expect(row('Trail run')).toContainText('7.5 km in 20 min');
   await row('Trail run').getByRole('button', { name: 'Switch to metres' }).click();
   await expect(row('Trail run').getByLabel('m', { exact: true })).toHaveValue('7500');
+  await startToday(page);
   await page.getByRole('button', { name: 'Start block' }).click();
   const card = (name: string) => page.locator('.card', { hasText: name });
   await expect(card('Trail run')).toContainText('7.5 km in 20 min');

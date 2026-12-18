@@ -36,3 +36,20 @@ export function dayWords(day: string, now = new Date()): string {
   next.setDate(next.getDate() + 1);
   return day === t ? 'today' : day === dayOf(next) ? 'tomorrow' : longDay(day);
 }
+
+const noonOf = (day: string) => new Date(`${day}T12:00`);
+const plus = (day: string, n: number) => { const d = noonOf(day); d.setDate(d.getDate() + n); return dayOf(d); };
+
+/** "Monday" */
+export const weekdayOf = (day: string) => noonOf(day).toLocaleDateString('en-GB', { weekday: 'long' });
+
+/** The first Monday from `today`, today included: the start date a new block suggests, since every week and every
+    block after it starts on the same weekday (decision 2026-12-18-start-on-a-monday). */
+export const nextMonday = (today: string) => plus(today, (8 - noonOf(today).getDay()) % 7);
+
+/** The day nearest `today` (at most 3 days before or after) on the same weekday as `day`: a block restarted after
+    a break keeps the weekday its weeks started on (decision 2026-12-18-start-on-a-monday). */
+export function sameWeekdayNear(day: string, today: string): string {
+  const ahead = (noonOf(day).getDay() - noonOf(today).getDay() + 7) % 7; // 0 to 6 days to the next one
+  return plus(today, ahead <= 3 ? ahead : ahead - 7);
+}

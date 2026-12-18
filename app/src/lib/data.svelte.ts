@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { inOrder, isClimbing, PHASE_ORDER, rulesFor, suggest, tracksFor, weekStats, type Climbing, type ExType, type Focus, type HistoryLog, type Suggestion, type Theme, type Track, type Values } from 'coach-core';
-import { dayOf } from './dates.ts';
+import { dayOf, sameWeekdayNear } from './dates.ts';
 import { stateOf, weekStart } from './pace.ts';
 import { Outbox, idbStore, type PendingLog } from './outbox.ts';
 import { asTracked, performed, readValues, writeValues } from './values.ts';
@@ -362,16 +362,18 @@ export async function finishBlock(programId: string) {
   localStorage.removeItem(CACHE_KEY);
 }
 
-/** Inactive (a week not finished by day 14): the same block again from week 1, today, with this week's
+/** Inactive (a week not finished by day 14): the same block again from week 1, on its weekday nearest today, with this week's
     exercises and targets. The old block ends; its logs stay (decision 2026-12-18-weeks-of-seven-days). */
 export async function restartBlock(week: Week) {
   const p = week.program;
+  // It keeps its weekday: the nearest one, at most 3 days away (owner, decision 2026-12-18-start-on-a-monday).
+  const weekOne = (p.week_one ?? p.start_date) as string;
   const exercises: NewExercise[] = week.exercises.map((e) => ({
     name: e.name, movement_key: e.movement_key, type: e.type, discipline: e.discipline, grip: e.grip,
     coach_enabled: e.coach_enabled, sessions_per_week: e.sessions_per_week, target: targetOf(week, e),
   }));
   await finishBlock(p.id);
-  await createProgram({ theme: p.theme, ...(p.theme === 'custom' && p.name ? { name: p.name } : {}), weeks: p.weeks, start_date: dayOf(new Date()), exercises });
+  await createProgram({ theme: p.theme, ...(p.theme === 'custom' && p.name ? { name: p.name } : {}), weeks: p.weeks, start_date: sameWeekdayNear(weekOne, dayOf(new Date())), exercises });
 }
 
 /** Deletes the block with its weeks, logs and comments. My exercises stay. */
