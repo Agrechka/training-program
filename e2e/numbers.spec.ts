@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test';
 import { signUp, signUpWithBlock, sql } from './helpers.ts';
 
 // The owner's Numbers (decision 2026-12-18-owner-numbers): live, for the founder alone, without her accounts.
+// A founder left behind asks every new person to be friends, which breaks the friends tests.
+test.afterAll(() => { sql(`delete from public.founder f using auth.users u where u.id = f.user_id and u.email like 'nboss+%'`); });
+
 test('the founder sees live numbers without her own accounts; nobody else sees them', async ({ page, browser }) => {
   const t = `${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
   // A friend with a block, who taps Support.
