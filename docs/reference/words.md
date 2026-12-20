@@ -23,7 +23,7 @@ The app and the code don't always use the same word. Use the app's word with the
 | Report a problem / Reported problems (only the founder) | table `problem_reports`, bucket `report-screenshots`, `app/src/lib/reports.ts` |
 | Profile picture: a drawn character or an own photo | `profiles.avatar`, `profiles.photo_path`, bucket `profile-photos`, function `pictures()`, `app/src/lib/avatar.ts` |
 | Mantra (the line under my picture) | `profiles.mantra` |
-| Line of the day under "Welcome back" | `app/src/lib/quotes.json`, `app/src/lib/quote.ts` |
+| Line of the day under "Welcome back" | `app/src/lib/quotes.json`, `app/src/lib/holiday-quotes.json` (holidays), `app/src/lib/quote.ts` |
 | The account that sends every new person a friend request (the founder) | table `founder` (set by hand, see `supabase/README.md`) |
 | Private / Public profile | `profiles.is_public`; who sees what is decided in `can_view()` |
 | Pause (trip or injury) | table `pauses` (no screen creates one yet) |

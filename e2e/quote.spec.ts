@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { signUp } from './helpers.ts';
 
 test('the line of the day fills its lines on every screen', async ({ page }) => {
-  const lines: string[] = JSON.parse(readFileSync('app/src/lib/quotes.json', 'utf8'));
+  const lines: string[] = ['quotes', 'holiday-quotes'].flatMap((f) => Object.values(JSON.parse(readFileSync(`app/src/lib/${f}.json`, 'utf8'))));
   await signUp(page, `quote+${Date.now()}@example.com`);
   const quote = page.locator('.me + .quote');
   for (const [i, width] of [320, 390, 430, 1200, 320].entries()) {
@@ -21,5 +21,22 @@ test('the line of the day fills its lines on every screen', async ({ page }) => 
     for (const w of m.widths) expect(w).toBeLessThanOrEqual(m.room + 2); // what was measured is what is drawn
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `test-results/q-${i}-${width}.png`, clip: { x: 0, y: 0, width: Math.min(width, 900), height: 260 } });
+  }
+});
+
+test('a holiday shows its own line', async ({ page }) => {
+  const own: Record<string, string> = JSON.parse(readFileSync('app/src/lib/holiday-quotes.json', 'utf8'));
+  await signUp(page, `holiday+${Date.now()}@example.com`);
+  const days: [string, number, number, number][] = [['christmasEve', 2026, 11, 24], ['christmas', 2026, 11, 25], ['newYearsEve', 2026, 11, 31], ['newYear', 2027, 0, 1], ['easter', 2027, 2, 28]];
+  for (const [name, y, m, d] of days.filter(([n]) => own[n])) {
+    // Only the calendar day changes, not the time: the login would look expired.
+    await page.addInitScript(([y, m, d]) => {
+      Date.prototype.getFullYear = () => y;
+      Date.prototype.getMonth = () => m;
+      Date.prototype.getDate = () => d;
+    }, [y, m, d]);
+    await page.reload();
+    await expect(page.locator('.me + .quote')).toHaveText(own[name]);
+    await page.screenshot({ path: `test-results/holiday-${name}.png`, clip: { x: 0, y: 0, width: 390, height: 200 } });
   }
 });

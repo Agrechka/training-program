@@ -26,6 +26,7 @@ const isGuarded = any([
   'app/src/lib/version.ts', // how the app updates itself
   'app/src/lib/contact.ts', // public address, donation link
   'app/src/lib/quotes.json', // judged lines
+  'app/src/lib/holiday-quotes.json', // the owner's choice
 ]);
 const isDoc = any(['docs/status.md', 'docs/app-map.md']);
 

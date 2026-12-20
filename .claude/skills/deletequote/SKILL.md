@@ -20,7 +20,8 @@ The line of the day is the same for everyone and worked out in the app from the 
 2. If the line isn't clearly the one the owner meant (they quoted other words, or it's after midnight and they may mean yesterday's), show it and ask. Otherwise go on.
 3. Remove it: `node .claude/skills/deletequote/delete.mjs $ARGUMENTS`. It writes the list, adds the line to `experiments/2026-12-16-line-of-the-day/data/removed-by-owner.json` (so writers never bring it back), and prints `TODAY NOW:`.
 4. Check: `npx vitest run app/test/quote.test.ts`.
+   `HOLIDAY LINE:` means it is a holiday's own line (`app/src/lib/holiday-quotes.json`): that day then shows one from the list. Say so, and in step 5 add that file instead of `quotes.json`.
 5. Commit only these two files: `git add app/src/lib/quotes.json experiments/2026-12-16-line-of-the-day/data/removed-by-owner.json && git commit -m "Line of the day: remove one the owner didn't like"` (with the usual co-author line).
 6. Tell the owner, in plain words: the line removed, the line that shows today instead, how many are left, and that it goes live with the next publish. If they want it live now and they are on `main` with nothing else waiting, ask before `git push origin main`.
 
-Never edit `quotes.json` another way, and never remove more than the one line asked for.
+Never edit `quotes.json` or `holiday-quotes.json` another way, and never remove more than the one line asked for.
