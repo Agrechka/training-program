@@ -77,3 +77,4 @@ About 1 in 4 passed in bulk, against about 1 in 2 in the small tests: reading 10
 3. Show the owner 20 random lines before anything goes in. Append the kept lines to `quotes.json`; `app/test/quote.test.ts` checks they are unique and at most 160 characters.
 4. Adding lines changes which line shows on which day.
 5. Holiday lines are apart, in `app/src/lib/holiday-quotes.json`, one per holiday: the owner chose them on 2026-12-20 from 60 by one writer, without the judges.
+6. Famous quotes end with " - Name". Only add one with a source, as many are misattributed ("It goes, boys" was left out: it may be John Bachar's rather than Lynn Hill's). Sources in `data/cited-quotes.json`.
