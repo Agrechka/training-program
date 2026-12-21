@@ -22,7 +22,9 @@
   let loaded = $state(false);
   let error = $state('');
 
-  onMount(async () => {
+  async function load() {
+    loaded = false;
+    error = '';
     try {
       myId = await me();
       if (tab === 'feed') {
@@ -34,10 +36,12 @@
         );
       }
     } catch (e) {
-      error = (e as Error).message;
+      // Never the browser's own words ("TypeError: Load failed"): report 60a161f2.
+      error = /fetch|network|load failed/i.test((e as Error).message ?? '') ? 'Couldn’t load your feed. Are you online?' : 'Couldn’t load your feed.';
     }
     loaded = true;
-  });
+  }
+  onMount(load);
 
   /** One card per person per day, most recent first. */
   const days = $derived.by(() => {
@@ -62,7 +66,7 @@
   <button class:on={tab === 'stokes'} onclick={() => (location.hash = '/friends/stokes')}>Stokes{#if news.stokes}<span class="badge" aria-label={`${news.stokes} new stoke${news.stokes > 1 ? 's' : ''}`}>{news.stokes > 9 ? '9+' : news.stokes}</span>{/if}</button>
   <button class:on={tab === 'list'} onclick={() => (location.hash = '/friends/list')}>Friends{#if requests.count}<span class="badge" aria-label={`${requests.count} friend request${requests.count > 1 ? 's' : ''}`}>{requests.count}</span>{/if}</button>
 </div>
-{#if error}<p class="error">{error}</p>{/if}
+{#if error && loaded}<p class="error" role="alert">{error}</p><button onclick={load}>Try again</button>{/if}
 {#if !loaded}
   <p class="muted">Loading…</p>
 {:else if tab === 'list'}
