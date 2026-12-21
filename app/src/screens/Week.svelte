@@ -84,11 +84,13 @@
   /** Not logged at all: neither done nor skipped. */
   const unlogged = $derived(week ? week.items.filter((i) => !week!.logs[i.id]) : []);
   let asking = $state(false);
+  /** How many weren't logged when the question opened: the count doesn't drop to 0 while they're being saved. */
+  let toSkip = $state(0);
   let skipping = $state(false);
   function finishLate() {
     failed = '';
     if (deload) ending = true;
-    else if (unlogged.length) asking = true;
+    else if (unlogged.length) { toSkip = unlogged.length; asking = true; }
     else location.hash = '/review';
   }
   async function skipRest() {
@@ -356,7 +358,7 @@
   {#if when === 'late'}
     {#if asking}
       <div class="card">
-        <p>{unlogged.length} exercise{unlogged.length === 1 ? ' isn’t' : 's aren’t'} logged. Finish week {week.weekNo} and count {unlogged.length === 1 ? 'it' : 'them'} as skipped?</p>
+        <p>{toSkip} exercise{toSkip === 1 ? ' isn’t' : 's aren’t'} logged. Finish week {week.weekNo} and count {toSkip === 1 ? 'it' : 'them'} as skipped?</p>
         <div class="row"><button class="primary" disabled={!canFinish || skipping} onclick={skipRest}>Yes, finish</button><button class="link" onclick={() => (asking = false)}>Not yet</button></div>
         {#if failed}<p class="error" role="alert">{failed}</p>{/if}
       </div>
@@ -371,12 +373,13 @@
       {#if failed}<p class="error" role="alert">{failed}</p>{/if}
     {/if}
     <p class="past"><span>Past week · {dayRange(week.started!)}</span></p>
-  {/if}
-  <!-- Also in a week that is over: forgotten exercises can still be planned and logged (owner, 2026-12-18). -->
+  {:else}
+  <!-- Not in a week that is over: it's to be finished, not planned; achievements go in the new week, with any date (owner, 2026-12-21). -->
   <div class="tools">
     <button class="plan" onclick={planWeek}><Icon name="shuffle" size={18} />Auto-plan week</button>
     <button class="round" aria-label="Add achievement" title="Add achievement" onclick={() => (location.hash = '/achievement')}><Icon name="trophy" size={20} /></button>
   </div>
+  {/if}
   {#if planError}<p class="error" role="alert">{planError}</p>{/if}
 
   {#if syncState.pending > 0}

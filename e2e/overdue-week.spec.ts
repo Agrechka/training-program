@@ -27,7 +27,8 @@ test('an overdue week: over on my home page, ended on a friend’s, dates beside
   await expect(card.getByText('Week 1 is over.')).toBeVisible();
   await expect(card.locator('.status')).toHaveText('Finish by Thursday 24');
   await expect(card.getByText(`${total} not logged`)).toBeVisible();
-  await expect(me.getByRole('button', { name: 'Auto-plan week' })).toBeVisible(); // forgotten ones can still be planned (owner, 2026-12-18)
+  await expect(me.getByRole('button', { name: 'Auto-plan week' })).toHaveCount(0); // a week that is over is finished, not planned (owner, 2026-12-21)
+  await expect(me.getByRole('button', { name: 'Add achievement' })).toHaveCount(0);
   await expect(me.getByText('Past week · 11–17 Dec')).toBeVisible();
   await expect(me.getByRole('group', { name: 'Friday', exact: true }).locator('h2')).toContainText('Friday11 Dec');
   await expect(me.getByRole('group', { name: 'Monday', exact: true }).locator('h2')).toContainText('Monday14 Dec');

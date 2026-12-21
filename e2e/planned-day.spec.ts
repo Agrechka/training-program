@@ -194,8 +194,8 @@ test('done on its planned day: Auto-plan never changes when something was done',
   const planned = () => sql(`select count(*) from public.week_items where program_id = ${P} and day is not null`);
   const synced = () => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
 
-  // A late week (started Monday 7, days 7–13): a run done today, not planned, then Auto-plan. No day of the plan is the 17th,
-  // so it stays Not planned, on the 17th (owner, 2026-12-18).
+  // A late week (started Monday 7, days 7–13): a run done today, not planned, stays Not planned, on the 17th (owner, 2026-12-18).
+  // A week that is over has no Auto-plan (owner, 2026-12-21).
   sql(`update public.programs set start_date = '2026-12-07' where id = ${P}`);
   sql(`update public.week_items set day = null, day_order = null where program_id = ${P}`);
   await page.reload();
@@ -203,10 +203,7 @@ test('done on its planned day: Auto-plan never changes when something was done',
   await loose.getByRole('button', { name: 'Mark Running done' }).click();
   await synced();
   await expect.poll(logged).toBe('2026-12-17');
-  await page.getByRole('button', { name: 'Auto-plan week' }).click();
-  await expect.poll(planned).not.toBe('0');
-  await synced();
-  expect(logged()).toBe('2026-12-17');
+  await expect(page.getByRole('button', { name: 'Auto-plan week' })).toHaveCount(0);
   await expect(loose).toBeVisible(); // still under Not planned
 
   // Done before this week began (logged before the rule): Auto-plan still plans the week, and the date stays.
