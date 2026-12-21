@@ -160,6 +160,8 @@ test('export the block to Excel, with its plan', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Monday', exact: true })).toBeVisible();
   await page.locator('.card button.body').first().click();
   await page.getByRole('button', { name: 'RPE 7', exact: true }).first().click();
+  // Saved before exporting: on a slow computer (GitHub's) the export came before the log, without its "Yes".
+  await expect.poll(() => sql(`select count(*) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}' and l.done`)).toBe('1');
   // Excel: a sheet per week of the block, even those to come, and the exercises.
   await page.goto('/#/logbook/programs');
   const download = page.waitForEvent('download');

@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import { myProfile } from '../lib/social.ts';
   import { loadPictures } from '../lib/pictures.svelte.ts';
-  import { fitText } from '../lib/fit-text.ts';
+  import { fitText, keepInside } from '../lib/fit-text.ts';
   import { todaysQuote } from '../lib/quote.ts';
   import Avatar from './Avatar.svelte';
 
@@ -37,7 +37,7 @@
       {#if !name}<span class="nudge">Add your name in Profile</span>{/if}</div>
     <Avatar {id} size={40} zoom name={name ?? 'Climber'} />
   </div>
-  {#if quote}<p class="quote"><span class="room" bind:clientWidth={room} style:font-size={fit && `${fit.size}px`}>{#if fit}{#each fit.lines as line}<span class="line">{line}{' '}</span>{/each}{:else}{quote}{/if}</span></p>{/if}
+  {#if quote}<p class="quote"><span class="room" bind:clientWidth={room} use:keepInside={fit}>{#if fit}{#each fit.lines as line}<span class="line">{line}{' '}</span>{/each}{:else}{quote}{/if}</span></p>{/if}
 {/if}
 
 <style>

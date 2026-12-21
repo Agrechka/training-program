@@ -40,3 +40,22 @@ test('a holiday shows its own line', async ({ page }) => {
     await page.screenshot({ path: `test-results/holiday-${name}.png`, clip: { x: 0, y: 0, width: 390, height: 200 } });
   }
 });
+
+// Chromium on Linux rounds each letter's width when it draws small text: lines came out ~4% wider than measured,
+// past their room on a 320 px screen. Drawn letters widened on purpose here do the same on any computer.
+test('a line drawn wider than it was measured still fits its room', async ({ page }) => {
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () =>
+    document.head.append(Object.assign(document.createElement('style'), { textContent: '.quote .line { letter-spacing: 0.05em; }' }))));
+  await page.setViewportSize({ width: 320, height: 760 });
+  await signUp(page, `quotewide+${Date.now()}@example.com`);
+  const quote = page.locator('.me + .quote');
+  await expect(quote).toBeVisible();
+  await page.waitForTimeout(100);
+  const m = await quote.evaluate((p) => {
+    const room = p.querySelector('.room')!;
+    const of = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+    return { room: room.clientWidth, widths: [...p.querySelectorAll('.line')].map(of) };
+  });
+  expect(m.widths.length).toBeGreaterThan(1);
+  for (const w of m.widths) expect(w).toBeLessThanOrEqual(m.room + 2);
+});
