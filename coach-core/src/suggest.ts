@@ -4,7 +4,7 @@
 // limits from limits.ts (D4).
 
 import { AIM, LIMITS, stepFor, TABLE, type Step } from './limits.ts';
-import { onlySide, type Track } from './tracks.ts';
+import { onlySide, setFields, type Track } from './tracks.ts';
 import type { HistoryLog, SuggestInput, Suggestion, NumberField, SetValues, Values } from './types.ts';
 
 const n = (v: number | null | undefined, fallback = 0) => (v == null ? fallback : v);
@@ -132,6 +132,9 @@ export function suggest(input: SuggestInput): Suggestion {
     // A max plan: what each set reached is the test's result. Only the weight, the edge and the sides carry over.
     const counted = lastTarget.max ? ['sets', 'reps', 'reps_per_set', 'seconds', 'minutes', 'on_s', 'by_set'] : [];
     const kg = (v: number | null | undefined) => (v == null ? v : floorKg(v, lastTarget.added_kg));
+    // What the exercise tracks, also when the plan had no number for it: a session planned without minutes, done in 90
+    // (owner, 2026-12-21). Without the ticks, only what the plan has.
+    const tracked = new Set<string>(input.tracks ? [...setFields(input.tracks, done.actual), ...(input.tracks.includes('sets') ? ['sets'] : [])] : []);
     const t: Values = { ...lastTarget };
     // Done evenly (the card saves no rows then): the plan's uneven rows go too.
     if (!lastTarget.max && !done.actual.by_set?.length && Object.values(done.actual).some((v) => v != null)) delete t.by_set;
@@ -139,7 +142,7 @@ export function suggest(input: SuggestInput): Suggestion {
       if (v == null || counted.includes(k)) continue;
       if (k === 'by_set') t.by_set = (v as SetValues[]).map((x) => (x.added_kg == null ? { ...x } : { ...x, added_kg: kg(x.added_kg) }));
       else if (k === 'each_side') t.each_side = v as boolean;
-      else if ((lastTarget as Record<string, unknown>)[k] != null) (t as Record<string, unknown>)[k] = k === 'added_kg' ? kg(v as number) : v;
+      else if ((lastTarget as Record<string, unknown>)[k] != null || tracked.has(k)) (t as Record<string, unknown>)[k] = k === 'added_kg' ? kg(v as number) : v;
     }
     return { target: t, reason: sameValues(t, lastTarget) ? 'same as last week' : 'as done last week' };
   }
