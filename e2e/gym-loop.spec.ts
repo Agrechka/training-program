@@ -186,7 +186,8 @@ test('every tab fills the screen, also while loading, so the menu bar stays put'
     expect(await room()).toBeGreaterThan(0); // loading
     await expect(page.getByText('Loading…')).toHaveCount(0);
     expect(await room()).toBeGreaterThan(0);
-    const box = (await page.locator('nav').boundingBox())!;
-    expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
+    // Each screen draws its own menu bar: between two screens there's a moment without one, so wait for it.
+    await expect.poll(async () => { const box = await page.locator('nav').boundingBox(); return box && Math.round(box.y + box.height); })
+      .toBe(page.viewportSize()!.height);
   }
 });

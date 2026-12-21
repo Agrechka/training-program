@@ -181,11 +181,13 @@ test('find climbers: public ones A–Z, any name by its first letters, more as I
     sql(`update public.profiles set display_name = '${name}', visibility = '${vis}' where id = '${id}'`);
   };
   // Earlier runs' people would fill the first page of "0 p" and push this run's off it: remove them.
-  sql(`delete from auth.users where email ~ '^(pub|priv|word|browse)\\+[0-9]+@example\\.com$'`);
+  sql(`delete from auth.users where email ~ '^(pub|priv|word|browse|fill[0-9]+)\\+[0-9]+@example\\.com$'`);
   // "0…" sorts before the made-up people already in the local database.
   person('pub', `0 Pub ${t}`, 'public');
   person('priv', `0 Priv ${t}`, 'private');
   person('word', `Anna Q${t}`, 'public');
+  // More than a page of public climbers, so scrolling loads more: an empty database (GitHub's) has none. "1…" sorts after "0 Pub".
+  for (let k = 0; k < 21; k++) person(`fill${k}`, `1 Fill ${String(k).padStart(2, '0')} ${t}`, 'public');
   await signUp(me, `browse+${t}@example.com`);
   sql(`update public.profiles set display_name = 'Me ${t}' where id = (select id from auth.users where email = 'browse+${t}@example.com')`);
   await me.goto('/#/friends/list');
@@ -202,7 +204,7 @@ test('find climbers: public ones A–Z, any name by its first letters, more as I
   await me.screenshot({ path: 'test-results/find-empty.png' });
   // More load near the bottom, without a button.
   const first = await rows.count();
-  expect(first).toBeGreaterThanOrEqual(20); // the local database has many
+  expect(first).toBeGreaterThanOrEqual(20); // a page
   await rows.last().scrollIntoViewIfNeeded();
   await expect.poll(() => rows.count()).toBeGreaterThan(first);
   await expect(me.getByRole('button', { name: 'Show more' })).toHaveCount(0);

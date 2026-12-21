@@ -1,4 +1,4 @@
-import { fit, setsOf, SIDES, onlySide, tracksFor, withSides, type ExType, type NumberField, type SetField, type SetValues, type Sortable, type Track, type Values } from 'coach-core';
+import { fit, groupOf, isClimbing, setsOf, SIDES, onlySide, tracksFor, withSides, type ExType, type Focus, type NumberField, type SetField, type SetValues, type Sortable, type Track, type Values } from 'coach-core';
 
 export const FIELDS = [
   'sets', 'reps', 'seconds', 'added_kg', 'edge_mm', 'minutes', 'on_s', 'off_s', 'reps_per_set', 'distance_m', 'rest_s',
@@ -124,3 +124,10 @@ export function reasonText(reason: string): string {
   const more = m[3].trim().replace(/^\((.*)\)$/, '$1'); // "(or try a harder variant)"
   return `${m[2] === 'hold' ? 'Same as last week' : `${m[2]} since last week`} (${m[1]}${more ? `, ${more}` : ''})`;
 }
+
+/** The 1–5 flexibility rating fits timed mobility work in minutes. Not climbing, and not cardio: a run isn't
+    stretching (report aead61da). Timed exercises without tags keep it. An exercise someone made has its tags on its
+    library row. */
+export const asksFlexibility = (e: Sortable & { library?: { focus?: Focus[] | null } | null }, type: ExType, tracks: readonly Track[], target: Values) =>
+  type === 'TIMED' && !isClimbing(e) && groupOf({ ...e, focus: e.focus?.length ? e.focus : e.library?.focus }) !== 'cardio'
+  && tracks.every((t) => t === 'time') && target.seconds == null;

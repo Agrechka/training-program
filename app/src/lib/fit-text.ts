@@ -46,3 +46,31 @@ export function fitText(text: string, room: number, measure: (s: string) => numb
   }
   return best && { size: best.size, lines: best.lines };
 }
+
+/** Some browsers draw text a little wider than it measures (Chromium on Linux rounds each letter's width at small
+    sizes): if the widest line drawn is wider than the room, the size that makes it fit, rounded down to 0.25 px. */
+export function shrinkToFit(size: number, room: number, widest: number): number {
+  return widest > room ? Math.floor(((size * room) / widest) * 4) / 4 : size;
+}
+
+/** Svelte action on the text's box: after it's drawn, and whenever the box resizes, shrinks it if a line came out
+    wider than the box. `fit` changes with each new fit, so it's checked again. */
+export function keepInside(node: HTMLElement, fit: Fit | null) {
+  let size = fit?.size;
+  const width = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+  const check = () => {
+    if (!size) return void node.style.removeProperty('font-size');
+    // Measured again after each step: the rounding doesn't scale evenly with the size, so one step can fall a little short.
+    for (let now = size, tries = 0; tries < 8; tries++) {
+      node.style.fontSize = `${now}px`;
+      const widest = Math.max(0, ...[...node.querySelectorAll('.line')].map(width));
+      const next = Math.min(shrinkToFit(now, node.clientWidth, widest), widest > node.clientWidth ? now - 0.25 : now);
+      if (next === now) break;
+      now = next;
+    }
+  };
+  check();
+  const watch = new ResizeObserver(check);
+  watch.observe(node);
+  return { update: (f: Fit | null) => { size = f?.size; check(); }, destroy: () => watch.disconnect() };
+}
