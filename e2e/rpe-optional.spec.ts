@@ -29,17 +29,29 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await synced();
   await expect.poll(logs).toBe('Running:true:5');
 
-  // Changing the numbers logs it, without an RPE and without a Save button.
+  // Numbers typed aren't "done": they stay on this phone, also through a reload, until the circle (owner, 2026-12-21).
   const run2 = card('Running').nth(1);
   await run2.locator('button.body').click();
   await run2.getByRole('button', { name: 'Numbers & note' }).click();
-  await page.waitForTimeout(1000);
-  expect(logs()).toBe('Running:true:5'); // opening the numbers isn't doing it
   await run2.getByLabel('min', { exact: true }).fill('40');
-  await expect(run2.getByText('Saved', { exact: true })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(logs()).toBe('Running:true:5');
+  await run2.locator('button.body').click(); // closed
+  await expect(run2.getByText('Not logged yet')).toBeVisible();
+  await page.screenshot({ path: 'test-results/rpe-optional.png' });
+  await page.reload();
+  await expect(card('Running').nth(1).getByText('Not logged yet')).toBeVisible();
+  await card('Running').nth(1).getByRole('button', { name: 'Mark Running done' }).click(); // the closed circle logs the numbers typed
   await synced();
   await expect.poll(logs).toBe('Running:true:5,Running:true:-');
-  await page.screenshot({ path: 'test-results/rpe-optional.png' });
+  expect(sql(`select string_agg(coalesce(l.actual_minutes::text, '-'), ',' order by l.logged_at) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}'`)).toContain('40');
+  await expect(card('Running').nth(1).getByText('Not logged yet')).toHaveCount(0);
+  // A climbing session: its time is behind "Time & note", not a plain "Add note" (owner, 2026-12-21).
+  const climb = card('Bouldering').first();
+  await climb.locator('button.body').click();
+  await climb.getByRole('button', { name: 'Time & note' }).click();
+  await expect(climb.getByLabel('min', { exact: true })).toBeVisible();
+  await climb.locator('button.body').click();
 
   // Pull-ups suggest a target: still asks for an RPE.
   const pull = card('Weighted pull-ups').first();

@@ -68,3 +68,10 @@ test('next week: one side short keeps the weight; both short take it down; one s
   expect(suggest({ theme: 'strength', type: 'REPS', tracks: usual, coachEnabled: true, lastTarget: two, weeksOff: 0,
     history: [{ done: true, rpe: 7, thisWeek: true, target: two, actual: { ...two, each_side: true } }] })).toEqual({ target: two, reason: 'not done the same way: hold' });
 });
+
+// Owner, 2026-12-21: push-ups are done with the body's weight: no kg box.
+test('bodyweight exercises: push-ups and narrow push-ups track no weight', () => {
+  for (const id of ['push-up', 'narrow-push-up']) expect(tracksFor(catalogById(id)!, {})).not.toContain('weight');
+  expect(tracksFor(catalogById('push-up')!, {})).toEqual(['sets', 'reps']);
+  expect(tracksFor(catalogById('bench-press')!, {})).toContain('weight');
+});

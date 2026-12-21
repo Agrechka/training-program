@@ -25,11 +25,15 @@ export function tracksOf(type: ExType, v: Values = {}): Track[] {
   return v.distance_m != null ? [...t, 'distance'] : t;
 }
 
+/** Recommended exercises done with the body's weight only: no kg box (owner, 2026-12-21). */
+export const BODYWEIGHT: readonly string[] = ['push-up', 'narrow-push-up'];
+
 /** What a block's exercise tracks. Recommended ones can't be changed, so they ignore the entry. */
 export function tracksFor(e: Sortable & { type: ExType; tracks?: Track[] | null }, v: Values): Track[] {
   const c = inCatalog(e);
   if (!c) return e.tracks || tracksOf(e.type, v);
-  return perSide(c.id) ? [...tracksOf(e.type, v), 'sides'] : tracksOf(e.type, v);
+  const t = BODYWEIGHT.includes(c.id) ? tracksOf(e.type, v).filter((x) => x !== 'weight') : tracksOf(e.type, v);
+  return perSide(c.id) ? [...t, 'sides'] : t;
 }
 
 /** Whether left and right can be told apart: what someone made, and the recommended ones where it makes sense. */

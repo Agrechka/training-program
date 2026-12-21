@@ -3,6 +3,7 @@
   import { canAdapt, canSplit, isClimbing, isDeload, rpeText, SIDES, tidy, withSides, type Values } from 'coach-core';
   import { DAYS, saveLog, clearLog, lastTime, syncState, tracksOfItem, type Week, type Item, type Exercise } from '../lib/data.svelte.ts';
   import { dayOf, loggedAt, longDay } from '../lib/dates.ts';
+  import { draftsHere } from '../lib/drafts.ts';
   import { sessionPlace } from '../lib/order.ts';
   import { dateOfDay, firstWeekday } from '../lib/pace.ts';
   import { asksFlexibility, effort, formatShort, performed, reasonText, restText } from '../lib/values.ts';
@@ -30,6 +31,9 @@
   const tracks = $derived(tracksOfItem(exercise, item.target));
   const target = $derived(withSides(item.target, tracks));
   let open = $state(false);
+  /** Numbers typed but not logged yet: kept on this phone until the circle or an RPE (owner, 2026-12-21). */
+  let drafted = $state(0); // bumped when a draft is kept or dropped
+  const hasDraft = $derived((void drafted, !!draftsHere().get(item.id)));
   let details = $state(false);
   let needsRpe = $state(false); // the circle was tapped without an RPE
   let actual = $state<Values>({});
@@ -70,14 +74,16 @@
       note = log?.note ?? '';
       flexibility = log?.flexibility ?? null;
       day = log ? dayOf(log.logged_at) : today();
-      saved = keyOf();
       plannedNumbers = changedNumbers();
+      const d = log ? null : draftsHere().get(item.id);
+      if (d) { actual = d.actual; note = d.note; flexibility = d.flexibility; day = d.day || day; details = true; }
+      saved = keyOf();
     }
   }
 
   // Nothing needs a Save button: what is filled in saves itself, a moment after the last change.
-  // Not yet logged: the RPE logs it, and so do changed numbers when the RPE is optional (they say it was done).
-  // A note or a day alone waits for that, or for Skip.
+  // Not yet logged: the RPE or the circle logs it. Numbers, a note or a day typed before that are a draft on this phone,
+  // not "done" (owner, 2026-12-21). Once logged, changes save to the log.
   let saved = '';
   let plannedNumbers = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -93,7 +99,7 @@
     if (key === saved) return;
     if (tooEarly()) return; // said under the day
     if (log && !log.done) { saveSkip(); saved = key; return; } // a skipped one keeps its note
-    if (!log && rpe == null && !(rpeOptional && changedNumbers() !== plannedNumbers)) return;
+    if (!log && rpe == null) { keepDraft(); saved = key; return; }
     if (rpe == null && !rpeOptional) return; // adaptive: the numbers wait for the RPE
     if (tooSoon()) { notYet = true; return; }
     store();
@@ -102,6 +108,14 @@
     setTimeout(() => (savedNow = false), 1500);
   }
   function flush() { if (timer) autosave(); }
+  /** Not logged yet: what was typed stays on this phone. Back to the plan, with no note: nothing to keep. */
+  function keepDraft() {
+    const empty = changedNumbers() === plannedNumbers && !note.trim() && flexibility == null;
+    if (empty) draftsHere().clear(item.id);
+    else draftsHere().set(item.id, { actual: $state.snapshot(actual) as Values, note, flexibility, day });
+    drafted++;
+  }
+  function dropDraft() { draftsHere().clear(item.id); drafted++; }
   $effect(() => {
     if (!open || !details) return;
     void [JSON.stringify(actual), note, day, flexibility]; // what to watch
@@ -130,7 +144,10 @@
   function quickDone() {
     if (readOnly) return;
     if (tooSoon()) { notYet = true; return; }
-    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(target), note: null, flexibility: null, logged_at: loggedAt(doneOn(), undefined) });
+    const d = draftsHere().get(item.id); // numbers typed earlier are what was done
+    if (d?.day && picks()) day = d.day;
+    void saveLog(week, { week_item_id: item.id, done: true, rpe: null, actual: logged(d?.actual ?? target), note: d?.note.trim() || null, flexibility: d?.flexibility ?? null, logged_at: loggedAt(doneOn(), undefined) });
+    dropDraft();
   }
   /** Only what is logged: rest is part of the plan. */
   function logged(v: Values): Values {
@@ -143,6 +160,7 @@
     if (tooSoon()) { notYet = true; return; }
     if (tooEarly()) return;
     void saveLog(week, { week_item_id: item.id, done: true, rpe, actual: logged(actual), note: note.trim() || null, flexibility, logged_at: loggedAt(doneOn(), log?.logged_at) });
+    dropDraft();
   }
   function save() {
     clearTimeout(timer);
@@ -155,6 +173,7 @@
   function saveSkip() {
     if (readOnly) return;
     void saveLog(week, { week_item_id: item.id, done: false, rpe: null, actual: {}, note: note.trim() || null, flexibility: null, logged_at: loggedAt(day || today(), log?.logged_at) });
+    dropDraft();
   }
   function skip() {
     needsRpe = false; // a skipped one needs no RPE
@@ -186,6 +205,7 @@
     <span class="text">
       <strong>{exercise.name}</strong>
       <span class="muted">{sub}</span>
+      {#if hasDraft && !log}<span class="draft">Not logged yet</span>{/if}
     </span>
     {#if comments?.length}<span class="count" aria-label={`${comments.length} comment${comments.length > 1 ? 's' : ''}`}><Icon name="message-circle" size={16} />{comments.length}</span>{/if}
     {#if log?.pending && syncState.pending > 0}<span title="Waiting to sync">⏳</span>{/if}
@@ -245,7 +265,7 @@
       {/if}
       <div class="row actions">
         {#if !readOnly}
-        {#if !details}<button class="link" onclick={() => (details = true)}>{tracks.length && !(isSession && !item.target.sets) ? 'Numbers & note' : 'Add note'}</button>{/if}
+        {#if !details}<button class="link" onclick={() => (details = true)}>{!tracks.length ? 'Add note' : isSession && !item.target.sets ? 'Time & note' : 'Numbers & note'}</button>{/if}
         {#if log && !log.done}<button class="link" onclick={clear}>Undo skip</button>
         {:else}
           <button class="link" onclick={skip}>Skip</button>
@@ -278,6 +298,7 @@
   .tick:hover::before { border-color: var(--muted); }
   .tick:focus-visible { outline: 2px solid var(--text); }
   .saved { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); text-align: right; }
+  .draft { display: block; font-size: 12px; color: var(--muted); font-style: italic; }
   .needs { margin: 4px 4px 0 0; text-align: right; font-size: 12px; color: #c62f2f; }
   .todo { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d5d6dc; flex: none; margin-right: 4px; }
   .chips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }
