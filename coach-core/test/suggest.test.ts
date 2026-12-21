@@ -48,6 +48,14 @@ describe('suggest: rule order', () => {
     expect(run).toEqual({ target: { minutes: 40 }, reason: 'as done last week' });
   });
 
+  // Owner, 2026-12-21: a climbing session planned without minutes, done in 90, starts next week at 90.
+  it('not adaptive: a number the exercise tracks is copied even when the plan had none', () => {
+    const r = suggest(input({ type: 'SESSION', tracks: ['time'], lastTarget: {}, history: [log(6, { actual: { minutes: 90 }, target: {} })] }));
+    expect(r).toEqual({ target: { minutes: 90 }, reason: 'as done last week' });
+    const run = suggest(input({ coachEnabled: false, type: 'TIMED', tracks: ['time', 'distance'], lastTarget: { minutes: 30 }, history: [log(null, { actual: { minutes: 30, distance_m: 5000 }, target: { minutes: 30 } })] }));
+    expect(run.target).toEqual({ minutes: 30, distance_m: 5000 });
+  });
+
   it('coach off: a session done on one side only keeps the plan', () => {
     const oneSide: Values = { sets: 2, reps: 5, each_side: true, by_set: [{ side: 'left', reps: 5 }, { side: 'left', reps: 5 }] };
     const both: Values = { sets: 3, reps: 5, each_side: true };
