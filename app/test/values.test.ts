@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG } from 'coach-core';
+import { CATALOG, type Focus } from 'coach-core';
 import { asksFlexibility, formatShort, formatTarget, performed, readValues, reasonText, restText, writeValues } from '../src/lib/values.ts';
 
 describe('numbers in words', () => {
@@ -76,6 +76,12 @@ describe('flexibility rating', () => {
     expect(asksFlexibility(ex('running'), 'TIMED', ['time'], { minutes: 30 })).toBe(false);
     expect(asksFlexibility(ex('steady-run'), 'TIMED', ['time'], { minutes: 40 })).toBe(false);
     for (const c of CATALOG.filter((c) => c.focus.includes('cardio'))) expect(asksFlexibility(c, c.type, ['time'], c.target)).toBe(false);
+  });
+  it('reads the tags of an exercise people made, which sit on its library row', () => {
+    const own = (focus: Focus[] | null) => ({ movement_key: 'rowing-x', type: 'TIMED' as const, discipline: null, grip: null, library: { focus } });
+    expect(asksFlexibility(own(['cardio']), 'TIMED', ['time'], { minutes: 20 })).toBe(false);
+    expect(asksFlexibility(own(['mobility']), 'TIMED', ['time'], { minutes: 20 })).toBe(true);
+    expect(asksFlexibility(own(null), 'TIMED', ['time'], { minutes: 20 })).toBe(true);
   });
   it('stays on timed exercises people made without tags', () => {
     expect(asksFlexibility({ movement_key: 'custom-x', type: 'TIMED', discipline: null, focus: [] }, 'TIMED', ['time'], { minutes: 10 })).toBe(true);
