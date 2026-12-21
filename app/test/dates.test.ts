@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, loggedAt, monthDays, nextMonday, sameWeekdayNear, weekdayOf } from '../src/lib/dates.ts';
+import { dayOf, loggedAt, monthDays, nextMonday, sameWeekdayNear, weekdayOf, when } from '../src/lib/dates.ts';
 
 describe('dates', () => {
+  it('says how long ago in calendar days, not 24-hour periods', () => {
+    const now = new Date(2026, 11, 21, 7, 40);
+    const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString();
+    expect(when(at(21, 6), now)).toBe('today');
+    expect(when(at(20, 12), now)).toBe('yesterday'); // under 24 hours ago, but yesterday
+    expect(when(at(20, 23, 59), now)).toBe('yesterday');
+    expect(when(at(19, 12), now)).toBe('2 days ago');
+    expect(when(at(15, 12), now)).toBe('6 days ago');
+    expect(when(at(14, 12), now)).toBe(new Date(at(14, 12)).toLocaleDateString());
+    expect(when(new Date(2026, 2, 28, 23).toISOString(), new Date(2026, 2, 30, 1))).toBe('2 days ago'); // across a clock change
+  });
   it('lays out a month from Monday', () => {
     const d = monthDays(2026, 11); // 1 December 2026 is a Tuesday
     expect(d.slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);
