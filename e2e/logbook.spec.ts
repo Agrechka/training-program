@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { endBlock, signUpWithBlock, sql, weekPassed } from './helpers.ts';
+import { endBlock, signUpWithBlock, sql, weekPassed, finishWeek } from './helpers.ts';
 
 // Thursday 3 December 2026: the week started on Monday 30 November, last month, so a run can be logged then
 // (a day before the week can't: report e3bbf859; weeks are 7 days: decision 2026-12-18-weeks-of-seven-days).
@@ -75,7 +75,7 @@ test('the logbook shows what I logged, by day and by training program', async ({
   // Week 2 and an ended block stay in the book.
   await page.goto('/#/');
   await weekPassed(page, 7);
-  await page.getByRole('button', { name: 'Finish week' }).click();
+  await finishWeek(page);
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await weekPassed(page);
   await expect(page.getByText('Week 2 of 5')).toBeVisible();
@@ -108,6 +108,6 @@ test('the logbook shows what I logged, by day and by training program', async ({
   await expect(card('Weighted pull-ups')).toBeVisible();
   await expect(send).toHaveCount(0);
 
-  expect(sql(`select count(distinct logged_at::date) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}'`)).toBe('2');
+  expect(sql(`select count(distinct logged_at::date) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}' and l.done`)).toBe('2'); // done ones; week 1's others were skipped when it was finished
   expect(errors).toEqual([]);
 });

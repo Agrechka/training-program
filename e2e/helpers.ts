@@ -87,6 +87,16 @@ export async function endBlock(page: Page, how: 'End block' | 'Delete block' = '
   if (how === 'End block') { await expect(page.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible(); await weekPassed(page); await finishDeload(page); }
 }
 
+/** From My week, a week whose 7 days are over: "Finish week". If something isn't logged, it asks first: yes, as skipped
+    (decision 2026-12-21-overdue-week). Ends on the review. */
+export async function finishWeek(page: Page) {
+  await page.getByRole('button', { name: /^Finish week \d+$/ }).click();
+  const yes = page.getByRole('button', { name: 'Yes, finish' });
+  await expect(yes.or(page.getByRole('heading', { name: /^(Week \d+|Block) review$/ }))).toBeVisible();
+  if (await yes.isVisible()) await yes.click();
+  await expect(page.getByRole('heading', { name: /^(Week \d+|Block) review$/ })).toBeVisible();
+}
+
 export async function finishDeload(page: Page) {
   await expect(page.getByRole('heading', { name: 'Deload', exact: true })).toBeVisible();
   await weekPassed(page, 7);

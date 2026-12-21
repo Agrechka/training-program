@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { befriend, signUp, signUpWithBlock, sql, weekPassed } from './helpers.ts';
+import { befriend, signUp, signUpWithBlock, sql, weekPassed, finishWeek } from './helpers.ts';
 
 const center = async (l: Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 
@@ -143,7 +143,7 @@ test('auto-plan the week from the block\'s tips, drag to change it; export it to
   // Next week starts from the same plan, days and places.
   const last = plan();
   await weekPassed(page, 7);
-  await page.getByRole('button', { name: 'Finish week' }).click();
+  await finishWeek(page);
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await weekPassed(page);
   await expect(page.getByText('Week 2 of')).toBeVisible();

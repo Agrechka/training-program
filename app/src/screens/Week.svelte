@@ -370,12 +370,12 @@
       <button class="primary wide" disabled={!canFinish} onclick={finishLate}>{!canFinish ? 'Sync logs to finish the week' : deload ? 'Finish deload week' : `Finish week ${week.weekNo}`}</button>
     {/if}
     <p class="past"><span>Past week · {dayRange(week.started!)}</span></p>
-  {:else}
+  {/if}
+  <!-- Also in a week that is over: forgotten exercises can still be planned and logged (owner, 2026-12-18). -->
   <div class="tools">
     <button class="plan" onclick={planWeek}><Icon name="shuffle" size={18} />Auto-plan week</button>
     <button class="round" aria-label="Add achievement" title="Add achievement" onclick={() => (location.hash = '/achievement')}><Icon name="trophy" size={20} /></button>
   </div>
-  {/if}
   {#if planError}<p class="error" role="alert">{planError}</p>{/if}
 
   {#if syncState.pending > 0}

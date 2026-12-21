@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signUp, sql, weekPassed } from './helpers.ts';
+import { signUp, sql, weekPassed, finishWeek } from './helpers.ts';
 
 // The owner's day (2026-12-19): planned 4×3 at +20 kg, 2 reps at 20 and 18, then 3 at 16.
 test('the aim comes from the block, and next week takes the weight that worked', async ({ page }) => {
@@ -41,7 +41,7 @@ test('the aim comes from the block, and next week takes the weight that worked',
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
   await weekPassed(page, 7);
-  await page.getByRole('button', { name: 'Finish week' }).click();
+  await finishWeek(page);
   await expect(page.getByText(/some sets missed/)).toBeVisible();
   await page.screenshot({ path: 'test-results/aim-review.png', fullPage: true });
   await page.getByRole('button', { name: /^Start week 2/ }).click();

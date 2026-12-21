@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signUp, sql, weekPassed, startToday } from './helpers.ts';
+import { signUp, sql, weekPassed, startToday, finishWeek } from './helpers.ts';
 
 const synced = (page: Page) => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
 const query = (email: string) => (q: string) => sql(q.replaceAll('$ME', `(select id from auth.users where email = '${email}')`));
@@ -63,7 +63,7 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
 
   // The same plan next week, with last time's sets on the card.
   await weekPassed(page, 7);
-  await page.getByRole('button', { name: 'Finish week' }).click();
+  await finishWeek(page);
   await expect(card.last()).toContainText('you did: 12, 10, 9, 7 reps');
   await expect(card.last()).toContainText('max sets: same plan');
   await page.screenshot({ path: 'test-results/n-review.png', fullPage: true });
@@ -207,7 +207,7 @@ test('other ticks later: logs stay, the sessions to do ask for the new numbers',
   await expect(card.last()).toContainText('3×10s @20mm');
   await expect(card.first()).toContainText('3×6 +4kg');
   await weekPassed(page, 7);
-  await page.getByRole('button', { name: 'Finish week' }).click();
+  await finishWeek(page);
   await expect(card.last()).toContainText('this week: 3×10s @20mm');
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await weekPassed(page);

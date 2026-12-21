@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createProgram, signUp, sql, weekPassed, startToday } from './helpers.ts';
+import { createProgram, signUp, sql, weekPassed, startToday, finishWeek } from './helpers.ts';
 
 test('a running protocol block can be changed: add, remove, sessions, numbers', async ({ page }) => {
   const email = `edit+${Date.now()}@example.com`;
@@ -94,7 +94,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
 
   // The next week carries the changes on, and the protocol itself is untouched.
   await weekPassed(page, 7);
-  await page.getByRole('button', { name: 'Finish week' }).click();
+  await finishWeek(page);
   await expect(card('Wrist curls').last()).toContainText('this week');
   await expect(card('Limit bouldering')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start week 2' }).click();
@@ -108,7 +108,7 @@ test('a running protocol block can be changed: add, remove, sessions, numbers', 
   await card('Open-hand').getByRole('button', { name: 'Remove', exact: true }).click();
   await page.getByRole('button', { name: 'Save this week' }).click();
   await expect(page.getByText('18 exercises left', { exact: true })).toBeVisible();
-  expect(mine(`select count(*) from public.logs where user_id = $ME`)).toBe('1');
+  expect(mine(`select count(*) from public.logs where user_id = $ME and done`)).toBe('1'); // and week 1's others, skipped when it was finished
   expect(errors).toEqual([]);
 });
 
