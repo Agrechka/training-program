@@ -71,6 +71,34 @@ describe('suggest: rule order', () => {
     expect(plain).toEqual({ target: { sets: 3, reps: 8 }, reason: 'coach off' });
   });
 
+  // As the card saves them (tidy(…, done)): even sets have no by_set; max sets keep what each set reached.
+  it('coach off: a plan of uneven sets done evenly becomes even', () => {
+    const uneven: Values = { sets: 3, reps: 6, added_kg: 0, by_set: [{ reps: 8, added_kg: 0 }, { reps: 7, added_kg: 0 }, { reps: 6, added_kg: 0 }] };
+    const r = suggest(input({ coachEnabled: false, type: 'REPS', lastTarget: uneven, history: [log(null, { actual: { sets: 3, reps: 8, added_kg: 0 }, target: uneven })] }));
+    expect(r).toEqual({ target: { sets: 3, reps: 8, added_kg: 0 }, reason: 'coach off: as done last week' });
+  });
+
+  it('coach off: max sets done as planned stay the same plan', () => {
+    const max: Values = { sets: 3, max: true, added_kg: 0 };
+    const did: Values = { sets: 3, reps: 9, added_kg: 0, by_set: [{ reps: 12, added_kg: 0 }, { reps: 10, added_kg: 0 }, { reps: 9, added_kg: 0 }] };
+    const r = suggest(input({ coachEnabled: false, type: 'REPS', tracks: ['sets', 'reps', 'weight'], lastTarget: max, history: [log(null, { actual: did, target: max })] }));
+    expect(r).toEqual({ target: max, reason: 'coach off' });
+  });
+
+  it('coach off: max sets in time, or reps and time, carry over only the weight; an empty log is done as planned', () => {
+    const timed: Values = { sets: 3, max: true, edge_mm: 20 };
+    const t = suggest(input({ coachEnabled: false, tracks: ['sets', 'time', 'edge'], lastTarget: timed,
+      history: [log(null, { actual: { sets: 3, seconds: 30, edge_mm: 20, by_set: [{ seconds: 40, edge_mm: 20 }, { seconds: 35, edge_mm: 20 }, { seconds: 30, edge_mm: 20 }] }, target: timed })] }));
+    expect(t).toEqual({ target: timed, reason: 'coach off' });
+    const repeaters: Values = { sets: 2, max: true, on_s: 10, off_s: 20, added_kg: 0 };
+    const r = suggest(input({ coachEnabled: false, tracks: ['sets', 'reps', 'time', 'weight'], lastTarget: repeaters,
+      history: [log(null, { actual: { sets: 2, reps_per_set: 4, on_s: 10, added_kg: 5, by_set: [{ reps_per_set: 6, on_s: 10, added_kg: 5 }, { reps_per_set: 4, on_s: 10, added_kg: 5 }] }, target: repeaters })] }));
+    expect(r).toEqual({ target: { ...repeaters, added_kg: 5 }, reason: 'coach off: as done last week' });
+    const uneven: Values = { sets: 2, reps: 6, by_set: [{ reps: 8 }, { reps: 6 }] };
+    expect(suggest(input({ coachEnabled: false, type: 'REPS', lastTarget: uneven, history: [log(null, { actual: {}, target: uneven })] })))
+      .toEqual({ target: uneven, reason: 'coach off' });
+  });
+
   it('TIMED and SESSION hold', () => {
     for (const type of ['TIMED', 'SESSION'] as const) {
       const t = { minutes: 20 };

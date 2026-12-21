@@ -93,10 +93,13 @@ function change(t: Values, last: Values): string {
   return describe(delta ? { kind: 'kg', delta } : { kind: 'hold' });
 }
 
-/** The same numbers, whatever the order of the fields. */
+/** The same numbers, whatever the order of the fields (in each set too); empty fields don't count. */
 const sameValues = (a: Values, b: Values): boolean => {
-  const norm = (v: Values) => JSON.stringify(Object.entries(v).filter(([, x]) => x != null).sort(([x], [y]) => x.localeCompare(y)));
-  return norm(a) === norm(b);
+  const norm = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(norm)
+    : v && typeof v === 'object' ? Object.entries(v).filter(([, x]) => x != null).sort(([x], [y]) => x.localeCompare(y)).map(([k, x]) => [k, norm(x)])
+    : v;
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 };
 
 export function suggest(input: SuggestInput): Suggestion {
@@ -110,20 +113,18 @@ export function suggest(input: SuggestInput): Suggestion {
   if (!input.coachEnabled) {
     const done = history.find((h) => h.thisWeek && h.done);
     if (!done || onlySide(done.actual)) return { target: { ...lastTarget }, reason: 'coach off' };
-    const counted = !lastTarget.max ? [] : maxOf(input.tracks ?? (type === 'REPS' ? ['reps'] : ['time'])) === 'reps' ? ['reps'] : ['seconds', 'minutes', 'on_s'];
+    // A max plan: what each set reached is the test's result. Only the weight, the edge and the sides carry over.
+    const counted = lastTarget.max ? ['reps', 'reps_per_set', 'seconds', 'minutes', 'on_s', 'by_set'] : [];
     const kg = (v: number | null | undefined) => (v == null ? v : floorKg(v, lastTarget.added_kg));
     const t: Values = { ...lastTarget };
+    // Done evenly (the card saves no rows then): the plan's uneven rows go too.
+    if (!lastTarget.max && !done.actual.by_set?.length && Object.values(done.actual).some((v) => v != null)) delete t.by_set;
     for (const [k, v] of Object.entries(done.actual)) {
       if (v == null || counted.includes(k)) continue;
-      if (k === 'by_set') t.by_set = (v as SetValues[]).map((x) => {
-        const row: SetValues = { ...x, added_kg: kg(x.added_kg) };
-        for (const c of counted) delete (row as Record<string, unknown>)[c];
-        return row;
-      });
+      if (k === 'by_set') t.by_set = (v as SetValues[]).map((x) => (x.added_kg == null ? { ...x } : { ...x, added_kg: kg(x.added_kg) }));
       else if (k === 'each_side') t.each_side = v as boolean;
       else if ((lastTarget as Record<string, unknown>)[k] != null) (t as Record<string, unknown>)[k] = k === 'added_kg' ? kg(v as number) : v;
     }
-    if (t.by_set) for (const row of t.by_set) if (row.added_kg === undefined) delete row.added_kg;
     return { target: t, reason: sameValues(t, lastTarget) ? 'coach off' : 'coach off: as done last week' };
   }
 
