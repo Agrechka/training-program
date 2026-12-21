@@ -96,11 +96,11 @@
     failed = '';
     const w = week!, last = dayOf(new Date(new Date(`${w.started}T12:00`).getTime() + 6 * 86_400_000));
     // Each on its planned day, else the week's last: the LogBook keeps them in the week they belong to.
-    for (const i of unlogged) {
-      void saveLog(w, { week_item_id: i.id, done: false, rpe: null, actual: {}, note: null, flexibility: null, logged_at: loggedAt(dateOfDay(w.started, i.day) ?? last, null) });
-    }
+    await Promise.all(unlogged.map((i) =>
+      saveLog(w, { week_item_id: i.id, done: false, rpe: null, actual: {}, note: null, flexibility: null, logged_at: loggedAt(dateOfDay(w.started, i.day) ?? last, null) })));
     if (await outbox.flush()) {
       failed = 'Couldn’t save. Check your connection and try again.';
+      asking = false; // they're skipped now, waiting to sync: "Finish week" again once they are
       skipping = false;
       return;
     }
@@ -334,7 +334,7 @@
     </div>
     <div class="title"><h1>{deload ? 'Deload' : blockLabel(week.program)}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">{#if deload}After {week.program.theme === 'custom' ? blockLabel(week.program) : THEME_LABEL[week.program.theme].toLowerCase()}{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span></div>
     {#if week.items.length}
-      {#if when === 'late'}<p class="over">{deload ? 'Deload week is over.' : `Week ${week.weekNo} is over.`}</p>{:else}<p class="label">Trained this week</p>{/if}
+      {#if when === 'late'}<p class="isover">{deload ? 'Deload week is over.' : `Week ${week.weekNo} is over.`}</p>{:else}<p class="label">Trained this week</p>{/if}
       <div class="trained">
         <span class="big">{hm(minutes.done)} <span>of {hm(minutes.total)}</span></span>
         {#if when === 'waiting'}<span class="status" title={`${nameOfWeek(week.weekNo)} starts ${dayWords(week.started!)}`}>Starts {weekday(week.started!)}</span>
@@ -368,6 +368,7 @@
       </div>
     {:else}
       <button class="primary wide" disabled={!canFinish} onclick={finishLate}>{!canFinish ? 'Sync logs to finish the week' : deload ? 'Finish deload week' : `Finish week ${week.weekNo}`}</button>
+      {#if failed}<p class="error" role="alert">{failed}</p>{/if}
     {/if}
     <p class="past"><span>Past week · {dayRange(week.started!)}</span></p>
   {/if}
@@ -511,7 +512,7 @@
   .letter { text-align: center; font-size: 11.5px; line-height: 1; color: #8a8d96; }
   .letter.today { color: #fff; font-weight: 600; }
   .small { margin: 10px 0 0; font-size: 13px; color: #c9cbd3; }
-  .over { margin: 14px 0 2px; font-size: 20px; font-weight: 600; }
+  .isover { margin: 14px 0 2px; font-size: 20px; font-weight: 600; }
   h2 .date { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: -2px; }
   /* Above the days of a week that is over: they're the past (owner, 2026-12-21). */
   .past { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; font-size: 12.5px; color: var(--muted); }

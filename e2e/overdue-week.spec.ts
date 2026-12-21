@@ -67,6 +67,11 @@ test('an overdue week: over on my home page, ended on a friend’s, dates beside
   await expect(card.getByText('Week 1 is over.')).toHaveCount(0);
   await expect(me.getByText(/^Past week/)).toHaveCount(0);
   await expect(me.getByRole('group', { name: 'Friday', exact: true }).locator('h2')).toContainText('Friday18 Dec');
+  // The day a card is dragged over keeps its size and place: only its colour changes.
+  const look = () => me.getByRole('group', { name: 'Friday', exact: true }).evaluate((g) => { const c = getComputedStyle(g); return `${c.marginTop} ${c.fontSize}`; });
+  const before = await look();
+  await me.getByRole('group', { name: 'Friday', exact: true }).evaluate((g) => g.classList.add('over'));
+  expect(await look()).toBe(before);
   await friend.reload();
   await expect(friend.getByText('week 2 of 5')).toBeVisible();
   await expect(friend.getByRole('note')).toHaveCount(0);
