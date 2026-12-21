@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from 'coach-core';
-import { formatShort, formatTarget, performed, readValues, reasonText, restText, writeValues } from '../src/lib/values.ts';
+import { asksFlexibility, formatShort, formatTarget, performed, readValues, reasonText, restText, writeValues } from '../src/lib/values.ts';
 
 describe('numbers in words', () => {
   it('as before the ticks', () => {
@@ -66,5 +66,23 @@ describe('why a target changed', () => {
     expect(reasonText('RPE 9: hold')).toBe('Same as last week (RPE 9)');
     expect(reasonText('RPE 5: +2.5 kg (or try a harder variant)')).toBe('+2.5 kg since last week (RPE 5, or try a harder variant)');
     expect(reasonText('skipped last week')).toBe('skipped last week');
+  });
+});
+
+describe('flexibility rating', () => {
+  const ex = (key: string) => CATALOG.find((c) => c.movement_key === key)!;
+  it('is asked after timed mobility work, not after cardio', () => {
+    expect(asksFlexibility(ex('stretching'), 'TIMED', ['time'], { minutes: 20 })).toBe(true);
+    expect(asksFlexibility(ex('running'), 'TIMED', ['time'], { minutes: 30 })).toBe(false);
+    expect(asksFlexibility(ex('steady-run'), 'TIMED', ['time'], { minutes: 40 })).toBe(false);
+    for (const c of CATALOG.filter((c) => c.focus.includes('cardio'))) expect(asksFlexibility(c, c.type, ['time'], c.target)).toBe(false);
+  });
+  it('stays on timed exercises people made without tags', () => {
+    expect(asksFlexibility({ movement_key: 'custom-x', type: 'TIMED', discipline: null, focus: [] }, 'TIMED', ['time'], { minutes: 10 })).toBe(true);
+  });
+  it('as before otherwise: not with seconds, other numbers, or climbing', () => {
+    expect(asksFlexibility(ex('stretching'), 'TIMED', ['time'], { seconds: 30 })).toBe(false);
+    expect(asksFlexibility(ex('stretching'), 'TIMED', ['time', 'distance'], { minutes: 20 })).toBe(false);
+    expect(asksFlexibility({ type: 'SESSION', discipline: 'boulder' }, 'TIMED', ['time'], { minutes: 60 })).toBe(false);
   });
 });
