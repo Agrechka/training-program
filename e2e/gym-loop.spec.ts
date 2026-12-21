@@ -59,7 +59,7 @@ test('invite-only login, block setup, logging, finish week, start week 2', async
   // A session comment on bouldering.
   // The card stayed open after the RPE.
   const boulder = page.locator('.card', { hasText: 'Bouldering' }).first();
-  await boulder.getByRole('button', { name: 'Numbers & note' }).or(boulder.getByRole('button', { name: 'Add note' })).click();
+  await boulder.getByRole('button', { name: 'Time & note' }).click();
   await boulder.getByLabel('Session note').fill('Projected the 7C, fell at the last move twice');
   await expect(boulder.getByText('Saved', { exact: true })).toBeVisible(); // by itself
 

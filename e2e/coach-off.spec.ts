@@ -16,7 +16,7 @@ test('not adaptive: next week starts from what was done', async ({ page }) => {
   await run.locator('button.body').click();
   await run.getByRole('button', { name: 'Numbers & note' }).click();
   await run.getByLabel('min', { exact: true }).fill('40');
-  await expect(run.getByText('Saved', { exact: true })).toBeVisible();
+  await run.getByRole('button', { name: 'Mark Running done' }).click(); // typed numbers wait for the circle (2026-12-21)
   await expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   await expect.poll(() => sql(`select count(*) from public.logs l join auth.users u on u.id = l.user_id where u.email = '${email}' and l.done`)).toBe('1');
 
