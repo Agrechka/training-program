@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, loggedAt, monthDays, nextMonday, sameWeekdayNear, weekdayOf } from '../src/lib/dates.ts';
+import { dayOf, dayRange, loggedAt, monthDays, nextMonday, sameWeekdayNear, shortDay, weekdayOf } from '../src/lib/dates.ts';
 
 describe('dates', () => {
+  it('a short date beside a weekday, and a week as a range', () => {
+    expect(shortDay('2026-12-11')).toBe('11 Dec');
+    expect(shortDay('2027-01-04')).toBe('4 Jan');
+    expect(dayRange('2026-12-11')).toBe('11–17 Dec');
+    expect(dayRange('2026-12-28')).toBe('28 Dec – 3 Jan');
+  });
   it('lays out a month from Monday', () => {
     const d = monthDays(2026, 11); // 1 December 2026 is a Tuesday
     expect(d.slice(0, 3)).toEqual([null, '2026-12-01', '2026-12-02']);

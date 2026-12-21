@@ -60,6 +60,13 @@ export function stateOf(started: string, today = dayOf(new Date())): 'waiting' |
   return day < 1 ? 'waiting' : day <= 7 ? 'running' : day <= 14 ? 'late' : 'inactive';
 }
 
+/** How long ago the week whose day 1 is `started` ended (its day 7): "yesterday", "4 days ago", "3 weeks ago".
+    Empty while it isn't over. */
+export function endedWords(started: string, today = dayOf(new Date())): string {
+  const n = days(noon(started), noon(today)) - 6;
+  return n < 1 ? '' : n === 1 ? 'yesterday' : n < 7 ? `${n} days ago` : n < 14 ? '1 week ago' : `${Math.floor(n / 7)} weeks ago`;
+}
+
 export function paceOf({ items, logs, started, weekNo, today = dayOf(new Date()), deload = false }: PaceInput): Pace | null {
   if (!items.length) return null;
   const first = noon(started);
@@ -68,7 +75,8 @@ export function paceOf({ items, logs, started, weekNo, today = dayOf(new Date())
   // Late: the next week started on day 8; this one can be finished until day 14.
   const by = new Date(first);
   by.setDate(by.getDate() + 13);
-  const byDay = day === 14 ? 'today' : `by ${by.toLocaleDateString('en-GB', { weekday: 'long' })}`;
+  // With its date: the week itself began on a weekday, so "by Thursday" alone could be the day it ended.
+  const byDay = day === 14 ? 'today' : `by ${by.toLocaleDateString('en-GB', { weekday: 'long' })} ${by.getDate()}`;
 
   const open = items.filter((i) => logs[i.id]?.done !== false); // a skipped one isn't expected any more
   const total = open.reduce((n, i) => n + i.minutes, 0);

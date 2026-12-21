@@ -13,6 +13,16 @@ export function monthDays(year: number, month: number): (string | null)[] {
   return [...Array<null>(lead).fill(null), ...Array.from({ length: n }, (_, i) => dayOf(new Date(year, month, i + 1)))];
 }
 
+/** "11 Dec": beside a weekday, it says which week this is. */
+export const shortDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+/** The 7 days from `start`: "11–17 Dec", or "28 Dec – 3 Jan" across two months. */
+export function dayRange(start: string): string {
+  const a = new Date(`${start}T12:00`), b = new Date(a);
+  b.setDate(b.getDate() + 6);
+  return a.getMonth() === b.getMonth() ? `${a.getDate()}–${shortDay(dayOf(b))}` : `${shortDay(start)} – ${shortDay(dayOf(b))}`;
+}
+
 /** "Monday 14 December" */
 export const longDay = (day: string) =>
   new Date(`${day}T12:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });

@@ -29,7 +29,7 @@ test('weeks of 7 days: to come, finished early, late, inactive and restarted', a
 
   // Started 10 days ago: week 2 has started, and week 1 can still be finished until day 14 (Sunday 20).
   await startOn('2026-12-07');
-  await expect(status).toHaveText('Finish by Sunday');
+  await expect(status).toHaveText('Finish by Sunday 20');
   await expect(page.getByRole('button', { name: 'Finish week' })).toBeEnabled(); // its 7 days are over: as it is
   await card.screenshot({ path: 'test-results/rhythm-late.png' });
 

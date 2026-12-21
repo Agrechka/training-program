@@ -13,7 +13,7 @@
   import Me from './Me.svelte';
   import { sessionPlace } from '../lib/order.ts';
   import { dateOfDay, paceOf, stateOf } from '../lib/pace.ts';
-  import { dayOf, dayWords, loggedAt, longDay, sameWeekdayNear, weekdayOf } from '../lib/dates.ts';
+  import { dayOf, dayRange, dayWords, loggedAt, longDay, sameWeekdayNear, shortDay, weekdayOf } from '../lib/dates.ts';
   import { itemMinutes, minutesOf } from '../lib/time.ts';
   import { autoplan, blockLabel, formatMinutes, isDeload, roleOf, THEME_LABEL } from 'coach-core';
 
@@ -78,6 +78,33 @@
       failed = (e as Error).message;
       restarting = false;
     }
+  }
+  // Past its 7 days and not finished (owner, 2026-12-21): "Week 1 is over." in the card, "Finish week 1" under it;
+  // what isn't logged is counted as skipped once I say so, then the review opens as usual.
+  /** Not logged at all: neither done nor skipped. */
+  const unlogged = $derived(week ? week.items.filter((i) => !week!.logs[i.id]) : []);
+  let asking = $state(false);
+  let skipping = $state(false);
+  function finishLate() {
+    failed = '';
+    if (deload) ending = true;
+    else if (unlogged.length) asking = true;
+    else location.hash = '/review';
+  }
+  async function skipRest() {
+    skipping = true;
+    failed = '';
+    const w = week!, last = dayOf(new Date(new Date(`${w.started}T12:00`).getTime() + 6 * 86_400_000));
+    // Each on its planned day, else the week's last: the LogBook keeps them in the week they belong to.
+    for (const i of unlogged) {
+      void saveLog(w, { week_item_id: i.id, done: false, rpe: null, actual: {}, note: null, flexibility: null, logged_at: loggedAt(dateOfDay(w.started, i.day) ?? last, null) });
+    }
+    if (await outbox.flush()) {
+      failed = 'Couldn’t save. Check your connection and try again.';
+      skipping = false;
+      return;
+    }
+    location.hash = '/review';
   }
   /** "1 h 30", "20 min", "0 min". */
   const hm = (m: number) => (m < 0.5 ? '0 min' : formatMinutes(m));
@@ -307,7 +334,7 @@
     </div>
     <div class="title"><h1>{deload ? 'Deload' : blockLabel(week.program)}</h1><BlockGuide theme={week.program.theme} {deload} /><span class="when">{#if deload}After {week.program.theme === 'custom' ? blockLabel(week.program) : THEME_LABEL[week.program.theme].toLowerCase()}{:else}Week {week.weekNo} of {week.program.weeks}{/if}</span></div>
     {#if week.items.length}
-      <p class="label">Trained this week</p>
+      {#if when === 'late'}<p class="over">{deload ? 'Deload week is over.' : `Week ${week.weekNo} is over.`}</p>{:else}<p class="label">Trained this week</p>{/if}
       <div class="trained">
         <span class="big">{hm(minutes.done)} <span>of {hm(minutes.total)}</span></span>
         {#if when === 'waiting'}<span class="status" title={`${nameOfWeek(week.weekNo)} starts ${dayWords(week.started!)}`}>Starts {weekday(week.started!)}</span>
@@ -321,14 +348,34 @@
           <span class="letter" class:today={when !== 'waiting' && pace?.day === d + 1}>{'MTWTFSS'[((pace?.firstWeekday ?? 0) + d) % 7]}</span>
         {/each}
       </div>
-      {#if when !== 'waiting'}<p class="small">{expected.length - done ? `${expected.length - done} exercise${expected.length - done === 1 ? '' : 's'} left` : 'Every exercise done'}</p>{/if}
+      {#if when === 'late'}<p class="small">{unlogged.length ? `${unlogged.length} not logged` : 'Every exercise logged'}</p>
+      {:else if when !== 'waiting'}<p class="small">{expected.length - done ? `${expected.length - done} exercise${expected.length - done === 1 ? '' : 's'} left` : 'Every exercise done'}</p>{/if}
     {/if}
   </section>
 
+  {#if when === 'late'}
+    {#if asking}
+      <div class="card">
+        <p>{unlogged.length} exercise{unlogged.length === 1 ? ' isn’t' : 's aren’t'} logged. Finish week {week.weekNo} and count {unlogged.length === 1 ? 'it' : 'them'} as skipped?</p>
+        <div class="row"><button class="primary" disabled={!canFinish || skipping} onclick={skipRest}>Yes, finish</button><button class="link" onclick={() => (asking = false)}>Not yet</button></div>
+        {#if failed}<p class="error" role="alert">{failed}</p>{/if}
+      </div>
+    {:else if ending}
+      <div class="card">
+        <p>Finish your deload week and choose your next block?</p>
+        <div class="row"><button class="primary" disabled={!canFinish} onclick={endDeload}>Yes, finish</button><button class="link" onclick={() => (ending = false)}>Not yet</button></div>
+        {#if failed}<p class="error" role="alert">{failed}</p>{/if}
+      </div>
+    {:else}
+      <button class="primary wide" disabled={!canFinish} onclick={finishLate}>{!canFinish ? 'Sync logs to finish the week' : deload ? 'Finish deload week' : `Finish week ${week.weekNo}`}</button>
+    {/if}
+    <p class="past"><span>Past week · {dayRange(week.started!)}</span></p>
+  {:else}
   <div class="tools">
     <button class="plan" onclick={planWeek}><Icon name="shuffle" size={18} />Auto-plan week</button>
     <button class="round" aria-label="Add achievement" title="Add achievement" onclick={() => (location.hash = '/achievement')}><Icon name="trophy" size={20} /></button>
   </div>
+  {/if}
   {#if planError}<p class="error" role="alert">{planError}</p>{/if}
 
   {#if syncState.pending > 0}
@@ -340,8 +387,9 @@
 
   {#snippet day(d: number | null)}
     {@const items = on(d)}
+    {@const date = d ? dateOfDay(week!.started, d) : null}
     <div class="day" class:over={drag?.to?.day === d} role="group" aria-label={d ? DAYS[d - 1] : 'Not planned'} data-day={d ?? 0}>
-      <h2>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today && when !== 'waiting'}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>
+      <h2>{d ? DAYS[d - 1] : 'Not planned'}{#if date}<span class="date">{shortDay(date)}</span>{/if}{#if d === today && when === 'running'}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutesOf(week!, items))}</span>{/if}</h2>
       {#each items as item (item.id)}
         {@const ex = nameOf(item.exercise_id)!}
         <div data-item={item.id} class="slot" class:lifted={moving === item.id} class:landed={landed === item.id} class:before={drag?.to?.day === d && drag?.to?.before === item.id}>
@@ -363,7 +411,7 @@
       <div class="row7">
         {#each weekDays as d (d)}
           {@const items = on(d).filter((i) => i.id !== movingItem.id)}
-          <button data-drop={d} class:here={movingItem.day === d} class:over={drag?.to?.square && drag.to.day === d} class:today={d === today && when !== 'waiting'}
+          <button data-drop={d} class:here={movingItem.day === d} class:over={drag?.to?.square && drag.to.day === d} class:today={d === today && when === 'running'}
             aria-label={DAYS[d - 1]} onclick={() => moveTo(movingItem.id, d)}>
             <b>{DAYS[d - 1][0]}</b><small>{items.length ? formatMinutes(minutesOf(week!, items)) : 'Rest'}</small>
           </button>
@@ -379,7 +427,9 @@
   {/if}
   {#if drag && dragged}<div class="ghost" style:left={`${drag.x}px`} style:top={`${drag.y}px`}>{nameOf(dragged.exercise_id)?.name}</div>{/if}
 
-  {#if ending}
+  {#if when === 'late'}
+    <!-- Finished from under the card. -->
+  {:else if ending}
     <div class="card">
       <p>Finish your deload week and choose your next block?</p>
       <div class="row"><button class="primary" disabled={!canFinish} onclick={endDeload}>Yes, finish</button><button class="link" onclick={() => (ending = false)}>Not yet</button></div>
@@ -461,4 +511,9 @@
   .letter { text-align: center; font-size: 11.5px; line-height: 1; color: #8a8d96; }
   .letter.today { color: #fff; font-weight: 600; }
   .small { margin: 10px 0 0; font-size: 13px; color: #c9cbd3; }
+  .over { margin: 14px 0 2px; font-size: 20px; font-weight: 600; }
+  h2 .date { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: -2px; }
+  /* Above the days of a week that is over: they're the past (owner, 2026-12-21). */
+  .past { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; font-size: 12.5px; color: var(--muted); }
+  .past::before, .past::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 </style>

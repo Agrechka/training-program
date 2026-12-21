@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { blockLabel, formatMinutes, isDeload } from 'coach-core';
   import { DAYS } from '../lib/data.svelte.ts';
-  import { firstWeekday } from '../lib/pace.ts';
+  import { dateOfDay, endedWords, firstWeekday, stateOf, weekStart } from '../lib/pace.ts';
+  import { dayRange, shortDay } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
   import { me } from '../lib/data.svelte.ts';
   import { achievementsOf, commentsFor, friendWeek, type Achievement, type Comment, type FriendWeek } from '../lib/social.ts';
@@ -46,11 +47,16 @@
   const run = (a: 'remove' | 'block') => async () => { await act(a, id); };
 
   // Their week as on their home page: what isn't planned, then the 7 days from their week's first day.
-  // Later weeks' first day is private (week_reviews): the block's start day stands in for it.
+  // Every week is 7 days from week 1 (decision 2026-12-18-weeks-of-seven-days); old blocks without week_one count from their start.
   type It = FriendWeek['items'][number];
   const on = (day: number | null) => (week?.items ?? []).map((it, k) => ({ it, k })).filter(({ it }) => it.day === day)
     .sort((a, b) => (a.it.day_order ?? 999) - (b.it.day_order ?? 999) || a.k - b.k).map(({ it }) => it);
   const first = $derived(week?.program ? firstWeekday(week.program.week_one ?? week.program.start_date) : 0);
+  /** Day 1 of the week shown. */
+  const started = $derived(week?.program && week.weekNo ? weekStart(week.program.week_one ?? week.program.start_date, week.weekNo) : null);
+  const when = $derived(started ? stateOf(started) : 'running');
+  /** Its 7 days are over and it isn't finished: "Week 1 ended 4 days ago" (owner, 2026-12-21). */
+  const ended = $derived(started && (when === 'late' || when === 'inactive') ? endedWords(started) : '');
   const days = $derived(Array.from({ length: 7 }, (_, k) => ((first + k) % 7) + 1));
   const planned = $derived(week?.items.some((i) => i.day) ?? false);
   const today = (new Date().getDay() + 6) % 7 + 1;
@@ -94,12 +100,16 @@
     <h2>{week.program.cycle.name}</h2>
     <p><strong>Goal:</strong> {week.program.cycle.goal}</p>
     <p class="muted">{blockLabel(week.program)} · {isDeload(week.weekNo, week.program.weeks) ? 'deload week' : `week ${week.weekNo} of ${week.program.weeks}`}</p>
+    {#if ended}
+      <p class="ended" role="note"><Icon name="clock" size={18} /><span>{isDeload(week.weekNo, week.program.weeks) ? 'Deload week' : `Week ${week.weekNo}`} ended {ended}</span><span class="range">{dayRange(started!)}</span></p>
+    {/if}
     {#if planned}
       {#each [null, ...days] as d (d ?? 0)}
         {@const items = on(d)}
+        {@const date = d ? dateOfDay(started ?? undefined, d) : null}
         {#if d || items.length}
           <div class="day" role="group" aria-label={d ? DAYS[d - 1] : 'Not planned'}>
-            <h3>{d ? DAYS[d - 1] : 'Not planned'}{#if d === today}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutes(items))}</span>{/if}</h3>
+            <h3>{d ? DAYS[d - 1] : 'Not planned'}{#if date}<span class="date">{shortDay(date)}</span>{/if}{#if d === today && when === 'running'}<span class="tag">Today</span>{/if}{#if items.length}<span class="time">{formatMinutes(minutes(items))}</span>{/if}</h3>
             {#each items as it (it.id)}{@render item(it)}{:else}<p class="rest">Rest</p>{/each}
           </div>
         {/if}
@@ -142,4 +152,9 @@
   .day .time { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }
   .day .tag { font-size: 12px; font-weight: 500; background: var(--field); border-radius: 8px; padding: 2px 8px; }
   .rest { margin: 0 2px 4px; font-size: 13px; color: #9a9ca6; }
+  .day .date { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: -2px; }
+  /* A week that is over and not finished: a pale tint of --warn, so it can't pass for this week (owner, 2026-12-21). */
+  .ended { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 14px; border-radius: 12px;
+    background: rgb(185 58 36 / 0.08); color: var(--warn); font-weight: 500; }
+  .ended .range { margin-left: auto; font-size: 13px; font-weight: 400; opacity: 0.8; white-space: nowrap; }
 </style>

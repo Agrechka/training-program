@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateOfDay, paceOf, stateOf, weekStart } from '../src/lib/pace.ts';
+import { dateOfDay, endedWords, paceOf, stateOf, weekStart } from '../src/lib/pace.ts';
 
 // 14 December 2026 is a Monday. Seven exercises of 20 min: 140 min, 20 min a day.
 const items = (minutes: number[]) => minutes.map((m, i) => ({ id: String(i), minutes: m }));
@@ -46,15 +46,15 @@ describe('the pace of a week, in time', () => {
     expect(at(17, seven, [0])).toMatchObject({ short: '40 min behind', firstWeekday: 0 });
     expect(at(17, seven, first(4)).short).toBe('On schedule');
     expect(at(17, seven, [], { started: '2026-12-16' })).toMatchObject({ short: '20 min behind', firstWeekday: 2 });
-    expect(at(23, seven, []).short).toBe('Finish by Sunday'); // day 14 is Sunday 27
+    expect(at(23, seven, []).short).toBe('Finish by Sunday 27'); // day 14 is Sunday 27: its date too, since the week itself began on a weekday
   });
   it('started at the weekend: day 1 is that day, like any other (decision 2026-12-18-weeks-of-seven-days)', () => {
     expect(at(13, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 1, state: 'on', firstWeekday: 6 });
     expect(at(14, seven, [], { started: '2026-12-13' })).toMatchObject({ day: 2 });
   });
   it('after 7 days the next week has started: finish this one by day 14', () => {
-    expect(at(23, seven, first(3), { weekNo: 3 })).toMatchObject({ day: 10, state: 'late', goal: 1, short: 'Finish by Sunday',
-      text: 'Week 4 has started. Finish week 3 by Sunday to keep your block going' });
+    expect(at(23, seven, first(3), { weekNo: 3 })).toMatchObject({ day: 10, state: 'late', goal: 1, short: 'Finish by Sunday 27',
+      text: 'Week 4 has started. Finish week 3 by Sunday 27 to keep your block going' });
     expect(at(27, seven, first(3)).short).toBe('Finish today');
     expect(at(23, seven, [], { deload: true }).state).toBe('late');
     expect(at(23, seven, [], { deload: true, weekNo: 5 }).text).toMatch(/^Your next block can start\. Finish your deload week by /);
@@ -96,5 +96,20 @@ describe('dateOfDay: what is done is logged on its planned day (report e3bbf859)
   it('has no day without a start or a planned day', () => {
     expect(dateOfDay(undefined, 3)).toBeNull();
     expect(dateOfDay('2026-12-14', null)).toBeNull();
+  });
+});
+
+describe('how long ago a week ended', () => {
+  // Week 1 ran Friday 11 to Thursday 17 December.
+  it('in days for a week, then in weeks', () => {
+    expect(endedWords('2026-12-11', '2026-12-18')).toBe('yesterday');
+    expect(endedWords('2026-12-11', '2026-12-21')).toBe('4 days ago');
+    expect(endedWords('2026-12-11', '2026-12-23')).toBe('6 days ago');
+    expect(endedWords('2026-12-11', '2026-12-24')).toBe('1 week ago');
+    expect(endedWords('2027-01-01', '2027-01-28')).toBe('3 weeks ago');
+  });
+  it('not over yet: nothing', () => {
+    expect(endedWords('2026-12-11', '2026-12-17')).toBe('');
+    expect(endedWords('2026-12-11', '2026-12-12')).toBe('');
   });
 });
