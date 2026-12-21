@@ -48,6 +48,29 @@ describe('suggest: rule order', () => {
     expect(run).toEqual({ target: { minutes: 40 }, reason: 'coach off: as done last week' });
   });
 
+  it('coach off: a session done on one side only keeps the plan', () => {
+    const oneSide: Values = { sets: 2, reps: 5, each_side: true, by_set: [{ side: 'left', reps: 5 }, { side: 'left', reps: 5 }] };
+    const both: Values = { sets: 3, reps: 5, each_side: true };
+    const r = suggest(input({ coachEnabled: false, type: 'REPS', lastTarget: both, history: [log(null, { actual: oneSide, target: both })] }));
+    expect(r).toEqual({ target: both, reason: 'coach off' });
+  });
+
+  it('coach off: a pulley used once is not planned (invariant 9), unless the plan already was one', () => {
+    const r = suggest(input({ coachEnabled: false, history: [log(null, { actual: { added_kg: -5 }, target: hang })] }));
+    expect(r.target.added_kg).toBe(0);
+    const pulley = { ...hang, added_kg: -10 };
+    const p = suggest(input({ coachEnabled: false, lastTarget: pulley, history: [log(null, { actual: { added_kg: -5 }, target: pulley })] }));
+    expect(p.target.added_kg).toBe(-5);
+  });
+
+  it("coach off: max sets stay a test; numbers the plan doesn't have are not copied", () => {
+    const max: Values = { sets: 3, max: true, added_kg: 0 };
+    const r = suggest(input({ coachEnabled: false, type: 'REPS', tracks: ['sets', 'reps', 'weight'], lastTarget: max, history: [log(null, { actual: { reps: 12, added_kg: 5 }, target: max })] }));
+    expect(r).toEqual({ target: { ...max, added_kg: 5 }, reason: 'coach off: as done last week' });
+    const plain = suggest(input({ coachEnabled: false, type: 'REPS', lastTarget: { sets: 3, reps: 8 }, history: [log(null, { actual: { reps: 8, edge_mm: 20 }, target: { sets: 3, reps: 8 } })] }));
+    expect(plain).toEqual({ target: { sets: 3, reps: 8 }, reason: 'coach off' });
+  });
+
   it('TIMED and SESSION hold', () => {
     for (const type of ['TIMED', 'SESSION'] as const) {
       const t = { minutes: 20 };

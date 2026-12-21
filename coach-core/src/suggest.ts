@@ -4,7 +4,7 @@
 // limits from limits.ts (D4).
 
 import { AIM, LIMITS, stepFor, TABLE, type Step } from './limits.ts';
-import { onlySide, type Track } from './tracks.ts';
+import { maxOf, onlySide, type Track } from './tracks.ts';
 import type { HistoryLog, SuggestInput, Suggestion, NumberField, SetValues, Values } from './types.ts';
 
 const n = (v: number | null | undefined, fallback = 0) => (v == null ? fallback : v);
@@ -105,10 +105,25 @@ export function suggest(input: SuggestInput): Suggestion {
 
   // 1. Coach off → next week starts from what was done: the latest session done this week, field by field
   //    (a field not typed in was done as targeted). Nothing done: the same target (owner, 2026-12-21).
+  //    Not copied (coach's review): a session done on one side only (the plan keeps both); numbers the plan doesn't
+  //    have; the counted number of max sets (a test, not a plan); a weight below zero unless the plan had one (invariant 9).
   if (!input.coachEnabled) {
     const done = history.find((h) => h.thisWeek && h.done);
+    if (!done || onlySide(done.actual)) return { target: { ...lastTarget }, reason: 'coach off' };
+    const counted = !lastTarget.max ? [] : maxOf(input.tracks ?? (type === 'REPS' ? ['reps'] : ['time'])) === 'reps' ? ['reps'] : ['seconds', 'minutes', 'on_s'];
+    const kg = (v: number | null | undefined) => (v == null ? v : floorKg(v, lastTarget.added_kg));
     const t: Values = { ...lastTarget };
-    for (const [k, v] of Object.entries(done?.actual ?? {})) if (v != null) (t as Record<string, unknown>)[k] = v;
+    for (const [k, v] of Object.entries(done.actual)) {
+      if (v == null || counted.includes(k)) continue;
+      if (k === 'by_set') t.by_set = (v as SetValues[]).map((x) => {
+        const row: SetValues = { ...x, added_kg: kg(x.added_kg) };
+        for (const c of counted) delete (row as Record<string, unknown>)[c];
+        return row;
+      });
+      else if (k === 'each_side') t.each_side = v as boolean;
+      else if ((lastTarget as Record<string, unknown>)[k] != null) (t as Record<string, unknown>)[k] = k === 'added_kg' ? kg(v as number) : v;
+    }
+    if (t.by_set) for (const row of t.by_set) if (row.added_kg === undefined) delete row.added_kg;
     return { target: t, reason: sameValues(t, lastTarget) ? 'coach off' : 'coach off: as done last week' };
   }
 
