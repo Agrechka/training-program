@@ -19,9 +19,33 @@ function input(over: Partial<SuggestInput>): SuggestInput {
 }
 
 describe('suggest: rule order', () => {
-  it('coach off copies the target', () => {
-    const r = suggest(input({ coachEnabled: false, history: [log(5, { target: hang })] }));
+  it('coach off: nothing done this week copies the target', () => {
+    expect(suggest(input({ coachEnabled: false }))).toEqual({ target: hang, reason: 'coach off' });
+    const skipped = suggest(input({ coachEnabled: false, history: [log(null, { done: false, target: hang })] }));
+    expect(skipped).toEqual({ target: hang, reason: 'coach off' });
+    const lastWeek = suggest(input({ coachEnabled: false, history: [log(5, { thisWeek: false, actual: { added_kg: 30 }, target: hang })] }));
+    expect(lastWeek).toEqual({ target: hang, reason: 'coach off' });
+  });
+
+  // Owner, 2026-12-21: next week starts from what was done.
+  it('coach off: next week starts from the latest session done this week, with or without an RPE', () => {
+    const latest = log(null, { actual: { sets: 4, added_kg: 12 }, target: hang }); // newest first
+    const older = log(7, { actual: { sets: 6, added_kg: 8 }, target: hang });
+    const r = suggest(input({ coachEnabled: false, history: [latest, older] }));
+    expect(r).toEqual({ target: { ...hang, sets: 4, added_kg: 12 }, reason: 'coach off: as done last week' });
+  });
+
+  it('coach off: done as planned (a tap on the circle) stays the same', () => {
+    const r = suggest(input({ coachEnabled: false, history: [log(null, { actual: { ...hang }, target: hang })] }));
     expect(r).toEqual({ target: hang, reason: 'coach off' });
+  });
+
+  it('coach off: what was done set by set, and time', () => {
+    const bySet: Values = { sets: 3, reps: 8, by_set: [{ reps: 8, added_kg: 0 }, { reps: 7, added_kg: 0 }, { reps: 6, added_kg: 0 }] };
+    const r = suggest(input({ coachEnabled: false, type: 'REPS', lastTarget: volume, history: [log(null, { actual: bySet, target: volume })] }));
+    expect(r.target).toEqual({ ...volume, ...bySet });
+    const run = suggest(input({ coachEnabled: false, type: 'TIMED', lastTarget: { minutes: 30 }, history: [log(null, { actual: { minutes: 40 }, target: { minutes: 30 } })] }));
+    expect(run).toEqual({ target: { minutes: 40 }, reason: 'coach off: as done last week' });
   });
 
   it('TIMED and SESSION hold', () => {

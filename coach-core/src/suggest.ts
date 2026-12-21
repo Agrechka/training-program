@@ -93,12 +93,24 @@ function change(t: Values, last: Values): string {
   return describe(delta ? { kind: 'kg', delta } : { kind: 'hold' });
 }
 
+/** The same numbers, whatever the order of the fields. */
+const sameValues = (a: Values, b: Values): boolean => {
+  const norm = (v: Values) => JSON.stringify(Object.entries(v).filter(([, x]) => x != null).sort(([x], [y]) => x.localeCompare(y)));
+  return norm(a) === norm(b);
+};
+
 export function suggest(input: SuggestInput): Suggestion {
   const { type, lastTarget, history, weeksOff } = input;
   const tracks = (t: Track) => !input.tracks || input.tracks.includes(t);
 
-  // 1. Coach off → copy.
-  if (!input.coachEnabled) return { target: { ...lastTarget }, reason: 'coach off' };
+  // 1. Coach off → next week starts from what was done: the latest session done this week, field by field
+  //    (a field not typed in was done as targeted). Nothing done: the same target (owner, 2026-12-21).
+  if (!input.coachEnabled) {
+    const done = history.find((h) => h.thisWeek && h.done);
+    const t: Values = { ...lastTarget };
+    for (const [k, v] of Object.entries(done?.actual ?? {})) if (v != null) (t as Record<string, unknown>)[k] = v;
+    return { target: t, reason: sameValues(t, lastTarget) ? 'coach off' : 'coach off: as done last week' };
+  }
 
   // 1b. Re-entry after a pause (REPS/HANG).
   if ((type === 'REPS' || type === 'HANG') && weeksOff >= LIMITS.reentry.weeksForKgDrop) {
