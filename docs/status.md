@@ -110,6 +110,7 @@ Profile pictures, the home page top, the line of the day, names, invitations, se
 - ✅ Every pull request runs all the tests on GitHub (`checks.yml`), the database and click-through tests too. Four tests that only failed there fixed (2026-12-21): "find climbers" makes its own public climbers (GitHub's database starts empty), the Excel export waits for its log to be saved, the menu-bar test waits for the bar between screens, and the line of the day shrinks a line drawn wider than measured (Chromium on Linux rounds letter widths: a line could poke out on a 320 px screen).
 - ✅ First report fixed: when an exercise isn't adaptive, a tap on the circle logs the exercise without opening it (shown as "Done"); opened, the RPE is optional (the owner's choice after trying the demo, 2026-12-17). Needs its migration pushed before the app.
 - ✅ Fixed from reports: a Feed that can't load says "Couldn’t load your feed. Are you online?" with "Try again", instead of the browser's own error (report 60a161f2, 2026-12-21).
+- ✅ Fixed from reports: a run or other cardio no longer asks for a flexibility rating; stretching and untagged timed exercises still do (report aead61da, 2026-12-21).
 - **Owner:** protect `main` on GitHub so the checks must pass before merging.
 - Later: green pull requests merge alone, after about 10 whose label the owner agreed with. Running `/fixreports` by itself (on a schedule) needs a decision on where a database key would live.
 

@@ -5,7 +5,7 @@
   import { dayOf, loggedAt, longDay } from '../lib/dates.ts';
   import { sessionPlace } from '../lib/order.ts';
   import { dateOfDay, firstWeekday } from '../lib/pace.ts';
-  import { effort, formatShort, performed, reasonText, restText } from '../lib/values.ts';
+  import { asksFlexibility, effort, formatShort, performed, reasonText, restText } from '../lib/values.ts';
   import { howTo, isRecommended } from '../lib/library.ts';
   import ExerciseIcon from './ExerciseIcon.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
@@ -223,7 +223,7 @@
 
       {#if details}
         <SetFields id={item.id} bind:value={actual} {tracks} split={canSplit(exercise, tracks)} log />
-        {#if item.type === 'TIMED' && !isSession && tracks.every((t) => t === 'time') && item.target.seconds == null}
+        {#if asksFlexibility(exercise, item.type, tracks, item.target)}
           <label for={`${item.id}-flex`}>Flexibility (1 stiff, 5 loose)</label>
           <div class="chips five" id={`${item.id}-flex`}>
             {#each [1, 2, 3, 4, 5] as f}
