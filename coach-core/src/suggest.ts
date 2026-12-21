@@ -106,7 +106,7 @@ export function suggest(input: SuggestInput): Suggestion {
   const { type, lastTarget, history, weeksOff } = input;
   const tracks = (t: Track) => !input.tracks || input.tracks.includes(t);
 
-  // 1b. Re-entry after a pause (REPS/HANG).
+  // 1. Re-entry after a pause (REPS/HANG, the switch on).
   if (input.coachEnabled && (type === 'REPS' || type === 'HANG') && weeksOff >= LIMITS.reentry.weeksForKgDrop) {
     const less = (kg: number | null | undefined) => floorKg(n(kg) - LIMITS.reentry.kgDrop, kg);
     const t: Values = { ...lastTarget };
