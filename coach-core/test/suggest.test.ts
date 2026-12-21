@@ -99,6 +99,13 @@ describe('suggest: rule order', () => {
       .toEqual({ target: uneven, reason: 'same as last week' });
   });
 
+  it('coach off: a max test with a set missed keeps its sets', () => {
+    const max: Values = { sets: 5, max: true };
+    const did: Values = { sets: 4, reps: 7, by_set: [{ reps: 9 }, { reps: 8 }, { reps: 8 }, { reps: 7 }] };
+    expect(suggest(input({ coachEnabled: false, type: 'REPS', tracks: ['sets', 'reps'], lastTarget: max, history: [log(null, { actual: did, target: max })] })))
+      .toEqual({ target: max, reason: 'same as last week' });
+  });
+
   it("TIMED and SESSION can't adapt: as done, even with the switch on", () => {
     for (const type of ['TIMED', 'SESSION'] as const) {
       const t = { minutes: 20 };

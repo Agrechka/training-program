@@ -4,7 +4,7 @@
 // limits from limits.ts (D4).
 
 import { AIM, LIMITS, stepFor, TABLE, type Step } from './limits.ts';
-import { maxOf, onlySide, type Track } from './tracks.ts';
+import { onlySide, type Track } from './tracks.ts';
 import type { HistoryLog, SuggestInput, Suggestion, NumberField, SetValues, Values } from './types.ts';
 
 const n = (v: number | null | undefined, fallback = 0) => (v == null ? fallback : v);
@@ -130,7 +130,7 @@ export function suggest(input: SuggestInput): Suggestion {
     const done = history.find((h) => h.thisWeek && h.done);
     if (!done || onlySide(done.actual)) return { target: { ...lastTarget }, reason: 'same as last week' };
     // A max plan: what each set reached is the test's result. Only the weight, the edge and the sides carry over.
-    const counted = lastTarget.max ? ['reps', 'reps_per_set', 'seconds', 'minutes', 'on_s', 'by_set'] : [];
+    const counted = lastTarget.max ? ['sets', 'reps', 'reps_per_set', 'seconds', 'minutes', 'on_s', 'by_set'] : [];
     const kg = (v: number | null | undefined) => (v == null ? v : floorKg(v, lastTarget.added_kg));
     const t: Values = { ...lastTarget };
     // Done evenly (the card saves no rows then): the plan's uneven rows go too.

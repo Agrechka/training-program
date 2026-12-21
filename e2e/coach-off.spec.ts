@@ -22,7 +22,7 @@ test('not adaptive: next week starts from what was done', async ({ page }) => {
 
   await weekPassed(page, 7);
   await finishWeek(page);
-  const row = page.locator('.row, li, .card', { hasText: 'Running' }).filter({ hasText: 'as done last week' }).first();
+  const row = page.locator('.card', { hasText: 'Running' }).filter({ hasText: 'as done last week' }).first();
   await expect(row).toBeVisible();
   await expect(row).toContainText('40');
   await page.screenshot({ path: 'test-results/coach-off-review.png', fullPage: true });
