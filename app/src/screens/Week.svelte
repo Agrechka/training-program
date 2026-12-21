@@ -497,7 +497,7 @@
   .title .when { margin-left: auto; font-size: 14px; color: #c9cbd3; white-space: nowrap; padding-left: 10px; }
   .program:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
   .label { margin: 14px 0 0; font-size: 12.5px; color: #c9cbd3; }
-  .trained { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .trained { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; margin-bottom: 10px; } /* the words on the right go under the time when they don't fit beside it */
   .big { font-size: 26px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
   .big span { font-size: 14px; font-weight: 400; color: #c9cbd3; }
   .status { font-size: 13px; color: var(--green); white-space: nowrap; }

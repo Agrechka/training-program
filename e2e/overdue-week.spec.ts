@@ -33,6 +33,15 @@ test('an overdue week: over on my home page, ended on a friend’s, dates beside
   await expect(me.getByRole('group', { name: 'Monday', exact: true }).locator('h2')).toContainText('Monday14 Dec');
   await expect(me.locator('.day .tag', { hasText: 'Today' })).toHaveCount(0); // today isn't in this week
   await me.screenshot({ path: 'test-results/overdue-mine.png' });
+  // On the narrowest phone the deadline, date included, stays inside the card.
+  await me.setViewportSize({ width: 320, height: 760 });
+  const inside = () => me.locator('section').first().evaluate((c) => {
+    const s = c.querySelector('.status')!.getBoundingClientRect(), box = c.getBoundingClientRect();
+    return s.right <= box.right - parseFloat(getComputedStyle(c).paddingRight) + 1;
+  });
+  expect(await inside()).toBe(true);
+  await me.locator('section').first().screenshot({ path: 'test-results/overdue-mine-320.png' });
+  await me.setViewportSize({ width: 390, height: 844 });
 
   // A forgotten exercise logged now fills the week up.
   await me.getByRole('button', { name: /^Mark .* done$/ }).first().click();
