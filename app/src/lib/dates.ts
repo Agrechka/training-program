@@ -23,11 +23,13 @@ export function loggedAt(day: string, before: string | null | undefined, now = n
   return (day === dayOf(now) ? now : new Date(`${day}T12:00`)).toISOString();
 }
 
-/** How long ago, in words for the last week. */
-export const when = (iso: string) => {
+const noonOf = (day: string) => new Date(`${day}T12:00`);
+
+/** How long ago, in words for the last week: counted in calendar days, so last night is "yesterday" this morning. */
+export const when = (iso: string, now = new Date()) => {
   const d = new Date(iso);
-  const days = Math.floor((Date.now() - d.getTime()) / 86_400_000);
-  return days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : d.toLocaleDateString();
+  const days = Math.round((noonOf(dayOf(now)).getTime() - noonOf(dayOf(d)).getTime()) / 86_400_000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : d.toLocaleDateString();
 };
 
 /** "today", "tomorrow", else "Monday 21 December". */
@@ -37,7 +39,6 @@ export function dayWords(day: string, now = new Date()): string {
   return day === t ? 'today' : day === dayOf(next) ? 'tomorrow' : longDay(day);
 }
 
-const noonOf = (day: string) => new Date(`${day}T12:00`);
 const plus = (day: string, n: number) => { const d = noonOf(day); d.setDate(d.getDate() + n); return dayOf(d); };
 
 /** "Monday" */
