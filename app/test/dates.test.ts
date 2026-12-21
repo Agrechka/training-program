@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, dayRange, loggedAt, monthDays, nextMonday, sameWeekdayNear, shortDay, weekdayOf, when } from '../src/lib/dates.ts';
+import { dateWords, dayOf, dayRange, loggedAt, monthDays, nextMonday, sameWeekdayNear, shortDay, weekdayOf, when } from '../src/lib/dates.ts';
 
 describe('dates', () => {
+  it('a date in words, with the year only when it is not this one', () => {
+    const now = new Date(2026, 11, 21, 9);
+    expect(dateWords(new Date(2026, 11, 14, 12).toISOString(), now)).toBe('14 Dec');
+    expect(dateWords(new Date(2025, 11, 28, 12).toISOString(), now)).toBe('28 Dec 2025');
+  });
   it('a short date beside a weekday, and a week as a range', () => {
     expect(shortDay('2026-12-11')).toBe('11 Dec');
     expect(shortDay('2027-01-04')).toBe('4 Jan');
@@ -16,7 +21,8 @@ describe('dates', () => {
     expect(when(at(20, 23, 59), now)).toBe('yesterday');
     expect(when(at(19, 12), now)).toBe('2 days ago');
     expect(when(at(15, 12), now)).toBe('6 days ago');
-    expect(when(at(14, 12), now)).toBe(new Date(at(14, 12)).toLocaleDateString());
+    expect(when(at(14, 12), now)).toBe('14 Dec'); // not 12/14/2026: the order of numbers differs by country
+    expect(when(new Date(2025, 10, 3, 12).toISOString(), now)).toBe('3 Nov 2025'); // another year says which
     expect(when(new Date(2026, 2, 28, 23).toISOString(), new Date(2026, 2, 30, 1))).toBe('2 days ago'); // across a clock change
   });
   it('lays out a month from Monday', () => {

@@ -35,11 +35,17 @@ export function loggedAt(day: string, before: string | null | undefined, now = n
 
 const noonOf = (day: string) => new Date(`${day}T12:00`);
 
+/** "14 Dec", or "3 Nov 2025" in another year: never 12/14/2026, whose order differs by country (owner, 2026-12-21). */
+export const dateWords = (iso: string, now = new Date()) => {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() && { year: 'numeric' }) });
+};
+
 /** How long ago, in words for the last week: counted in calendar days, so last night is "yesterday" this morning. */
 export const when = (iso: string, now = new Date()) => {
   const d = new Date(iso);
   const days = Math.round((noonOf(dayOf(now)).getTime() - noonOf(dayOf(d)).getTime()) / 86_400_000);
-  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : d.toLocaleDateString();
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? `${days} days ago` : dateWords(iso, now);
 };
 
 /** "today", "tomorrow", else "Monday 21 December". */

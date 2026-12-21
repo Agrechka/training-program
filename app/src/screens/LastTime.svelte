@@ -1,10 +1,11 @@
 <script lang="ts">
   // What I did the last time, with an RPE, in one line: "Last log", date, numbers, RPE.
   import type { Past } from '../lib/data.svelte.ts';
+  import { dateWords } from '../lib/dates.ts';
   import { effort, formatTarget } from '../lib/values.ts';
 
   let { past }: { past: Past } = $props();
-  const day = $derived(new Date(past.logged_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(new Date(past.logged_at).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }));
+  const day = $derived(dateWords(past.logged_at));
   const numbers = $derived(formatTarget(past.type, past.values).replace(/^session$/, ''));
 </script>
 

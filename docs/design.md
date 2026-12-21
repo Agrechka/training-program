@@ -60,6 +60,7 @@ Use the tokens: don't add a new colour without a reason the owner agrees to.
 | Loading | a muted "Loading…" | everywhere |
 | A week that is over | mine: "Week 1 is over." as the card's headline, the progress kept, "Finish week 1" under the card, then a thin "Past week · 11–17 Dec" line above the days. A friend's: a band in a pale tint of `--warn` with a clock, "Week 1 ended 4 days ago", the dates on the right (`decisions/2026-12-21-overdue-week.md`) | home, a friend's page |
 | A day of a week | the weekday, then its date short and muted: "Friday 11 Dec"; "Today" only in a running week | home, a friend's page |
+| A date | "14 Dec", with the year only in another year ("3 Nov 2025"); never in numbers (12/14/2026 reads differently by country). In a sentence the month is whole: "Monday 21 December". `dateWords` in `app/src/lib/dates.ts` | Feed, Stokes, reports, last log |
 
 **Exercise colours** follow the exercise's group (`groupOf` in `coach-core/src/order.ts`, colours in `app/src/lib/look.ts`): climbing red, fingers and pull blue, core, push and legs yellow, mobility green, cardio purple. Nobody picks a colour. With body parts from several groups, the first in that order counts. Without a body part, an exercise someone made is gray, except climbing sessions and hangs: their type says it. The `color` column in `exercise_library` is no longer used.
 
