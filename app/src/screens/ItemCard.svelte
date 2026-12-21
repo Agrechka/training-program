@@ -193,7 +193,7 @@
   const last = $derived(lastTime(week, item));
   const rest = $derived(isRecommended(exercise) ? '' : restText(item.target)); // theirs is in the description
   const sub = $derived([
-    formatShort(item.type, log?.done ? performed(target, log.actual) : target),
+    formatShort(item.type, log?.done ? performed(target, log.actual) : hasDraft ? performed(target, logged(draftsHere().get(item.id)?.actual ?? target)) : target),
     exercise.sessions_per_week > 1 ? `${sessionPlace(item, week.items, firstWeekday(week.started))}/${exercise.sessions_per_week}` : '',
   ].filter(Boolean).join(' · '));
 </script>

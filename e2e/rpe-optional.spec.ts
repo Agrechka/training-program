@@ -38,6 +38,7 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   expect(logs()).toBe('Running:true:5');
   await run2.locator('button.body').click(); // closed
   await expect(run2.getByText('Not logged yet')).toBeVisible();
+  await expect(run2.getByText(/40 min/)).toBeVisible(); // what was typed, not the plan
   await page.screenshot({ path: 'test-results/rpe-optional.png' });
   await page.reload();
   await expect(card('Running').nth(1).getByText('Not logged yet')).toBeVisible();
