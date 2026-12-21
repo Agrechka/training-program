@@ -6,6 +6,7 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   const email = `rpe+${Date.now()}@example.com`;
   await signUpWithBlock(page, email, 'Send my 7C project');
   const card = (name: string) => page.locator('.card', { hasText: name });
+  // Passes at once if the log isn't queued yet: what's in the database is polled after it (GitHub's runner is slower).
   const synced = () => expect(page.getByText(/waiting to sync/)).toHaveCount(0);
   const logs = () => sql(`select string_agg(e.name || ':' || l.done || ':' || coalesce(l.rpe::text, '-'), ',' order by e.name, l.logged_at)
     from public.logs l join public.exercises e on e.id = l.exercise_id join auth.users u on u.id = l.user_id where u.email = '${email}'`);
@@ -17,7 +18,7 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await expect(run.locator('.rpe')).toHaveText('Done');
   await expect(run.getByText('How hard was it?')).toHaveCount(0); // stayed closed
   await synced();
-  expect(logs()).toBe('Running:true:-');
+  await expect.poll(logs).toBe('Running:true:-');
 
   // Opened, the RPE can still be added.
   await run.locator('button.body').click();
@@ -26,7 +27,7 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await run.getByRole('button', { name: 'RPE 5', exact: true }).click();
   await expect(run.locator('.rpe')).toHaveText('RPE 5');
   await synced();
-  expect(logs()).toBe('Running:true:5');
+  await expect.poll(logs).toBe('Running:true:5');
 
   // Changing the numbers logs it, without an RPE and without a Save button.
   const run2 = card('Running').nth(1);
@@ -37,7 +38,7 @@ test('the RPE is optional unless the exercise is adaptive', async ({ page }) => 
   await run2.getByLabel('min', { exact: true }).fill('40');
   await expect(run2.getByText('Saved', { exact: true })).toBeVisible();
   await synced();
-  expect(logs()).toBe('Running:true:5,Running:true:-');
+  await expect.poll(logs).toBe('Running:true:5,Running:true:-');
   await page.screenshot({ path: 'test-results/rpe-optional.png' });
 
   // Pull-ups suggest a target: still asks for an RPE.
