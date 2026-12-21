@@ -60,9 +60,14 @@ export function keepInside(node: HTMLElement, fit: Fit | null) {
   const width = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };
   const check = () => {
     if (!size) return void node.style.removeProperty('font-size');
-    node.style.fontSize = `${size}px`;
-    const widest = Math.max(0, ...[...node.querySelectorAll('.line')].map(width));
-    node.style.fontSize = `${shrinkToFit(size, node.clientWidth, widest)}px`;
+    // Measured again after each step: the rounding doesn't scale evenly with the size, so one step can fall a little short.
+    for (let now = size, tries = 0; tries < 8; tries++) {
+      node.style.fontSize = `${now}px`;
+      const widest = Math.max(0, ...[...node.querySelectorAll('.line')].map(width));
+      const next = Math.min(shrinkToFit(now, node.clientWidth, widest), widest > node.clientWidth ? now - 0.25 : now);
+      if (next === now) break;
+      now = next;
+    }
   };
   check();
   const watch = new ResizeObserver(check);
