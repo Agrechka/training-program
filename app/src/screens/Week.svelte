@@ -84,16 +84,18 @@
   /** Not logged at all: neither done nor skipped. */
   const unlogged = $derived(week ? week.items.filter((i) => !week!.logs[i.id]) : []);
   let asking = $state(false);
-  /** How many weren't logged when the question opened: the count doesn't drop to 0 while they're being saved. */
+  /** How many weren't logged when "Yes, finish" was tapped: the count doesn't drop to 0 while they're being saved. */
   let toSkip = $state(0);
   let skipping = $state(false);
+  const askCount = $derived(skipping ? toSkip : unlogged.length);
   function finishLate() {
     failed = '';
     if (deload) ending = true;
-    else if (unlogged.length) { toSkip = unlogged.length; asking = true; }
+    else if (unlogged.length) asking = true;
     else location.hash = '/review';
   }
   async function skipRest() {
+    toSkip = unlogged.length;
     skipping = true;
     failed = '';
     const w = week!, last = dayOf(new Date(new Date(`${w.started}T12:00`).getTime() + 6 * 86_400_000));
@@ -358,7 +360,7 @@
   {#if when === 'late'}
     {#if asking}
       <div class="card">
-        <p>{toSkip} exercise{toSkip === 1 ? ' isn’t' : 's aren’t'} logged. Finish week {week.weekNo} and count {toSkip === 1 ? 'it' : 'them'} as skipped?</p>
+        <p>{askCount} exercise{askCount === 1 ? ' isn’t' : 's aren’t'} logged. Finish week {week.weekNo} and count {askCount === 1 ? 'it' : 'them'} as skipped?</p>
         <div class="row"><button class="primary" disabled={!canFinish || skipping} onclick={skipRest}>Yes, finish</button><button class="link" onclick={() => (asking = false)}>Not yet</button></div>
         {#if failed}<p class="error" role="alert">{failed}</p>{/if}
       </div>
