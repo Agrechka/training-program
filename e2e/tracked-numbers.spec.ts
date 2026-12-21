@@ -65,7 +65,7 @@ test('max sets: make, plan, log each set, and see them the next time', async ({ 
   await weekPassed(page, 7);
   await finishWeek(page);
   await expect(card.last()).toContainText('you did: 12, 10, 9, 7 reps');
-  await expect(card.last()).toContainText('max sets: same plan');
+  await expect(card.last()).toContainText('same as last week'); // a max test: only its weight, edge and sides follow what was done
   await page.screenshot({ path: 'test-results/n-review.png', fullPage: true });
   await page.getByRole('button', { name: 'Start week 2' }).click();
   await weekPassed(page);

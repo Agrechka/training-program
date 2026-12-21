@@ -93,15 +93,21 @@ function change(t: Values, last: Values): string {
   return describe(delta ? { kind: 'kg', delta } : { kind: 'hold' });
 }
 
+/** The same numbers, whatever the order of the fields (in each set too); empty fields don't count. */
+const sameValues = (a: Values, b: Values): boolean => {
+  const norm = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(norm)
+    : v && typeof v === 'object' ? Object.entries(v).filter(([, x]) => x != null).sort(([x], [y]) => x.localeCompare(y)).map(([k, x]) => [k, norm(x)])
+    : v;
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+};
+
 export function suggest(input: SuggestInput): Suggestion {
   const { type, lastTarget, history, weeksOff } = input;
   const tracks = (t: Track) => !input.tracks || input.tracks.includes(t);
 
-  // 1. Coach off → copy.
-  if (!input.coachEnabled) return { target: { ...lastTarget }, reason: 'coach off' };
-
-  // 1b. Re-entry after a pause (REPS/HANG).
-  if ((type === 'REPS' || type === 'HANG') && weeksOff >= LIMITS.reentry.weeksForKgDrop) {
+  // 1. Re-entry after a pause (REPS/HANG, the switch on).
+  if (input.coachEnabled && (type === 'REPS' || type === 'HANG') && weeksOff >= LIMITS.reentry.weeksForKgDrop) {
     const less = (kg: number | null | undefined) => floorKg(n(kg) - LIMITS.reentry.kgDrop, kg);
     const t: Values = { ...lastTarget };
     if (tracks('weight')) t.added_kg = less(lastTarget.added_kg);
@@ -112,11 +118,33 @@ export function suggest(input: SuggestInput): Suggestion {
     return { target: clampTarget(t, input), reason: `re-entry after ${weeksOff} weeks off` };
   }
 
-  // 2. Time and climbing sessions are never changed by the rules.
-  if (type === 'TIMED' || type === 'SESSION') return { target: { ...lastTarget }, reason: 'hold' };
+  // 2. Not adaptive → next week starts from what was done: the latest session done this week, field by field
+  //    (a field not typed in was done as targeted). Nothing done: the same target (owner, 2026-12-21).
+  //    Not copied (coach's review): a session done on one side only (the plan keeps both); numbers the plan doesn't
+  //    have; the counted number of max sets (a test, not a plan); a weight below zero unless the plan had one (invariant 9).
+  //    "Not adaptive" as the card shows it: the switch off, or an exercise that can't adapt (time, climbing, max sets,
+  //    sets that differ: `canAdapt`), whatever its switch says (review, 2026-12-21).
+  const adaptive = input.coachEnabled && (type === 'HANG' || type === 'REPS') && !lastTarget.max && !lastTarget.by_set?.length;
+  // After a pause, an exercise with the switch on goes through re-entry above first.
+  if (!adaptive) {
+    const done = history.find((h) => h.thisWeek && h.done);
+    if (!done || onlySide(done.actual)) return { target: { ...lastTarget }, reason: 'same as last week' };
+    // A max plan: what each set reached is the test's result. Only the weight, the edge and the sides carry over.
+    const counted = lastTarget.max ? ['sets', 'reps', 'reps_per_set', 'seconds', 'minutes', 'on_s', 'by_set'] : [];
+    const kg = (v: number | null | undefined) => (v == null ? v : floorKg(v, lastTarget.added_kg));
+    const t: Values = { ...lastTarget };
+    // Done evenly (the card saves no rows then): the plan's uneven rows go too.
+    if (!lastTarget.max && !done.actual.by_set?.length && Object.values(done.actual).some((v) => v != null)) delete t.by_set;
+    for (const [k, v] of Object.entries(done.actual)) {
+      if (v == null || counted.includes(k)) continue;
+      if (k === 'by_set') t.by_set = (v as SetValues[]).map((x) => (x.added_kg == null ? { ...x } : { ...x, added_kg: kg(x.added_kg) }));
+      else if (k === 'each_side') t.each_side = v as boolean;
+      else if ((lastTarget as Record<string, unknown>)[k] != null) (t as Record<string, unknown>)[k] = k === 'added_kg' ? kg(v as number) : v;
+    }
+    return { target: t, reason: sameValues(t, lastTarget) ? 'same as last week' : 'as done last week' };
+  }
 
-  // 2b. Max sets and sets that differ: the plan stays, the card shows last time.
-  if (lastTarget.max || lastTarget.by_set?.length) return { target: { ...lastTarget }, reason: lastTarget.max ? 'max sets: same plan' : 'different sets: same plan' };
+
 
   // Which edge are we on? The latest completed session this week decides; else the target.
   const doneThisWeek = history.filter((h) => h.thisWeek && h.done);

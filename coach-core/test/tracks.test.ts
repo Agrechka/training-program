@@ -86,7 +86,7 @@ describe('suggestions follow the ticks', () => {
   });
   it('max sets and planned differences stay as they are', () => {
     const max = { sets: 5, max: true, added_kg: 5 };
-    expect(of(max, 10)).toEqual({ target: max, reason: 'max sets: same plan' });
+    expect(of(max, 10)).toEqual({ target: max, reason: 'same as last week' }); // can't adapt: as done, and a max set carries only its weight
     const steps = { sets: 2, reps: 3, added_kg: 5, by_set: [{ reps: 5, added_kg: 5 }, { reps: 3, added_kg: 10 }] };
     expect(of(steps, 5).target).toEqual(steps);
     expect(of(steps, 5, { weeksOff: 2 }).target.by_set?.map((s) => s.added_kg)).toEqual([3, 8]);
